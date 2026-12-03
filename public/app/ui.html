@@ -51,6 +51,8 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .col h3{font-size:15px;margin:2px 4px 10px;display:flex;justify-content:space-between}.col.over{outline:2px dashed var(--pink)}
 .deal{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:grab}
 .deal b{display:block}.deal small{color:var(--mut)}
+.kplist{display:grid;gap:6px;margin-top:6px}.kpitem{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font:inherit;color:var(--ink)}.kpitem:hover{border-color:var(--sky)}
+.kpsel{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff7f9}.kpsel.ok{background:#f2fbf6}.kpnew{padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .locked{background:#eef1f5!important;color:var(--mut)!important}.lockbtn{position:absolute;top:-2px;right:0;border:0;background:none;cursor:pointer;font-size:13px;padding:0 4px;min-height:0;line-height:1;width:auto}
 .list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.list{list-style:none;margin:0;padding:0}
 .list li.done span{text-decoration:line-through;color:var(--mut)}.list input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none}
@@ -918,6 +920,15 @@ document.addEventListener("click",e=>{const k=e.target.closest&&e.target.closest
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-famedit]");if(!b)return;e.stopImmediatePropagation();editFam(+b.dataset.famedit)},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-zuw]");if(b)zuweisen(+b.dataset.zuw,b.dataset.an)});
 document.addEventListener("change",e=>{const c=e.target;if(c.dataset&&c.dataset.zusel&&c.value)zuweisen(+c.dataset.zusel,c.value)});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-kanl]");if(!b)return;e.stopImmediatePropagation();e.preventDefault();const a=D.aufgaben.find(x=>x.id==b.dataset.kanl);if(!a)return;
+ const hs=kontaktTreffer(a.kname);
+ openDlg(`<h2>Kontakt anlegen</h2><p class="note" style="margin-top:-6px">Aus der Aufgabe „${esc(a.t)}“ – danach ist der Kontakt mit der Aufgabe verlinkt.</p>
+ ${hs.length?`<div class="note" style="margin-bottom:6px">Gibt es schon? Dann einfach verlinken:</div><div class="kplist">${hs.map(k=>`<button type="button" class="kpitem" data-kl="${k.id}">${kontaktZeile(k)}</button>`).join("")}</div>`:""}
+ <div class="f"><label>Name / Firma<input name="n" required value="${esc(a.kname)}"></label><label>Telefon<input name="tel" value="${esc(a.ktel)}" inputmode="tel"></label><label>E-Mail<input name="mail" type="email"></label>
+ <label>Rolle<select name="rolle">${ROLLEN.map(r=>`<option value="${esc(r)}">${esc(r||"–")}</option>`).join("")}</select></label><label>Ort<input name="ort"></label></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Anlegen & verlinken</button></div>`,async f=>{
+  try{const id=await kontaktAnlegen({firma:val(f,"n"),tel:val(f,"tel"),mail:val(f,"mail"),rolle:f.elements.rolle.value,ort:val(f,"ort")});await saveRec("aufgaben",{...a,kunde:id,kname:"",ktel:""});if(SERVER)await reload();else save();render();toast("Kontakt angelegt & verlinkt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});
+ dlg.querySelectorAll("[data-kl]").forEach(x=>x.onclick=async()=>{dlg.close();try{await saveRec("aufgaben",{...a,kunde:+x.dataset.kl,kname:"",ktel:""});if(SERVER)await reload();else save();render();toast("Kontakt verlinkt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})},true);
 document.addEventListener("click",e=>{const q=e.target.closest&&e.target.closest("[data-akq]");if(!q)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==q.dataset.d);if(d)aktionDlg(d,q.dataset.akq)},true);
 document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();
  const d=D.deals.find(x=>x.id==+qc.dataset.quickcall);if(d)callDlg(d,"Anruf")},true);
@@ -1037,28 +1048,82 @@ async function zuweisen(id,an){const a=D.aufgaben.find(x=>x.id==id);if(!a||!an)r
  try{await saveRec("aufgaben",{...a,abteilung:a.wer,wer:an});if(!SERVER)save();await reload();render();toast("Zugewiesen an "+an)}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}}
 /** Verknüpfungen einer Aufgabe: Kunde, Bauvorhaben, Verkaufschance */
 function taskLinks(a){const l=[];
- if(a.kunde&&kunde(a.kunde))l.push(`<a class="note" href="#" data-kontakt="${a.kunde}">👤 ${esc(kn(a.kunde))}</a>`);
+ if(a.kunde&&kunde(a.kunde)){l.push(`<a class="note" href="#" data-kontakt="${a.kunde}">👤 ${esc(kn(a.kunde))}</a>`);if(kunde(a.kunde).tel)l.push(`<a class="note" href="tel:${esc(kunde(a.kunde).tel)}">📞 ${esc(kunde(a.kunde).tel)}</a>`)}
+ else if(a.kname){l.push(`<span class="note">👤 ${esc(a.kname)} <i>(noch kein Kontakt)</i></span>`);if(a.ktel)l.push(`<a class="note" href="tel:${esc(a.ktel)}">📞 ${esc(a.ktel)}</a>`);l.push(`<a class="note" href="#" data-kanl="${a.id}">+ Kontakt anlegen</a>`)}
  if(a.projekt&&projekt(a.projekt))l.push(`<a class="note" href="#" data-proj="${a.projekt}">🏠 ${esc(projekt(a.projekt).name)}</a>`);
  if(a.deal&&D.deals.some(d=>d.id==a.deal))l.push(`<a class="note" href="#" data-edit="deal" data-id="${a.deal}">💼 Chance öffnen</a>`);
  return (a.abteilung&&!isAbt(a.wer)?`<div class="note">über Abteilung ${esc(a.abteilung)}</div>`:"")+(a.notiz?`<div class="note">${esc(a.notiz)}</div>`:"")+(l.length?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2px">${l.join("")}</div>`:"")}
 /** Formular „Aufgabe anlegen“ – für mehrere Mitarbeiter/Abteilungen auf einmal, mit Kunde/Bauvorhaben */
+/* ---- Kontaktsuche (Kontakt zuerst): Vorschläge beim Tippen, sonst anlegen oder nur vormerken ---- */
+const nrm=x=>(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const ziff=x=>(x||"").replace(/\D/g,"");
+function kontaktTreffer(q){const ts=nrm(q).split(/[\s,]+/).filter(Boolean),dq=ziff(q);if(!ts.length)return [];
+ const eig=new Set(V.kf.map(r=>r.kunde));
+ return D.kunden.map(k=>{const hay=nrm([k.firma,k.kontakt,k.ort,k.mail,k.rolle].join(" "));const telHit=dq.length>=4&&ziff(k.tel).includes(dq);
+  if(!telHit&&!ts.every(t=>hay.includes(t)))return null;const name=nrm(k.firma+" "+k.kontakt);
+  return {k,sc:(telHit?5:0)+(ts.every(t=>name.split(/\s+/).some(w=>w.startsWith(t)))?3:0)+(eig.has(k.id)?2:0)+(kontaktDeals(k.id).some(d=>AKTIV.includes(d.stage))?1:0)}}).filter(Boolean).sort((a,b)=>b.sc-a.sc).slice(0,6).map(x=>x.k)}
+const kontaktDeals=id=>D.deals.filter(d=>d.kunde==id);
+const kontaktProj=id=>[...new Set(kontaktDeals(id).map(d=>d.projekt).filter(Boolean))].map(projekt).filter(Boolean);
+function kontaktZeile(k){const ps=kontaktProj(k.id),ad=kontaktDeals(k.id).filter(d=>AKTIV.includes(d.stage)).sort((a,b)=>(b.id-a.id))[0];
+ return `<b>${esc(k.firma)}</b>${k.kontakt?" · "+esc(k.kontakt):""}<div class="note">${[k.rolle,k.ort,k.tel].filter(Boolean).map(esc).join(" · ")||"keine weiteren Angaben"}</div>
+ ${ps.length?`<div class="note">🏠 ${ps.slice(0,2).map(p=>esc(p.name)).join(", ")}${ps.length>2?` +${ps.length-2}`:""}</div>`:""}${ad?`<div class="note">💼 ${esc(ad.stage)} · ${esc((ad.betreuer||"").split(" ")[0])}${ad.next_date?" · nächste Aktion "+fdate(ad.next_date):""}</div>`:""}`}
+function kpHtml(){return `<div class="w" data-kp><label>Kontakt <span class="note">– zuerst: Name, Firma, Ort oder Telefon</span><input data-kpq autocomplete="off" placeholder="z. B. Huber David"></label>
+ <input type="hidden" name="tkunde"><input type="hidden" name="kname"><input type="hidden" name="ktel"><div data-kpout></div></div>`}
+function kpWire(f){const box=f.querySelector("[data-kp]");if(!box)return;const q=box.querySelector("[data-kpq]"),out=box.querySelector("[data-kpout]");let neu=false;
+ const projSel=f.elements.tprojekt,dealSel=f.elements.tdeal;
+ const draw=()=>{const id=+f.elements.tkunde.value,kname=f.elements.kname.value;
+  if(id&&kunde(id)){const k=kunde(id);q.closest("label").hidden=true;
+   out.innerHTML=`<div class="kpsel ok"><span>✓ <b>verlinkt:</b> ${kontaktZeile(k)}</span><span style="display:flex;gap:6px;align-items:flex-start">${k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}<button type="button" class="btn s" data-kpx>ändern</button></span></div>`;return}
+  if(kname){q.closest("label").hidden=true;out.innerHTML=`<div class="kpsel"><span>✗ <b>vorgemerkt:</b> ${esc(kname)}${f.elements.ktel.value?" · "+esc(f.elements.ktel.value):""}<div class="note">Noch kein Kontakt angelegt – wer die Aufgabe bekommt, kann ihn mit einem Klick anlegen.</div></span><button type="button" class="btn s" data-kpx>ändern</button></div>`;return}
+  q.closest("label").hidden=false;const v=q.value.trim();
+  if(neu){const t=v;out.innerHTML=`<div class="kpnew"><div class="note" style="margin-bottom:6px">✗ Noch kein Kontakt angelegt${t?` für „${esc(t)}“`:""}</div><div class="f" style="margin:0">
+   <label>Name / Firma<input data-kn value="${esc(t)}"></label><label>Telefon<input data-kt inputmode="tel" placeholder="für den Rückruf"></label>
+   <label>E-Mail<input data-km type="email"></label><label>Rolle<select data-kr>${ROLLEN.map(r=>`<option value="${esc(r)}">${esc(r||"–")}</option>`).join("")}</select></label></div>
+   <div data-kpdup></div><div class="act" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn s p" data-kpadd>Kontakt anlegen & verlinken</button><button type="button" class="btn s" data-kpmerk>Nur vormerken</button><button type="button" class="btn s" data-kpcancel>Abbrechen</button></div></div>`;
+   const tel=out.querySelector("[data-kt]");tel.oninput=()=>{const d=ziff(tel.value);const hit=d.length>=6?D.kunden.find(k=>ziff(k.tel).endsWith(d.slice(-6))):null;
+    out.querySelector("[data-kpdup]").innerHTML=hit?`<div class="note" style="color:var(--pink);margin-top:6px">Diese Nummer gibt es schon: <a href="#" data-kpid="${hit.id}">${esc(hit.firma)} – diesen verlinken</a></div>`:""};return}
+  const pid=projSel?+projSel.value:0;
+  if(v.length<2){if(pid&&!id){const ks=[...new Set(D.deals.filter(d=>d.projekt==pid).map(d=>d.kunde))].map(kunde).filter(Boolean);
+    out.innerHTML=ks.length?`<div class="note" style="margin:4px 0">Beteiligte an diesem Bauvorhaben – ist es einer davon?</div><div class="kplist">${ks.map(k=>`<button type="button" class="kpitem" data-kpid="${k.id}">${kontaktZeile(k)}</button>`).join("")}<button type="button" class="kpitem" data-kpneu><b>+ Neuer Kontakt zu diesem Bauvorhaben</b></button></div>`:""}else out.innerHTML="";return}
+  const hs=kontaktTreffer(v);
+  out.innerHTML=`<div class="kplist">${hs.map(k=>`<button type="button" class="kpitem" data-kpid="${k.id}">${kontaktZeile(k)}</button>`).join("")}
+   ${hs.length?"":`<div class="note" style="padding:6px 2px">✗ Kein Kontakt gefunden.</div>`}<button type="button" class="kpitem" data-kpneu><b>+ „${esc(v)}“ als neuen Kontakt anlegen</b> <span class="note">oder nur vormerken</span></button></div>`};
+ const pick=id=>{f.elements.tkunde.value=id;f.elements.kname.value="";f.elements.ktel.value="";neu=false;
+  if(projSel){const ps=kontaktProj(id);const cur=+projSel.value;projSel.innerHTML=(ps.length?`<optgroup label="Bauvorhaben dieses Kontakts">${ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup><optgroup label="Alle Bauvorhaben">`:"")+projOpts(cur)+(ps.length?"</optgroup>":"");
+   if(cur)projSel.value=cur;}
+  if(dealSel){const ds=kontaktDeals(id).filter(d=>AKTIV.includes(d.stage));if(ds.length==1&&!+dealSel.value){dealSel.value=ds[0].id;if(projSel&&!+projSel.value&&ds[0].projekt)projSel.value=ds[0].projekt}}
+  draw()};
+ q.oninput=()=>{neu=false;draw()};
+ if(projSel)projSel.addEventListener("change",()=>{if(!+f.elements.tkunde.value&&!q.value)draw()});
+ box.addEventListener("click",async e=>{const t=e.target;
+  const kp=t.closest("[data-kpid]");if(kp){e.preventDefault();pick(+kp.dataset.kpid);return}
+  if(t.closest("[data-kpneu]")){neu=true;draw();const n=out.querySelector("[data-kt]");if(n)n.focus();return}
+  if(t.closest("[data-kpcancel]")){neu=false;draw();return}
+  if(t.closest("[data-kpx]")){f.elements.tkunde.value="";f.elements.kname.value="";f.elements.ktel.value="";draw();q.focus();q.select();return}
+  if(t.closest("[data-kpmerk]")){const n=out.querySelector("[data-kn]").value.trim();if(!n){toast("⚠ Bitte einen Namen eingeben");return}
+   f.elements.kname.value=n;f.elements.ktel.value=out.querySelector("[data-kt]").value.trim();neu=false;draw();return}
+  if(t.closest("[data-kpadd]")){const n=out.querySelector("[data-kn]").value.trim();if(!n){toast("⚠ Bitte einen Namen eingeben");return}
+   t.disabled=true;try{const id=await kontaktAnlegen({firma:n,tel:out.querySelector("[data-kt]").value.trim(),mail:out.querySelector("[data-km]").value.trim(),rolle:out.querySelector("[data-kr]").value});
+    pick(id);toast("Kontakt angelegt & verlinkt")}catch(err){t.disabled=false;if(err.message!="login")toast("⚠ "+err.message)}}});
+ f._kpPick=pick;draw()}
+async function kontaktAnlegen(o){const id=await saveRec("kunden",{firma:o.firma,kontakt:"",rolle:o.rolle||"",tel:o.tel||"",mail:o.mail||"",adresse:"",ort:o.ort||""});
+ await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:meName(),newsletter:false,notiz:""});if(SERVER)await reload();else save();scope();return id}
 function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
- return `<div class="f">${kat=="intern"?"":`<div class="w"><div class="note" style="margin-bottom:6px">Thema</div><input type="hidden" name="thema"><div class="tools" style="margin:0" data-thema>${THEMEN.map(([t,i])=>`<button type="button" class="btn s" data-th="${t}">${i} ${t}</button>`).join("")}</div></div>`}<label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
+ return `<div class="f">${kat=="intern"?"":`<div class="w"><div class="note" style="margin-bottom:6px">Thema</div><input type="hidden" name="thema"><div class="tools" style="margin:0" data-thema>${THEMEN.map(([t,i])=>`<button type="button" class="btn s" data-th="${t}">${i} ${t}</button>`).join("")}</div></div>${kpHtml()}`}<label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
  <div class="w"><div class="note" style="margin-bottom:6px">Für wen? (mehrere möglich)</div><div class="tools" style="margin:0" data-wer>${kat=="intern"?`<button type="button" class="btn s" data-p="">Wer Zeit hat</button>`:""}${ppl.map(n=>`<button type="button" class="btn s ${n==me?"p":""}" data-p="${esc(n)}">${esc(n.split(" ")[0])}</button>`).join("")}</div>
  <div class="tools" style="margin:6px 0 0" data-wer>${ABTEILUNGEN.map(([a])=>`<button type="button" class="btn s" data-p="${a}">🏢 ${a}</button>`).join("")}</div></div>
  <label>Bis<input name="bis" type="date" value="${kat=="intern"?addDays(today(),3):today()}"></label>
- ${kat=="intern"?"":`<label>Kunde<input name="tkunde" list="tklist" autocomplete="off" placeholder="Name suchen"><datalist id="tklist">${D.kunden.slice().sort((a,b)=>a.firma.localeCompare(b.firma)).map(k=>`<option value="${esc(k.firma)}">`).join("")}</datalist></label>
- <label>Bauvorhaben<select name="tprojekt">${projOpts(0)}</select></label><label>Verkaufschance<select name="tdeal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label>`}
+ ${kat=="intern"?"":`<label>Bauvorhaben<select name="tprojekt">${projOpts(0)}</select></label><label>Verkaufschance<select name="tdeal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label>`}
  <label class="w">Notiz<textarea name="tnotiz" rows="2" placeholder="optional"></textarea></label></div>`}
 function taskFormWire(f){f.querySelectorAll("[data-wer] [data-p]").forEach(b=>b.onclick=()=>b.classList.toggle("p"));
  f.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{const on=f.elements.thema.value==b.dataset.th;f.elements.thema.value=on?"":b.dataset.th;
   f.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("p",!on&&x==b));if(!on&&!val(f,"t"))f.elements.t.value=b.dataset.th+(b.dataset.th=="Rückruf"?" – ":": ");f.elements.t.focus()});
- const sel=f.elements.tdeal;if(sel)sel.onchange=()=>{const d=D.deals.find(x=>x.id==+sel.value);if(d){if(!f.elements.tkunde.value)f.elements.tkunde.value=kn(d.kunde);if(d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt}}}
+ kpWire(f);const sel=f.elements.tdeal;if(sel)sel.onchange=()=>{const d=D.deals.find(x=>x.id==+sel.value);if(d){if(d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt;if(!+f.elements.tkunde.value&&!f.elements.kname.value&&f._kpPick)f._kpPick(d.kunde)}}}
 async function taskFormSave(f,kat){const wer=[...f.querySelectorAll("[data-wer] [data-p].p")].map(b=>b.dataset.p);
  if(!wer.length){toast("⚠ Bitte mindestens eine Person oder Abteilung wählen");return false}
- const kname=f.elements.tkunde?val(f,"tkunde"):"";const k=kname?D.kunden.find(x=>x.firma.toLowerCase()==kname.toLowerCase()):null;
- if(kname&&!k){toast("⚠ Kunde „"+kname+"“ nicht gefunden – bitte aus der Liste wählen");return false}
- const base={thema:f.elements.thema?f.elements.thema.value:"",abteilung:"",t:val(f,"t"),bis:f.elements.bis.value||today(),done:false,kat,von:meName(),notiz:val(f,"tnotiz"),kunde:k?k.id:0,projekt:f.elements.tprojekt?+f.elements.tprojekt.value||0:0,deal:f.elements.tdeal?+f.elements.tdeal.value||0:0,firma:FIRMA};
+ const k=f.elements.tkunde&&+f.elements.tkunde.value?kunde(+f.elements.tkunde.value):null;
+ const kq=f.querySelector("[data-kpq]");if(!k&&kq&&kq.value.trim()&&!f.elements.kname.value){toast("⚠ Kontakt „"+kq.value.trim()+"“ bitte aus den Vorschlägen wählen, anlegen oder vormerken");return false}
+ const base={thema:f.elements.thema?f.elements.thema.value:"",abteilung:"",t:val(f,"t"),bis:f.elements.bis.value||today(),done:false,kat,von:meName(),notiz:val(f,"tnotiz"),kunde:k?k.id:0,kname:f.elements.kname?f.elements.kname.value:"",ktel:f.elements.ktel?f.elements.ktel.value:"",projekt:f.elements.tprojekt?+f.elements.tprojekt.value||0:0,deal:f.elements.tdeal?+f.elements.tdeal.value||0:0,firma:FIRMA};
  try{for(const w of wer)await saveRec("aufgaben",{...base,wer:w,abteilung:isAbt(w)?w:"",von:w==meName()?"":meName()});if(!SERVER)save();await reload();render();
   toast((kat=="intern"?"To-do":"Aufgabe")+" angelegt"+(wer.length>1?" für "+wer.length+" Empfänger":""));return true}
  catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render();return false}}
