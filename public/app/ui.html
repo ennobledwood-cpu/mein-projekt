@@ -224,7 +224,7 @@ const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.s
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
 const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
-let q="",filt="",atab="job";
+let q="",filt="",atab="job",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
 const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte"];
@@ -305,13 +305,13 @@ auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfo
 
 muster(){return head("Musterversand","Welche Muster an wen gehen",'<button class="btn p" data-new="muster">+ Musteranfrage</button>')+`<div class="card"><table class="stack"><thead><tr><th>Kunde</th><th>Bauvorhaben</th><th>Muster</th><th>Angefragt</th><th>Status</th><th></th></tr></thead><tbody>${V.muster.map(m=>`<tr><td><b>${esc(kn(m.kunde))}</b></td><td>${m.projekt&&projekt(m.projekt)?esc(projekt(m.projekt).name):"–"}</td><td>${esc(m.artikel)}</td><td>${fdate(m.datum)}</td><td><span class="tag ${m.status=="Versendet"?"ok":"pink"}">${esc(m.status)}</span></td><td>${m.status=="Offen"?`<button class="btn s" data-ship="${m.id}">Als versendet markieren</button>`:""}</td></tr>`).join("")}</tbody></table></div>`},
 
-aufgaben(){const mine=filt&&(TEAM.some(t=>t[0]==filt)||isAbt(filt))?filt:"";const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine)).sort((a,b)=>a.done-b.done||(a.bis||"").localeCompare(b.bis||""));
+aufgaben(){const mine=filt&&(TEAM.some(t=>t[0]==filt)||isAbt(filt))?filt:"";const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine||a.abteilung==mine)&&(!fthema||a.thema==fthema)).sort((a,b)=>a.done-b.done||(a.bis||"").localeCompare(b.bis||""));
  const n=k=>V.aufgaben.filter(a=>(a.kat||"job")==k&&!a.done).length;const t=today();
  return head("Aufgaben",atab=="job"?"Jobaufgaben für Mitarbeiter und Abteilungen – mit Kunde, Bauvorhaben oder Chance verknüpft":"Interne To-dos: Büro, Organisation – nichts mit Kunden")+
  `<div class="tools"><button class="btn ${atab=="job"?"p":""}" data-atab="job">Jobaufgaben (${n("job")})</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">Interne To-dos (${n("intern")})</button></div>
  <div class="card"><h2>${atab=="job"?"Neue Jobaufgabe anlegen":"Neues internes To-do"}</h2><form id="taskform" onsubmit="return false">${taskFormHtml(atab)}<div class="act" style="justify-content:flex-start"><button class="btn p" id="tasksave">${atab=="job"?"Aufgabe anlegen":"To-do anlegen"}</button></div></form></div>
- <div class="tools"><select id="filt" style="max-width:260px"><option value="">Alle Aufgaben – ganzes Team</option>${werOpts(mine)}</select></div>
- <div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}<b>${esc(a.t)}</b>${a.von&&a.von!=a.wer?` <span class="note">· von ${esc(a.von)}</span>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">🏢 ${esc(a.wer)}</span>`:esc(a.wer||"wer Zeit hat")} · <span ${!a.done&&a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)}</span></span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>`},
+ <div class="tools"><select id="filt" style="max-width:260px"><option value="">Alle Aufgaben – ganzes Team</option>${werOpts(mine)}</select>${atab=="job"?`<select id="fthema" style="max-width:240px"><option value="">Alle Themen</option>${THEMEN.map(([t,i])=>`<option value="${t}" ${t==fthema?"selected":""}>${i} ${t}</option>`).join("")}</select>`:""}</div>
+ <div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}<b>${esc(a.t)}</b>${a.von&&a.von!=a.wer?` <span class="note">· von ${esc(a.von)}</span>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">🏢 ${esc(a.wer)}</span>`:esc(a.wer||"wer Zeit hat")} · <span ${!a.done&&a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)}</span></span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>`},
 
 team(){return head("Team","Rollen im System – später mit Logins und Rechten")+`<div class="team">${TEAM.map(([n,r])=>`<div class="card person"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div><b>${esc(n)}</b><div class="note">${esc(r)}</div><div class="note">${V.aufgaben.filter(a=>a.wer==n&&!a.done).length} offene Aufgaben</div></div></div>`).join("")}</div>`}
 };
@@ -429,16 +429,17 @@ R.arbeitsplatz=function(){const me=meName();const t=today();const in7=addDays(t,
  const offen=V.aufgaben.filter(a=>!a.done);
  const abt=meineAbt();const fuerMich=a=>a.wer==me||abt.includes(a.wer);
  const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a));
- const ueb=job.filter(a=>a.typ=="Übergabe");const rest=job.filter(a=>a.typ!="Übergabe");
+ const abtEin=job.filter(a=>isAbt(a.wer));const ueb=job.filter(a=>a.typ=="Übergabe"&&!isAbt(a.wer));const rest=job.filter(a=>a.typ!="Übergabe"&&!isAbt(a.wer));
  const ueber=rest.filter(a=>a.bis&&a.bis<t),heute=rest.filter(a=>a.bis==t),bald=rest.filter(a=>a.bis>t&&a.bis<=in7);
  const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&d.betreuer==me);const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>a.next_date.localeCompare(b.next_date));
  const deleg=offen.filter(a=>a.typ=="Delegiert"&&a.von==me);
  const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
- const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
+ const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${themaTag(a.thema)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
  const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list">${arr.map(a=>tl(a)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
  const hint=SERVER&&!mePerson()?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
  return head("Mein Arbeitsplatz",`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`)+hint+
  `<div class="tools"><button class="btn p" data-pitch>⚡ 40-Sek-Pitch</button><a class="btn" href="#aufgaben">+ Aufgabe</a><button class="btn" data-new="todo">+ Internes To-do</button><a class="btn" href="#kunden">Kontakte</a><a class="btn" href="#auftraege">Angebote</a><a class="btn" href="#muster">Muster</a></div>
+ ${abtEin.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>In deiner Abteilung – bitte übernehmen oder zuweisen <span class="tag pink">${abtEin.length}</span></h2><ul class="list">${abtEin.map(a=>`<li><span>${themaTag(a.thema)}<span class="tag">🏢 ${esc(a.wer)}</span> <b>${esc(a.t)}</b>${a.von?` <span class="note">· von ${esc(a.von)}</span>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul></div>`:""}
  ${ueb.length?block("Neu an dich übergeben",ueb,"","pink"):""}
  <div class="grid2"><div>
  ${block("Überfällig",ueber,"Nichts überfällig 👍","pink")}
@@ -776,6 +777,8 @@ function printView(){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.fin
  document.getElementById("main").innerHTML=`<div class="noprint tools"><button class="btn" data-oback>← Zurück zum Angebot</button><button class="btn p" onclick="window.print()">Drucken / als PDF speichern</button></div>`+html}
 
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest('a[href="#"]');if(a)e.preventDefault()},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-zuw]");if(b)zuweisen(+b.dataset.zuw,b.dataset.an)});
+document.addEventListener("change",e=>{const c=e.target;if(c.dataset&&c.dataset.zusel&&c.value)zuweisen(+c.dataset.zusel,c.value)});
 document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();
  const d=D.deals.find(x=>x.id==+qc.dataset.quickcall);if(d)callDlg(d,"Anruf")},true);
 document.addEventListener("click",async e=>{const t=e.target;
@@ -853,15 +856,22 @@ const ABTEILUNGEN=[["Verkauf","Fachberater"],["Innendienst","Innendienst"],["Buc
 const isAbt=w=>ABTEILUNGEN.some(([a])=>a==w);
 const meineAbt=()=>{const me=meName();const rs=rolesOf(me);return ABTEILUNGEN.filter(([,r])=>rs.includes(r)).map(([a])=>a)};
 const werOpts=v=>`<optgroup label="Person">${teamOpts(isAbt(v)?"":v)}</optgroup><optgroup label="Abteilung">${ABTEILUNGEN.map(([a])=>`<option value="${a}" ${a==v?"selected":""}>Abteilung ${a}</option>`).join("")}</optgroup>`;
+const THEMEN=[["Erstgespräch","🗣️"],["Rückruf","📞"],["Besprechung","👥"],["Videocall","🎥"],["Musterversand","📦"],["Projektdaten aktualisieren","🏠"],["Buchhaltung","🧾"],["Sonstiges","•"]];
+const themaTag=t=>t?`<span class="tag">${(THEMEN.find(x=>x[0]==t)||["","•"])[1]} ${esc(t)}</span> `:"";
+const abtLeute=a=>{const r=(ABTEILUNGEN.find(x=>x[0]==a)||[])[1];return r?byRole(r):[]};
+/** Abteilungsaufgabe: übernehmen oder an Person der Abteilung zuweisen */
+const zuweisHtml=a=>isAbt(a.wer)&&!a.done?`<div class="tools" style="margin:6px 0 0;align-items:center"><button type="button" class="btn s p" data-zuw="${a.id}" data-an="${esc(meName())}">Ich übernehme</button><select data-zusel="${a.id}" style="max-width:200px;min-height:0;padding:6px 8px"><option value="">Zuweisen an …</option>${abtLeute(a.wer).map(n=>`<option>${esc(n)}</option>`).join("")}</select></div>`:"";
+async function zuweisen(id,an){const a=D.aufgaben.find(x=>x.id==id);if(!a||!an)return;
+ try{await saveRec("aufgaben",{...a,abteilung:a.wer,wer:an});if(!SERVER)save();await reload();render();toast("Zugewiesen an "+an)}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}}
 /** Verknüpfungen einer Aufgabe: Kunde, Bauvorhaben, Verkaufschance */
 function taskLinks(a){const l=[];
  if(a.kunde&&kunde(a.kunde))l.push(`<a class="note" href="#" data-kontakt="${a.kunde}">👤 ${esc(kn(a.kunde))}</a>`);
  if(a.projekt&&projekt(a.projekt))l.push(`<a class="note" href="#" data-proj="${a.projekt}">🏠 ${esc(projekt(a.projekt).name)}</a>`);
  if(a.deal&&D.deals.some(d=>d.id==a.deal))l.push(`<a class="note" href="#" data-edit="deal" data-id="${a.deal}">💼 Chance öffnen</a>`);
- return (a.notiz?`<div class="note">${esc(a.notiz)}</div>`:"")+(l.length?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2px">${l.join("")}</div>`:"")}
+ return (a.abteilung&&!isAbt(a.wer)?`<div class="note">über Abteilung ${esc(a.abteilung)}</div>`:"")+(a.notiz?`<div class="note">${esc(a.notiz)}</div>`:"")+(l.length?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2px">${l.join("")}</div>`:"")}
 /** Formular „Aufgabe anlegen“ – für mehrere Mitarbeiter/Abteilungen auf einmal, mit Kunde/Bauvorhaben */
 function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
- return `<div class="f"><label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
+ return `<div class="f">${kat=="intern"?"":`<div class="w"><div class="note" style="margin-bottom:6px">Thema</div><input type="hidden" name="thema"><div class="tools" style="margin:0" data-thema>${THEMEN.map(([t,i])=>`<button type="button" class="btn s" data-th="${t}">${i} ${t}</button>`).join("")}</div></div>`}<label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
  <div class="w"><div class="note" style="margin-bottom:6px">Für wen? (mehrere möglich)</div><div class="tools" style="margin:0" data-wer>${kat=="intern"?`<button type="button" class="btn s" data-p="">Wer Zeit hat</button>`:""}${ppl.map(n=>`<button type="button" class="btn s ${n==me?"p":""}" data-p="${esc(n)}">${esc(n.split(" ")[0])}</button>`).join("")}</div>
  <div class="tools" style="margin:6px 0 0" data-wer>${ABTEILUNGEN.map(([a])=>`<button type="button" class="btn s" data-p="${a}">🏢 ${a}</button>`).join("")}</div></div>
  <label>Bis<input name="bis" type="date" value="${kat=="intern"?addDays(today(),3):today()}"></label>
@@ -869,13 +879,15 @@ function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
  <label>Bauvorhaben<select name="tprojekt">${projOpts(0)}</select></label><label>Verkaufschance<select name="tdeal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label>`}
  <label class="w">Notiz<textarea name="tnotiz" rows="2" placeholder="optional"></textarea></label></div>`}
 function taskFormWire(f){f.querySelectorAll("[data-wer] [data-p]").forEach(b=>b.onclick=()=>b.classList.toggle("p"));
+ f.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{const on=f.elements.thema.value==b.dataset.th;f.elements.thema.value=on?"":b.dataset.th;
+  f.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("p",!on&&x==b));if(!on&&!val(f,"t"))f.elements.t.value=b.dataset.th+(b.dataset.th=="Rückruf"?" – ":": ");f.elements.t.focus()});
  const sel=f.elements.tdeal;if(sel)sel.onchange=()=>{const d=D.deals.find(x=>x.id==+sel.value);if(d){if(!f.elements.tkunde.value)f.elements.tkunde.value=kn(d.kunde);if(d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt}}}
 async function taskFormSave(f,kat){const wer=[...f.querySelectorAll("[data-wer] [data-p].p")].map(b=>b.dataset.p);
  if(!wer.length){toast("⚠ Bitte mindestens eine Person oder Abteilung wählen");return false}
  const kname=f.elements.tkunde?val(f,"tkunde"):"";const k=kname?D.kunden.find(x=>x.firma.toLowerCase()==kname.toLowerCase()):null;
  if(kname&&!k){toast("⚠ Kunde „"+kname+"“ nicht gefunden – bitte aus der Liste wählen");return false}
- const base={t:val(f,"t"),bis:f.elements.bis.value||today(),done:false,kat,von:meName(),notiz:val(f,"tnotiz"),kunde:k?k.id:0,projekt:f.elements.tprojekt?+f.elements.tprojekt.value||0:0,deal:f.elements.tdeal?+f.elements.tdeal.value||0:0,firma:FIRMA};
- try{for(const w of wer)await saveRec("aufgaben",{...base,wer:w,von:w==meName()?"":meName()});if(!SERVER)save();await reload();render();
+ const base={thema:f.elements.thema?f.elements.thema.value:"",abteilung:"",t:val(f,"t"),bis:f.elements.bis.value||today(),done:false,kat,von:meName(),notiz:val(f,"tnotiz"),kunde:k?k.id:0,projekt:f.elements.tprojekt?+f.elements.tprojekt.value||0:0,deal:f.elements.tdeal?+f.elements.tdeal.value||0:0,firma:FIRMA};
+ try{for(const w of wer)await saveRec("aufgaben",{...base,wer:w,abteilung:isAbt(w)?w:"",von:w==meName()?"":meName()});if(!SERVER)save();await reload();render();
   toast((kat=="intern"?"To-do":"Aufgabe")+" angelegt"+(wer.length>1?" für "+wer.length+" Empfänger":""));return true}
  catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render();return false}}
 const byRole=r=>Object.keys(S.team).filter(n=>rolesOf(n).includes(r));
@@ -1204,7 +1216,7 @@ document.addEventListener("click",e=>{if(e.target.id=="seed"){seedServer();retur
  else if(t.dataset.del){destroy(t.dataset.del,t.dataset.id)}});
 document.addEventListener("change",e=>{const t=e.target;
  if(t.dataset.task){const a=D.aufgaben.find(x=>x.id==t.dataset.task);if(t.checked&&a.typ=="Delegiert"&&!a.done){t.checked=false;doneDelegDlg(a);return}store("aufgaben",{...a,done:t.checked},t.checked?"Erledigt ✓":"Wieder offen")}
- else if(t.id=="filt"){filt=t.value;render()}
+ else if(t.id=="filt"){filt=t.value;render()}else if(t.id=="fthema"){fthema=t.value;render()}
  else if(t.id=="frolle"){frolle=t.value;render()}
  else if(t.id=="filtFirma"){filtFirma=t.value;render()}
  else if(t.id=="nlOnly"){nlOnly=t.checked;render()}});
