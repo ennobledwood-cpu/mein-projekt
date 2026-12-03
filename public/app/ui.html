@@ -51,6 +51,12 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .col h3{font-size:15px;margin:2px 4px 10px;display:flex;justify-content:space-between}.col.over{outline:2px dashed var(--pink)}
 .deal{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:grab}
 .deal b{display:block}.deal small{color:var(--mut)}
+.alist li.arow{display:flex;flex-wrap:nowrap!important;justify-content:flex-start;gap:10px}.alist li.arow>.amain{flex:1 1 auto!important;min-width:0}.alist li.arow>.ad{flex:0 0 auto;margin-left:auto;text-align:right}.alist li.arow>.izw{margin-left:auto}
+.agh{text-align:left;gap:10px}.agh>span:first-child{flex:1}
+.atabs .btn{flex:1}.ainbox{border-left:6px solid var(--pink);border-radius:0 12px 12px 0;padding-top:4px;padding-bottom:4px}.izw{display:flex;gap:6px;align-items:center;flex:none}.izw .btn{min-height:0;padding:6px 10px}.izw select{width:auto;max-width:110px;min-height:0;padding:6px 8px}.agrp{border-bottom:1px solid var(--line)}.agrp:last-child{border-bottom:0}.agh{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:12px 2px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;min-height:0}
+.agh .cnt{font-size:13px;font-weight:500;color:var(--mut);background:var(--bg);border-radius:10px;padding:2px 10px}.agh .red,.ad.red{color:var(--pink)}
+.alist .arow{align-items:flex-start;position:relative;padding-left:10px}.alist .arow.p1::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:2px;background:var(--pink)}
+.amain{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}.at{font-size:15px}.am{font-size:13px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.adet{margin-top:6px;cursor:auto}.ad{font-size:13px;color:var(--mut);white-space:nowrap;margin-left:8px}
 .flist{display:grid;gap:8px}.fitem{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px}.fitem img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}.fic{width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:26px;background:var(--bg);border-radius:8px;flex:none;text-decoration:none}
 .kplist{display:grid;gap:6px;margin-top:6px}.kpitem{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font:inherit;color:var(--ink)}.kpitem:hover{border-color:var(--sky)}
 .kpsel{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff7f9}.kpsel.ok{background:#f2fbf6}.kpnew{padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
@@ -239,7 +245,7 @@ const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.s
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
 const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
-let q="",filt="",atab="job",fthema="";
+let q="",filt="",atab="mine",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
 const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte"];
@@ -320,13 +326,27 @@ auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfo
 
 muster(){return head("Musterversand","Welche Muster an wen gehen",'<button class="btn p" data-new="muster">+ Musteranfrage</button>')+`<div class="card"><table class="stack"><thead><tr><th>Kunde</th><th>Bauvorhaben</th><th>Muster</th><th>Angefragt</th><th>Status</th><th></th></tr></thead><tbody>${V.muster.map(m=>`<tr><td><b>${esc(kn(m.kunde))}</b></td><td>${m.projekt&&projekt(m.projekt)?esc(projekt(m.projekt).name):"–"}</td><td>${esc(m.artikel)}${m.adresse?`<div class="note" style="white-space:pre-line">${esc(m.adresse)}</div>`:""}</td><td>${fdate(m.datum)}</td><td><span class="tag ${m.status=="Versendet"?"ok":"pink"}">${esc(m.status)}</span></td><td>${m.status=="Offen"?`<button class="btn s" data-ship="${m.id}">Als versendet markieren</button>`:""}</td></tr>`).join("")}</tbody></table></div>`},
 
-aufgaben(){const aw=ansichtWer();const mine=filt&&isAbt(filt)?filt:aw=="*"?"":aw;const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine||a.abteilung==mine)&&(!fthema||a.thema==fthema)).sort((a,b)=>a.done-b.done||prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
- const n=k=>V.aufgaben.filter(a=>(a.kat||"job")==k&&!a.done).length;const t=today();
- return head("Aufgaben",atab=="job"?"Jobaufgaben für Mitarbeiter und Abteilungen – mit Kunde, Bauvorhaben oder Chance verknüpft":"Interne To-dos: Büro, Organisation – nichts mit Kunden",`<button class="btn p" data-gonew>+ ${atab=="job"?"Neue Aufgabe":"Neues To-do"}</button>`)+
- `<div class="tools"><button class="btn ${atab=="job"?"p":""}" data-atab="job">Jobaufgaben (${n("job")})</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">Interne To-dos (${n("intern")})</button></div>
- <div class="tools"><select id="filt" style="max-width:260px"><option value="*">Alle Aufgaben – ganzes Team</option>${werOpts(mine)}</select>${atab=="job"?`<select id="fthema" style="max-width:240px"><option value="">Alle Themen</option>${THEMEN.map(([t,i])=>`<option value="${t}" ${t==fthema?"selected":""}>${i} ${t}</option>`).join("")}</select>`:""}</div>
- <div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${prioTagA(a)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}<b>${esc(a.t)}</b>${a.von&&a.von!=a.wer?` <span class="note">· von ${esc(a.von)}</span>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">🏢 ${esc(a.wer)}</span>`:esc(a.wer||"wer Zeit hat")} · <span ${!a.done&&a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)}</span></span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>
- <div class="card" id="newtask"><h2>${atab=="job"?"Neue Jobaufgabe anlegen":"Neues internes To-do"}</h2><form id="taskform" onsubmit="return false">${taskFormHtml(atab)}<div class="act" style="justify-content:flex-start"><button class="btn p" id="tasksave">${atab=="job"?"Aufgabe anlegen":"To-do anlegen"}</button></div></form></div>`},
+aufgaben(){const me=meName(),t=today();if(!["mine","team","intern"].includes(atab))atab="mine";
+ const offen=V.aufgaben.filter(a=>!a.done);const job=offen.filter(a=>(a.kat||"job")=="job");
+ const meineAbt2=abtVon(me);const istMein=a=>a.wer==me;
+ const nMine=job.filter(istMein).length,nTodo=offen.filter(a=>a.kat=="intern"&&(!a.wer||a.wer==me)).length;
+ const tw=AT.team||"*";
+ let list=atab=="mine"?job.filter(istMein):atab=="team"?job.filter(a=>tw=="*"||a.wer==tw||(isAbt(tw)&&a.abteilung==tw)):offen.filter(a=>a.kat=="intern"&&(!a.wer||a.wer==me));
+ const such=nrm(AT.q||"");if(such)list=list.filter(a=>nrm([a.t,a.notiz,a.kunde?kn(a.kunde):a.kname,a.projekt&&projekt(a.projekt)?projekt(a.projekt).name:"",a.wer].join(" ")).includes(such));
+ const inbox=atab=="mine"?job.filter(a=>isAbt(a.wer)&&meineAbt2.includes(a.wer)&&a.typ!="Info"):[];
+ const head2=head("Aufgaben","",`<button class="btn p" data-aneu>+ Neu</button>`);
+ const tabs=`<div class="tools atabs"><button class="btn ${atab=="mine"?"p":""}" data-atab="mine">Meine ${nMine}</button><button class="btn ${atab=="team"?"p":""}" data-atab="team">Team</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">To-dos ${nTodo}</button></div>`;
+ const tools=`<div class="tools" style="gap:8px">${atab=="team"?`<select id="ateam" style="max-width:240px"><option value="*">Alle im Team</option>${werOpts(tw)}</select>`:""}<input id="aq" placeholder="Suchen …" value="${esc(AT.q||"")}" style="max-width:260px"></div>`;
+ const ibOpen=aOffen().has("inbox");
+ const ib=inbox.length?`<div class="card ainbox"><button type="button" class="agh" data-agrp="inbox"><span>📥 Neu in ${esc([...new Set(inbox.map(a=>a.wer))].join(", "))}</span><span class="cnt">${inbox.length} <span class="chev">${ibOpen?"▾":"▸"}</span></span></button>
+  ${ibOpen?`<ul class="list alist">${inbox.map(a=>`<li class="arow"><span class="amain" style="cursor:auto"><span class="at">${esc(a.t)}</span>${a.kunde||a.kname?`<span class="am">👤 ${esc(a.kunde?kn(a.kunde):a.kname)}</span>`:""}</span><span class="izw"><button type="button" class="btn s p" data-zuw="${a.id}" data-an="${esc(meName())}">Übernehmen</button><select data-zusel="${a.id}" aria-label="Zuweisen an"><option value="">an …</option>${abtLeute(a.wer).map(n=>`<option>${esc(n)}</option>`).join("")}</select></span></li>`).join("")}</ul>`:""}</div>`:"";
+ if(such)return head2+tabs+tools+ib+`<div class="card">${list.length?`<ul class="list alist">${list.sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||"")).map(a=>aRow(a,atab=="team")).join("")}</ul>`:'<p class="empty">Nichts gefunden.</p>'}</div>`;
+ const g=aGruppen(list);const open=aOffen();
+ const grp=(k,l,arr,red)=>arr.length?`<div class="agrp"><button type="button" class="agh" data-agrp="${k}"><span class="${red?"red":""}">${l}</span><span class="cnt">${arr.length} <span class="chev">${open.has(k)?"▾":"▸"}</span></span></button>${open.has(k)?`<ul class="list alist">${arr.map(a=>aRow(a,atab=="team")).join("")}</ul>`:""}</div>`:"";
+ const done=V.aufgaben.filter(a=>a.done&&(atab=="intern"?a.kat=="intern"&&(!a.wer||a.wer==me):(a.kat||"job")=="job"&&(atab=="mine"?istMein(a):tw=="*"||a.wer==tw))).sort((a,b)=>(b.erledigt_am||"").localeCompare(a.erledigt_am||"")).slice(0,30);
+ return head2+tabs+tools+ib+`<div class="card">${list.length?grp("ueber","Überfällig",g.ueber,1)+grp("heute","Heute",g.heute)+grp("morgen","Morgen",g.morgen)+grp("woche","Diese Woche",g.woche)+grp("monat","Diesen Monat",g.monat)+grp("spaeter","Später",g.spaeter)
+  :`<p class="empty">${atab=="mine"?"Du hast keine offenen Aufgaben.":atab=="team"?"Keine offenen Aufgaben.":"Keine offenen To-dos."}</p>`}
+  ${done.length?`<div class="agrp"><button type="button" class="agh" data-agrp="erledigt"><span class="note">Erledigte anzeigen</span><span class="cnt">${done.length} <span class="chev">${open.has("erledigt")?"▾":"▸"}</span></span></button>${open.has("erledigt")?`<ul class="list alist">${done.map(a=>aRow(a,atab=="team")).join("")}</ul>`:""}</div>`:""}</div>`},
 
 team(){return head("Team","Rollen im System – später mit Logins und Rechten")+`<div class="team">${TEAM.map(([n,r])=>`<div class="card person"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div><b>${esc(n)}</b><div class="note">${esc(r)}</div><div class="note">${V.aufgaben.filter(a=>a.wer==n&&!a.done).length} offene Aufgaben</div></div></div>`).join("")}</div>`}
 };
@@ -499,22 +519,20 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const abt=alle?ABTEILUNGEN.map(([a])=>a):abtVon(me);const fuerMich=a=>alle||a.wer==me||abt.includes(a.wer);
  const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a)).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const abtEin=job.filter(a=>isAbt(a.wer)&&a.typ!="Info");const ueb=job.filter(a=>a.typ=="Übergabe"&&!isAbt(a.wer));const rest=job.filter(a=>a.typ!="Übergabe"&&!isAbt(a.wer));
- const ueber=rest.filter(a=>a.bis&&a.bis<t),heute=rest.filter(a=>a.bis==t),bald=rest.filter(a=>a.bis>t&&a.bis<=in7);
+ const AG=aGruppen(rest),ueber=AG.ueber,heute=AG.heute,morgen=AG.morgen,spaeterN=AG.woche.length+AG.monat.length+AG.spaeter.length;
  const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&(alle||d.betreuer==me));const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>(prioTage(a)!=null?0:1)-(prioTage(b)!=null?0:1)||a.next_date.localeCompare(b.next_date));
  const entsch=deals.filter(entschFaellig);const prio=deals.filter(d=>prioTage(d)!=null&&!(d.next_date&&d.next_date<=t)).sort((a,b)=>prioTage(a)-prioTage(b));
  const deleg=offen.filter(a=>a.typ=="Delegiert"&&(alle||a.von==me));
  const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${prioTagA(a)}${themaTag(a.thema)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
- const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list">${arr.map(a=>tl(a)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
+ const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
  const hint=SERVER&&!mePerson()&&!ANSICHT?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
  return head("Mein Arbeitsplatz",alle?"Alle offenen Aufgaben des Teams":me==meName()?`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`:`Ansicht von ${esc(me)}`,ansichtSel())+hint+(istGF()&&(alle||me==meName())?gfCard():"")+
  `<div class="tools"><button class="btn p" data-pitch>⚡ 40-Sek-Pitch</button><a class="btn" href="#aufgaben">+ Aufgabe</a><button class="btn" data-new="todo">+ Internes To-do</button><a class="btn" href="#kunden">Kontakte</a><a class="btn" href="#auftraege">Angebote</a><a class="btn" href="#muster">Muster</a></div>
  ${abtEin.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>${alle?"Abteilungs-Eingang":me==meName()?"In deiner Abteilung":"In der Abteilung von "+esc(me.split(" ")[0])} – bitte übernehmen oder zuweisen <span class="tag pink">${abtEin.length}</span></h2><ul class="list">${abtEin.map(a=>`<li><span>${themaTag(a.thema)}<span class="tag">🏢 ${esc(a.wer)}</span> <b>${esc(a.t)}</b>${a.von?` <span class="note">· von ${esc(a.von)}</span>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul></div>`:""}
  ${ueb.length?block("Neu an dich übergeben",ueb,"","pink"):""}
  <div class="grid2"><div>
- ${block("Überfällig",ueber,"Nichts überfällig 👍","pink")}
- ${block("Heute",heute,"Für heute nichts geplant.")}
- ${block("Nächste 7 Tage",bald,"Nichts in den nächsten 7 Tagen.")}
+ <div class="card"><h2>Deine Aufgaben <a class="note" href="#aufgaben" style="font-weight:400;float:right">Alle Aufgaben${spaeterN?" ("+spaeterN+" später)":""} →</a></h2>${ueber.length+heute.length+morgen.length?[["Überfällig",ueber,1],["Heute",heute],["Morgen",morgen]].filter(x=>x[1].length).map(([l,arr,red])=>`<div class="note" style="margin:10px 0 2px;${red?"color:var(--pink);font-weight:600":"font-weight:600;color:var(--ink)"}">${l} · ${arr.length}</div><ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`).join(""):'<p class="empty">Für heute und morgen nichts offen.</p>'}</div>
  </div><div>
  <div class="card"><h2>Rückrufe & nächste Aktionen fällig${ruck.length?` <span class="tag pink">${ruck.length}</span>`:""}</h2>${ruck.length?`<ul class="list">${ruck.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.next_action||"Nachfassen")}</b> · ${esc(d.titel)}<div class="note">${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</div></span><span class="who">${d.next_date<t?'<span class="tag pink">überfällig</span> ':""}${fdate(d.next_date)} <button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px" title="Anruf erfassen">📞</button> <button type="button" class="btn s" data-akq="erledigt" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Erledigt">✓</button> <button type="button" class="btn s" data-akq="nicht" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Nicht erledigt">✗</button></span></li>`).join("")}</ul>`:'<p class="empty">Keine fälligen Rückrufe.</p>'}
   <p class="note" style="margin:8px 0 0">${deals.length} aktive Chancen in deiner Verantwortung · <a href="#verkauf">alle ansehen →</a></p></div>
@@ -644,7 +662,10 @@ function editTeam(n){const t=S.team[n]||(S.team[n]={roles:[],marken:[]});openDlg
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{
  t.login=val(f,"login");t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
 
-document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if(b){atab=b.dataset.atab;render()}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if(b){atab=b.dataset.atab;render();return}
+ const g=e.target.closest("[data-agrp]");if(g){aToggle(g.dataset.agrp);render();return}
+ if(e.target.closest("[data-aneu]")){(atab=="intern"?FORMS.todo:FORMS.aufgabe)();return}
+ const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
 document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="arbeitsplatz";render();return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[data-srole],[data-sedit],[data-snew],[data-sreset],[data-tedit]");if(!b)return;
  if(b.dataset.stab){stab=b.dataset.stab;render()}
@@ -1018,7 +1039,8 @@ function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["fi
  document.body.classList.toggle("nofirma",!FIRMA);document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
  if(v=="angebot"&&OFFER){const ok=document.getElementById("okp");const ed=oEditable(OFFER);
   if(ok)kpWire(ok,{name:"okunde",label:"Kunde",fix:!ed,proj:'[data-o="projekt"]',onPick:id=>{if(OFFER.kunde==id)return;OFFER.kunde=id;if(!OFFER.id){const n=newOffer(id);OFFER.gruppe=n.gruppe}oAuto();render()}})}
- if(v=="aufgaben"){const tf=document.getElementById("taskform");if(tf){taskFormWire(tf);document.getElementById("tasksave").onclick=async()=>{if(!tf.reportValidity())return;await taskFormSave(tf,atab)}}}
+ if(v=="aufgaben"){const q=document.getElementById("aq");if(q){q.oninput=()=>{AT.q=q.value;const pos=q.selectionStart;render();const n=document.getElementById("aq");n.focus();n.setSelectionRange(pos,pos)}}
+  const tm=document.getElementById("ateam");if(tm)tm.onchange=()=>{AT.team=tm.value;render()}}
  if(v=="mappe"&&MAPPE){const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 
@@ -1175,6 +1197,24 @@ function kpWire(root,c){c=c||{};const n=c.name||"tkunde";const box=root&&root.qu
 async function kontaktAnlegen(o){const id=await saveRec("kunden",{firma:o.firma,kontakt:o.kontakt||"",rolle:o.rolle||"",tel:o.tel||"",mail:o.mail||"",adresse:o.adresse||"",ort:o.ort||"",plz:o.plz||"",land:o.land||"AT",sprache:o.sprache||"DE",ist_firma:!!o.ist_firma});
  await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:meName(),newsletter:false,notiz:""});if(SERVER)await reload();else save();scope();return id}
 const PRIOS=[[1,"dringend"],[2,"normal"],[3,"wenn Zeit ist"]];
+/* ---- Aufgabenübersicht: nach Zeit gruppiert, kompakte Zeilen, aufklappbar ---- */
+const AT={q:"",team:"*"},AEXP=new Set();
+function aOffen(){let x=null;try{x=JSON.parse(localStorage.getItem("brm_agrp")||"null")}catch(e){}return new Set(x||(innerWidth>700?["inbox","ueber","heute","morgen","woche"]:["ueber","heute","morgen"]))}
+function aToggle(k){const o=aOffen();o.has(k)?o.delete(k):o.add(k);try{localStorage.setItem("brm_agrp",JSON.stringify([...o]))}catch(e){}}
+function wochenEnde(d){const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+(7-((x.getDay()+6)%7)-1));return x.toISOString().slice(0,10)}
+function aGruppen(list){const t=today(),m=addDays(t,1),we=wochenEnde(t),mo=addDays(t,30);const g={ueber:[],heute:[],morgen:[],woche:[],monat:[],spaeter:[]};
+ for(const a of list){const b=a.bis||t;if(b<t)g.ueber.push(a);else if(b==t||(a.prio||2)==1&&b>m)g.heute.push(a);else if(b==m)g.morgen.push(a);else if(b<=we)g.woche.push(a);else if(b<=mo)g.monat.push(a);else g.spaeter.push(a)}
+ for(const k in g)g[k].sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));return g}
+function datLabel(b){const t=today();if(!b)return "";if(b==t)return "heute";if(b==addDays(t,1))return "morgen";if(b<t)return fdate(b).slice(0,6);const d=Math.round((new Date(b)-new Date(t))/864e5);
+ return d<7?["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(b+"T12:00:00").getDay()]:fdate(b).slice(0,6)}
+function aRow(a,mitWer){const t=today(),ex=AEXP.has(a.id),nf=D.dateien.filter(x=>x.entity=="aufgaben"&&x.entity_id==a.id).length;
+ const k=a.kunde?kn(a.kunde):a.kname,p=a.projekt&&projekt(a.projekt)?projekt(a.projekt).name:"";
+ const meta=[k?"👤 "+esc(k):"",p?"🏠 "+esc(p):"",nf?"📎 "+nf:"",mitWer&&a.wer?"→ "+esc(isAbt(a.wer)?a.wer:a.wer.split(" ")[0]):""].filter(Boolean).join(" · ");
+ const fern=(a.prio||2)==1&&a.bis>addDays(t,1)?` <span class="note">fällig ${fdate(a.bis)}</span>`:"";
+ return `<li class="arow ${a.done?"done":""} ${(a.prio||2)==1&&!a.done?"p1":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span class="amain" data-aex="${a.id}"><span class="at">${esc(a.t)}${fern}</span>${meta?`<span class="am">${meta}</span>`:""}
+  ${ex?`<span class="adet">${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}${a.von&&a.von!=a.wer?`<span class="note">von ${esc(a.von)}${a.am?" · "+fdt(a.am):""}</span>`:""}
+  ${a.done&&a.erledigt_am?`<div class="note">✓ erledigt ${fdt(a.erledigt_am)}${a.ergebnis?" – "+esc(a.ergebnis):""}</div>`:""}${taskLinks(a)}${!a.done?`<div style="margin-top:6px">${zuweisHtml(a)}</div>`:""}</span>`:""}</span>
+  <span class="ad ${a.bis&&a.bis<t&&!a.done?"red":""}">${datLabel(a.bis)}</span></li>`}
 const prioTagA=a=>(a.prio||2)==1?'<span class="tag pink">1 · dringend</span> ':(a.prio||2)==3?'<span class="tag">3 · wenn Zeit</span> ':"";
 const prioSort=(a,b)=>(a.prio||2)-(b.prio||2);
 const ARTEN=["Bild","Plan","Unterlage","Sonstiges"],ART_ICON={Bild:"🖼",Plan:"📐",Unterlage:"📄",Sonstiges:"📎"};
@@ -1191,7 +1231,9 @@ function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
  <div class="w"><div class="note" style="margin-bottom:4px">Priorität</div><input type="hidden" name="prio" value="2"><div class="tools" style="margin:0" data-prio>${PRIOS.map(([n,l])=>`<button type="button" class="btn s ${n==2?"p":""}" data-pz="${n}">${n} · ${l}</button>`).join("")}</div></div>
  <label class="w">Notiz<textarea name="tnotiz" rows="2" placeholder="optional"></textarea></label>
  ${kat=="intern"?"":`<div class="w"><label class="btn s" style="display:inline-flex;align-items:center;cursor:pointer">📎 Foto / Plan / Unterlage anhängen<input type="file" data-tfile multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.dwg" hidden></label><div data-tfl></div></div>`}</div>`}
-function taskFormWire(f){f.querySelectorAll("[data-wer] [data-p]").forEach(b=>b.onclick=()=>b.classList.toggle("p"));
+function taskFormWire(f){f.addEventListener("submit",e=>{if(e.submitter?.value!="ok"||!f.closest("dialog"))return;const w=f.querySelectorAll("[data-wer] [data-p].p").length;const kq=f.querySelector("[data-kpq]");
+ const msg=!w?"Bitte mindestens eine Person oder Abteilung wählen":kq&&kq.value.trim()&&!(f.elements.tkunde&&+f.elements.tkunde.value)&&!(f.elements.kname&&f.elements.kname.value)?"Kontakt bitte aus den Vorschlägen wählen, anlegen oder vormerken":"";
+ if(msg){e.preventDefault();e.stopImmediatePropagation();toast("⚠ "+msg)}},true);f.querySelectorAll("[data-wer] [data-p]").forEach(b=>b.onclick=()=>b.classList.toggle("p"));
  f.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{const on=f.elements.thema.value==b.dataset.th;f.elements.thema.value=on?"":b.dataset.th;
   f.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("p",!on&&x==b));if(!on&&!val(f,"t"))f.elements.t.value=b.dataset.th+(b.dataset.th=="Rückruf"?" – ":": ");f.elements.t.focus()});
  const anfr=f.querySelector("[data-anfr]");
