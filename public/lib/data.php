@@ -1,0 +1,338 @@
+<?php
+declare(strict_types=1);
+/**
+ * Geschaeftsdaten: Tabellen, Feld-Definitionen, Sicherungen, Dateien.
+ * Geloeschte Datensaetze werden nur markiert (deleted_at), nicht entfernt.
+ */
+
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const ALLOWED_MIME = [
+    'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
+    'image/heic' => 'heic', 'image/heif' => 'heif', 'application/pdf' => 'pdf',
+];
+const BACKUP_KEEP = 30;
+
+/**
+ * Tabellen-Definitionen. Pro Feld: [Spalte, Typ, Pflicht, Max/Optionen]
+ * Typ: s = Text, i = Ganzzahl (Verweis), f = Zahl, d = Datum, b = ja/nein, e = Auswahl
+ */
+function schema(): array
+{
+    return [
+        'kunden' => [
+            'firma' => ['firma', 's', true, 200], 'kontakt' => ['kontakt', 's', false, 200],
+            'ort' => ['ort', 's', false, 120], 'tel' => ['tel', 's', false, 60], 'mail' => ['mail', 's', false, 200],
+            'typ' => ['typ', 'e', true, ['Interessent', 'Kunde', 'Partner']],
+            'betreuer' => ['betreuer', 's', false, 120], 'notiz' => ['notiz', 's', false, 5000],
+        ],
+        'deals' => [
+            'kunde' => ['kunde_id', 'i', true, 'kunden'], 'titel' => ['titel', 's', true, 200],
+            'wert' => ['wert', 'f', false, null],
+            'stage' => ['stage', 'e', true, ['Lead', 'Beratung', 'Angebot', 'Gewonnen', 'Verloren']],
+        ],
+        'auftraege' => [
+            'nr' => ['nr', 's', true, 40], 'kunde' => ['kunde_id', 'i', true, 'kunden'], 'datum' => ['datum', 'd', true, null],
+            'status' => ['status', 'e', true, ['Entwurf', 'Versendet', 'Angenommen', 'In Produktion', 'Ausgeliefert', 'Abgelehnt']],
+        ],
+        'muster' => [
+            'kunde' => ['kunde_id', 'i', true, 'kunden'], 'artikel' => ['artikel', 's', true, 500],
+            'datum' => ['datum', 'd', true, null], 'status' => ['status', 'e', true, ['Offen', 'Versendet']],
+        ],
+        'aufgaben' => [
+            't' => ['titel', 's', true, 500], 'wer' => ['wer', 's', false, 120],
+            'bis' => ['bis', 'd', false, null], 'done' => ['erledigt', 'b', false, null],
+        ],
+    ];
+}
+
+function ensure_schema(): void
+{
+    $pdo = db();
+    $v = (int)$pdo->query('PRAGMA user_version')->fetchColumn();
+    if ($v >= 1) {
+        return;
+    }
+    $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
+    $pdo->exec("BEGIN;
+    CREATE TABLE IF NOT EXISTS kunden (id INTEGER PRIMARY KEY AUTOINCREMENT, firma TEXT NOT NULL, kontakt TEXT, ort TEXT, tel TEXT, mail TEXT,
+        typ TEXT NOT NULL DEFAULT 'Interessent', betreuer TEXT, notiz TEXT, $meta);
+    CREATE TABLE IF NOT EXISTS deals (id INTEGER PRIMARY KEY AUTOINCREMENT, kunde_id INTEGER REFERENCES kunden(id), titel TEXT NOT NULL,
+        wert REAL NOT NULL DEFAULT 0, stage TEXT NOT NULL DEFAULT 'Lead', $meta);
+    CREATE TABLE IF NOT EXISTS auftraege (id INTEGER PRIMARY KEY AUTOINCREMENT, nr TEXT NOT NULL, kunde_id INTEGER REFERENCES kunden(id),
+        datum TEXT, status TEXT NOT NULL DEFAULT 'Entwurf', $meta);
+    CREATE TABLE IF NOT EXISTS auftrag_positionen (id INTEGER PRIMARY KEY AUTOINCREMENT, auftrag_id INTEGER NOT NULL REFERENCES auftraege(id) ON DELETE CASCADE,
+        sort INTEGER NOT NULL DEFAULT 0, text TEXT NOT NULL, menge REAL NOT NULL DEFAULT 1, preis REAL NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS muster (id INTEGER PRIMARY KEY AUTOINCREMENT, kunde_id INTEGER REFERENCES kunden(id), artikel TEXT NOT NULL,
+        datum TEXT, status TEXT NOT NULL DEFAULT 'Offen', $meta);
+    CREATE TABLE IF NOT EXISTS aufgaben (id INTEGER PRIMARY KEY AUTOINCREMENT, titel TEXT NOT NULL, wer TEXT, bis TEXT, erledigt INTEGER NOT NULL DEFAULT 0, $meta);
+    CREATE TABLE IF NOT EXISTS dateien (id INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, entity_id INTEGER NOT NULL, name TEXT NOT NULL,
+        mime TEXT NOT NULL, size INTEGER NOT NULL, stored TEXT NOT NULL UNIQUE, $meta);
+    CREATE INDEX IF NOT EXISTS idx_dateien_entity ON dateien(entity, entity_id);
+    CREATE INDEX IF NOT EXISTS idx_pos_auftrag ON auftrag_positionen(auftrag_id);
+    PRAGMA user_version = 1;
+    COMMIT;");
+}
+
+/* ---------- Sicherung: einmal pro Tag eine Kopie, 30 Tage aufbewahren ---------- */
+function daily_backup(): void
+{
+    $dir = data_dir() . '/backups';
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
+        return;
+    }
+    $file = $dir . '/erp-' . date('Y-m-d') . '.sqlite';
+    if (is_file($file)) {
+        return;
+    }
+    try {
+        db()->exec('VACUUM INTO ' . db()->quote($file));
+    } catch (Throwable $e) {
+        error_log('Backup fehlgeschlagen: ' . $e->getMessage());
+        return;
+    }
+    $all = glob($dir . '/erp-*.sqlite') ?: [];
+    sort($all);
+    foreach (array_slice($all, 0, max(0, count($all) - BACKUP_KEEP)) as $old) {
+        @unlink($old);
+    }
+}
+
+/* ---------- Lesen ---------- */
+function load_all(): array
+{
+    $pdo = db();
+    $q = fn(string $sql) => $pdo->query($sql)->fetchAll();
+    $out = [];
+    $out['kunden'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'firma' => $r['firma'], 'kontakt' => $r['kontakt'], 'ort' => $r['ort'], 'tel' => $r['tel'],
+        'mail' => $r['mail'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'], 'notiz' => $r['notiz'],
+    ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
+    $out['deals'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'titel' => $r['titel'], 'wert' => (float)$r['wert'], 'stage' => $r['stage'],
+    ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
+    $pos = [];
+    foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
+        $pos[(int)$p['auftrag_id']][] = ['t' => $p['text'], 'm' => (float)$p['menge'], 'p' => (float)$p['preis']];
+    }
+    $out['auftraege'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'nr' => $r['nr'], 'kunde' => (int)$r['kunde_id'], 'datum' => $r['datum'], 'status' => $r['status'],
+        'pos' => $pos[(int)$r['id']] ?? [],
+    ], $q('SELECT * FROM auftraege WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
+    $out['muster'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'datum' => $r['datum'], 'status' => $r['status'],
+    ], $q('SELECT * FROM muster WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
+    $out['aufgaben'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
+    ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
+    $out['dateien'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'entity' => $r['entity'], 'entity_id' => (int)$r['entity_id'], 'name' => $r['name'],
+        'mime' => $r['mime'], 'size' => (int)$r['size'],
+    ], $q('SELECT * FROM dateien WHERE deleted_at IS NULL ORDER BY id'));
+    return $out;
+}
+
+/* ---------- Schreiben ---------- */
+class InputError extends RuntimeException {}
+
+function clean_record(string $table, array $in): array
+{
+    $def = schema()[$table] ?? null;
+    if (!$def) {
+        throw new InputError('Unbekannte Tabelle.');
+    }
+    $row = [];
+    foreach ($def as $key => [$col, $type, $required, $opt]) {
+        $v = $in[$key] ?? null;
+        switch ($type) {
+            case 's':
+                $v = trim((string)($v ?? ''));
+                if (mb_strlen($v) > $opt) {
+                    throw new InputError("Feld „{$key}“ ist zu lang.");
+                }
+                if ($required && $v === '') {
+                    throw new InputError("Feld „{$key}“ darf nicht leer sein.");
+                }
+                break;
+            case 'e':
+                $v = (string)$v;
+                if (!in_array($v, $opt, true)) {
+                    throw new InputError("Ungültiger Wert für „{$key}“.");
+                }
+                break;
+            case 'i':
+                $v = (int)$v;
+                $st = db()->prepare("SELECT COUNT(*) FROM $opt WHERE id = ? AND deleted_at IS NULL");
+                $st->execute([$v]);
+                if ((int)$st->fetchColumn() === 0) {
+                    throw new InputError('Der gewählte Kunde existiert nicht (mehr).');
+                }
+                break;
+            case 'f':
+                $v = is_numeric($v) ? round((float)$v, 2) : 0.0;
+                if ($v < 0 || $v > 1e12) {
+                    throw new InputError("Ungültige Zahl bei „{$key}“.");
+                }
+                break;
+            case 'd':
+                $v = (string)($v ?? '');
+                if ($v === '' && !$required) {
+                    $v = null;
+                    break;
+                }
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4))) {
+                    throw new InputError("Ungültiges Datum bei „{$key}“.");
+                }
+                break;
+            case 'b':
+                $v = $v ? 1 : 0;
+                break;
+        }
+        $row[$col] = $v;
+    }
+    return $row;
+}
+
+function clean_positions(mixed $pos): array
+{
+    if (!is_array($pos) || count($pos) > 200) {
+        throw new InputError('Ungültige Positionen.');
+    }
+    $out = [];
+    foreach ($pos as $p) {
+        $t = trim((string)($p['t'] ?? ''));
+        if ($t === '') {
+            continue;
+        }
+        if (mb_strlen($t) > 500) {
+            throw new InputError('Positionstext zu lang.');
+        }
+        $m = is_numeric($p['m'] ?? null) ? (float)$p['m'] : 0;
+        $pr = is_numeric($p['p'] ?? null) ? (float)$p['p'] : 0;
+        if ($m < 0 || $m > 1e9 || $pr < -1e9 || $pr > 1e9) {
+            throw new InputError('Ungültige Menge oder ungültiger Preis.');
+        }
+        $out[] = [$t, round($m, 3), round($pr, 2)];
+    }
+    return $out;
+}
+
+function save_record(string $table, array $in, int $uid): int
+{
+    $row = clean_record($table, $in);
+    $pdo = db();
+    $id = (int)($in['id'] ?? 0);
+    $pdo->beginTransaction();
+    try {
+        if ($id > 0) {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM $table WHERE id = ? AND deleted_at IS NULL");
+            $st->execute([$id]);
+            if ((int)$st->fetchColumn() === 0) {
+                throw new InputError('Der Datensatz existiert nicht mehr.');
+            }
+            $set = implode(', ', array_map(fn($c) => "$c = ?", array_keys($row)));
+            $pdo->prepare("UPDATE $table SET $set, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
+                ->execute([...array_values($row), $uid, $id]);
+        } else {
+            $cols = implode(', ', array_keys($row));
+            $qs = implode(', ', array_fill(0, count($row), '?'));
+            $pdo->prepare("INSERT INTO $table ($cols, created_by) VALUES ($qs, ?)")->execute([...array_values($row), $uid]);
+            $id = (int)$pdo->lastInsertId();
+        }
+        if ($table === 'auftraege') {
+            $pos = clean_positions($in['pos'] ?? []);
+            $pdo->prepare('DELETE FROM auftrag_positionen WHERE auftrag_id = ?')->execute([$id]);
+            $st = $pdo->prepare('INSERT INTO auftrag_positionen (auftrag_id, sort, text, menge, preis) VALUES (?, ?, ?, ?, ?)');
+            foreach ($pos as $i => [$t, $m, $p]) {
+                $st->execute([$id, $i, $t, $m, $p]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    audit($uid, 'save_' . $table, (string)$id);
+    return $id;
+}
+
+function delete_record(string $table, int $id, int $uid): void
+{
+    if (!isset(schema()[$table]) && $table !== 'dateien') {
+        throw new InputError('Unbekannte Tabelle.');
+    }
+    if ($table === 'kunden') {
+        foreach (['deals', 'auftraege', 'muster'] as $t) {
+            $st = db()->prepare("SELECT COUNT(*) FROM $t WHERE kunde_id = ? AND deleted_at IS NULL");
+            $st->execute([$id]);
+            if ((int)$st->fetchColumn() > 0) {
+                throw new InputError('Dieser Kunde hat noch Verkaufschancen, Angebote oder Musteranfragen. Bitte diese zuerst löschen.');
+            }
+        }
+    }
+    db()->prepare("UPDATE $table SET deleted_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ? AND deleted_at IS NULL")->execute([$uid, $id]);
+    audit($uid, 'delete_' . $table, (string)$id);
+}
+
+/* ---------- Dateien / Fotos ---------- */
+function upload_dir(): string
+{
+    $dir = data_dir() . '/uploads';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    return $dir;
+}
+
+function store_upload(string $entity, int $entityId, array $file, int $uid): array
+{
+    if (!isset(schema()[$entity])) {
+        throw new InputError('Unbekannte Zuordnung.');
+    }
+    $st = db()->prepare("SELECT COUNT(*) FROM $entity WHERE id = ? AND deleted_at IS NULL");
+    $st->execute([$entityId]);
+    if ((int)$st->fetchColumn() === 0) {
+        throw new InputError('Datensatz nicht gefunden.');
+    }
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+        throw new InputError('Hochladen fehlgeschlagen (Datei zu groß?).');
+    }
+    if ($file['size'] > MAX_UPLOAD_BYTES) {
+        throw new InputError('Datei ist größer als 15 MB.');
+    }
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
+    if (!isset(ALLOWED_MIME[$mime])) {
+        throw new InputError('Nur Fotos (JPG, PNG, WebP, GIF, HEIC) und PDF sind erlaubt.');
+    }
+    $stored = bin2hex(random_bytes(16)) . '.' . ALLOWED_MIME[$mime];
+    if (!move_uploaded_file($file['tmp_name'], upload_dir() . '/' . $stored)) {
+        throw new InputError('Datei konnte nicht gespeichert werden.');
+    }
+    @chmod(upload_dir() . '/' . $stored, 0600);
+    $name = mb_substr(preg_replace('/[^\p{L}\p{N} ._()-]/u', '_', basename((string)$file['name'])) ?: 'datei', 0, 150);
+    db()->prepare('INSERT INTO dateien (entity, entity_id, name, mime, size, stored, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$entity, $entityId, $name, $mime, (int)$file['size'], $stored, $uid]);
+    $id = (int)db()->lastInsertId();
+    audit($uid, 'upload', "$entity:$entityId:$id");
+    return ['id' => $id, 'entity' => $entity, 'entity_id' => $entityId, 'name' => $name, 'mime' => $mime, 'size' => (int)$file['size']];
+}
+
+function send_file(int $id): never
+{
+    $st = db()->prepare('SELECT * FROM dateien WHERE id = ? AND deleted_at IS NULL');
+    $st->execute([$id]);
+    $f = $st->fetch();
+    $path = $f ? upload_dir() . '/' . basename($f['stored']) : '';
+    if (!$f || !is_file($path)) {
+        http_response_code(404);
+        exit('Nicht gefunden');
+    }
+    header_remove('Content-Security-Policy');
+    header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+    header('Content-Type: ' . $f['mime']);
+    header('Content-Length: ' . filesize($path));
+    $dl = isset($_GET['dl']) ? 'attachment' : 'inline';
+    header('Content-Disposition: ' . $dl . "; filename*=UTF-8''" . rawurlencode($f['name']));
+    header('Cache-Control: private, max-age=3600');
+    readfile($path);
+    exit;
+}

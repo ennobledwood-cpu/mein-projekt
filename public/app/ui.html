@@ -2,7 +2,6 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<!-- Version 1.0.3 · 2026-12-03 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ennobled ERP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -59,6 +58,9 @@ dialog{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:va
 dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template-columns:1fr 1fr;gap:12px}.f label{font-size:14px;color:var(--mut);display:grid;gap:4px}.f .w{grid-column:1/-1}
 .act{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .pos{display:grid;grid-template-columns:minmax(0,1fr) 70px 100px 36px;gap:8px;margin-bottom:8px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}.th{position:relative}.th img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block;border:1px solid var(--line)}
+.th .doc{display:flex;align-items:center;width:96px;height:96px;padding:6px;font-size:12px;border:1px solid var(--line);border-radius:8px;word-break:break-all;color:var(--ink)}
+.th button{position:absolute;top:2px;right:2px;min-height:26px;padding:0 7px;font-size:12px}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--sea);color:#fff;padding:12px 18px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none}.toast.on{opacity:1}
 .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .av{width:42px;height:42px;border-radius:50%;background:var(--sky);color:var(--sea);display:grid;place-items:center;font-weight:700;flex:none}
@@ -95,9 +97,28 @@ const SEED={
  aufgaben:[{id:1,t:"Angebot Alpenblick nachfassen",wer:"Benno Thaler",bis:"2026-12-05",done:false},{id:2,t:"Muster an Lindner verschicken",wer:"Denise Havla",bis:"2026-12-03",done:false},{id:3,t:"Rechnung Seeblick in sevDesk anlegen",wer:"Kristina Huber",bis:"2026-12-10",done:false},{id:4,t:"Fotos Referenzprojekt Seeblick",wer:"Elisa Hirnsperger",bis:"2026-12-15",done:true}]
 };
 const KEY="ennobled-erp-v1";
-let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!D)D=structuredClone(SEED);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const ME=window.ERP_USER||null, SERVER=!!ME;
+let D;
+if(SERVER){D={kunden:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[]}}
+else{try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D)D=structuredClone(SEED)}
+if(!D.dateien)D.dateien=[];
+const save=()=>{if(!SERVER)try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+async function api(q,body,isForm){
+ const o={credentials:"same-origin",headers:{}};
+ if(body!==undefined){o.method="POST";o.headers["X-CSRF"]=ME.csrf;if(isForm)o.body=body;else{o.headers["Content-Type"]="application/json";o.body=JSON.stringify(body)}}
+ const r=await fetch("api.php?a="+q,o);let j={};try{j=await r.json()}catch(e){}
+ if(r.status==401||(r.status==403&&j.login)){location.reload();throw new Error("login")}
+ if(!r.ok)throw new Error(j.error||"Fehler bei der Verbindung zum Server");return j}
+async function reload(){if(SERVER)D=await api("all")}
+async function store(t,obj,msg){
+ try{if(SERVER){await api("save&t="+t,obj);await reload()}
+  else{if(obj.id)Object.assign(D[t].find(x=>x.id==obj.id),obj);else D[t].push({...obj,id:nid(D[t])});save()}
+  render();if(msg)toast(msg);return true}
+ catch(e){if(e.message!="login")toast("⚠ "+e.message);return false}}
+async function destroy(t,id,msg){
+ try{if(SERVER){await api("delete&t="+t+"&id="+id,{});await reload()}else{D[t]=D[t].filter(x=>x.id!=id);save()}
+  render();toast(msg||"Gelöscht")}
+ catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const eur=n=>new Intl.NumberFormat("de-AT",{style:"currency",currency:"EUR",maximumFractionDigits:0}).format(n||0);
 const fdate=s=>s?s.split("-").reverse().join("."):"";
@@ -112,15 +133,17 @@ let q="",filt="";
 const dlg=document.getElementById("dlg");
 
 function nav(){const cur=view();const cnt={kunden:D.kunden.length,verkauf:D.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:D.auftraege.length,muster:D.muster.filter(m=>m.status=="Offen").length,aufgaben:D.aufgaben.filter(a=>!a.done).length};
- document.getElementById("nav").innerHTML=`<div class="brand">Ennobled <b>ERP</b></div>`+Object.entries(VIEWS).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+`<div class="foot">Testversion · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`;
- document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
+ document.getElementById("nav").innerHTML=`<div class="brand">Ennobled <b>ERP</b></div>`+Object.entries(VIEWS).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+ :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
+ if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"uebersicht";
 function head(t,s,btn){return `<div class="head"><div><h1>${t}</h1><p class="sub">${s}</p></div>${btn||""}</div>`}
 
 const R={
 uebersicht(){const open=D.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage));const won=D.deals.filter(d=>d.stage=="Gewonnen");const t=today();
  const due=D.aufgaben.filter(a=>!a.done).sort((a,b)=>a.bis.localeCompare(b.bis));
- return head("Guten Tag","Was heute ansteht – Stand "+fdate(t))+`<div class="kpis">
+ const seedBtn=SERVER&&!D.kunden.length&&ME.role=="admin"?`<div class="card"><h2>Noch keine Daten</h2><p class="note">Zum Ausprobieren kannst du einmalig Beispieldaten anlegen (5 Kunden, Angebote, Aufgaben). Du kannst sie später einzeln löschen.</p><button class="btn p" id="seed">Beispieldaten laden</button></div>`:"";
+ return head("Guten Tag"+(ME?", "+esc(ME.name.split(" ")[0]):""),"Was heute ansteht – Stand "+fdate(t))+seedBtn+`<div class="kpis">
  <div class="kpi"><div class="v">${eur(open.reduce((a,d)=>a+d.wert,0))}</div><div class="l">offene Verkaufschancen (${open.length})</div></div>
  <div class="kpi"><div class="v">${eur(won.reduce((a,d)=>a+d.wert,0))}</div><div class="l">gewonnen</div></div>
  <div class="kpi"><div class="v">${D.auftraege.filter(o=>o.status=="Versendet").length}</div><div class="l">Angebote warten auf Antwort</div></div>
@@ -159,51 +182,67 @@ kunde(k){const x=k||{typ:"Interessent",betreuer:TEAM[1][0]};openDlg(`<h2>${k?"Ku
  <label class="w">Firma / Name<input name="firma" required value="${esc(x.firma)}"></label><label>Ansprechpartner<input name="kontakt" value="${esc(x.kontakt)}"></label><label>Ort<input name="ort" value="${esc(x.ort)}"></label>
  <label>Telefon<input name="tel" type="tel" value="${esc(x.tel)}"></label><label>E-Mail<input name="mail" type="email" value="${esc(x.mail)}"></label>
  <label>Typ<select name="typ">${["Interessent","Kunde","Partner"].map(t=>`<option ${t==x.typ?"selected":""}>${t}</option>`).join("")}</select></label><label>Betreuer<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
- <label class="w">Notiz<textarea name="notiz" rows="3">${esc(x.notiz)}</textarea></label></div>
+ <label class="w">Notiz<textarea name="notiz" rows="3">${esc(x.notiz)}</textarea></label></div>${k?'<div id="files"></div>':'<p class="note">Fotos und Dateien kannst du nach dem ersten Speichern hinzufügen.</p>'}
  <div class="act">${delBtn(k)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
-  if(del){D.kunden=D.kunden.filter(z=>z.id!=k.id);done("Kunde gelöscht");return}
+  if(del){destroy("kunden",k.id,"Kunde gelöscht");return}
   const o={firma:val(f,"firma"),kontakt:val(f,"kontakt"),ort:val(f,"ort"),tel:val(f,"tel"),mail:val(f,"mail"),typ:f.elements.typ.value,betreuer:f.elements.betreuer.value,notiz:val(f,"notiz")};
-  if(k)Object.assign(k,o);else D.kunden.push({id:nid(D.kunden),...o});done("Kunde gespeichert")})},
+  store("kunden",k?{...o,id:k.id}:o,"Kunde gespeichert")});if(k)filesBlock("kunden",k.id)},
 deal(d){const x=d||{stage:"Lead",wert:""};openDlg(`<h2>${d?"Chance bearbeiten":"Neue Verkaufschance"}</h2><div class="f">
  <label class="w">Titel<input name="titel" required value="${esc(x.titel)}"></label><label class="w">Kunde<select name="kunde">${kundOpts(x.kunde)}</select></label>
  <label>Wert (€)<input name="wert" type="number" min="0" value="${esc(x.wert)}"></label><label>Phase<select name="stage">${STAGES.map(s=>`<option ${s==x.stage?"selected":""}>${s}</option>`).join("")}</select></label></div>
  <div class="act">${delBtn(d)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
-  if(del){D.deals=D.deals.filter(z=>z.id!=d.id);done("Chance gelöscht");return}
+  if(del){destroy("deals",d.id,"Chance gelöscht");return}
   const o={titel:val(f,"titel"),kunde:+f.elements.kunde.value,wert:+f.elements.wert.value||0,stage:f.elements.stage.value};
-  if(d)Object.assign(d,o);else D.deals.push({id:nid(D.deals),...o});done("Chance gespeichert")})},
+  store("deals",d?{...o,id:d.id}:o,"Chance gespeichert")})},
 auftrag(a){const yr=today().slice(0,4);const x=a||{nr:"AN-"+yr+"-"+String(D.auftraege.length+42).padStart(3,"0"),datum:today(),status:"Entwurf",pos:[{t:"",m:1,p:""}]};openDlg(`<h2>${a?"Angebot / Auftrag":"Neues Angebot"}</h2><div class="f">
  <label>Nummer<input name="nr" required value="${esc(x.nr)}"></label><label>Datum<input name="datum" type="date" value="${esc(x.datum)}"></label>
  <label>Kunde<select name="kunde">${kundOpts(x.kunde)}</select></label><label>Status<select name="status">${OSTAT.map(s=>`<option ${s==x.status?"selected":""}>${s}</option>`).join("")}</select></label>
- <div class="w"><div class="note" style="margin-bottom:6px">Positionen (Menge × Preis netto)</div>${x.pos.map(posRow).join("")}<button class="btn s" data-addpos>+ Position</button></div></div>
+ <div class="w"><div class="note" style="margin-bottom:6px">Positionen (Menge × Preis netto)</div>${x.pos.map(posRow).join("")}<button class="btn s" data-addpos>+ Position</button></div></div>${a?'<div id="files"></div>':""}
  <div class="act">${delBtn(a)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
-  if(del){D.auftraege=D.auftraege.filter(z=>z.id!=a.id);done("Gelöscht");return}
+  if(del){destroy("auftraege",a.id,"Gelöscht");return}
   const ts=[...f.querySelectorAll("[name=pt]")],ms=[...f.querySelectorAll("[name=pm]")],ps=[...f.querySelectorAll("[name=pp]")];
   const o={nr:val(f,"nr"),datum:f.elements.datum.value,kunde:+f.elements.kunde.value,status:f.elements.status.value,pos:ts.map((t,i)=>({t:t.value.trim(),m:+ms[i].value||0,p:+ps[i].value||0})).filter(p=>p.t)};
-  if(a)Object.assign(a,o);else D.auftraege.push({id:nid(D.auftraege),...o});done("Gespeichert – Summe "+eur(sum(o)))})},
+  store("auftraege",a?{...o,id:a.id}:o,"Gespeichert – Summe "+eur(sum(o)))});if(a)filesBlock("auftraege",a.id)},
 muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f"><label class="w">Kunde<select name="kunde">${kundOpts()}</select></label><label class="w">Welche Muster<input name="artikel" required></label></div>
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{D.muster.unshift({id:nid(D.muster),kunde:+f.elements.kunde.value,artikel:val(f,"artikel"),datum:today(),status:"Offen"});done("Musteranfrage angelegt")})},
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{store("muster",{kunde:+f.elements.kunde.value,artikel:val(f,"artikel"),datum:today(),status:"Offen"},"Musteranfrage angelegt")})},
 aufgabe(){openDlg(`<h2>Neue Aufgabe</h2><div class="f"><label class="w">Was ist zu tun<input name="t" required></label><label>Wer<select name="wer">${teamOpts()}</select></label><label>Bis<input name="bis" type="date" value="${today()}"></label></div>
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{D.aufgaben.push({id:nid(D.aufgaben),t:val(f,"t"),wer:f.elements.wer.value,bis:f.elements.bis.value||today(),done:false});done("Aufgabe angelegt")})}
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{store("aufgaben",{t:val(f,"t"),wer:f.elements.wer.value,bis:f.elements.bis.value||today(),done:false},"Aufgabe angelegt")})}
 };
 const COLL={kunde:"kunden",deal:"deals",auftrag:"auftraege"};
 function done(m){save();render();toast(m)}
+/* Fotos & Dateien zu einem Datensatz */
+function filesBlock(ent,id){const box=dlg.querySelector("#files");if(!box)return;
+ if(!SERVER){box.innerHTML='<p class="note">Fotos und Dateien gibt es in der Online-Version mit Anmeldung.</p>';return}
+ const list=D.dateien.filter(f=>f.entity==ent&&f.entity_id==id);
+ box.innerHTML=`<div class="note" style="margin:14px 0 6px">Fotos & Dateien</div><div class="thumbs">${list.map(f=>`<div class="th">${f.mime.startsWith("image/")&&!/hei[cf]/.test(f.mime)?`<a href="api.php?a=file&id=${f.id}" target="_blank" rel="noopener"><img src="api.php?a=file&id=${f.id}" alt="${esc(f.name)}" loading="lazy"></a>`:`<a class="doc" href="api.php?a=file&id=${f.id}&dl=1">${esc(f.name)}</a>`}<button type="button" class="btn s" data-fdel="${f.id}" aria-label="Datei löschen">✕</button></div>`).join("")}</div>
+ <label class="btn s" style="margin-top:8px;display:inline-flex;align-items:center;cursor:pointer">+ Foto / Datei hochladen<input type="file" accept="image/*,application/pdf" multiple hidden></label>`;
+ box.querySelector("input[type=file]").onchange=async e=>{for(const file of e.target.files){if(file.size>15*1024*1024){toast("⚠ "+file.name+" ist größer als 15 MB");continue}
+  const fd=new FormData();fd.append("entity",ent);fd.append("entity_id",id);fd.append("file",file);toast("Lade "+file.name+" hoch …");
+  try{D.dateien.push(await api("upload",fd,true));toast("Hochgeladen ✓")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}}filesBlock(ent,id)};
+ box.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=async()=>{try{await api("delete&t=dateien&id="+b.dataset.fdel,{});D.dateien=D.dateien.filter(f=>f.id!=b.dataset.fdel);filesBlock(ent,id);toast("Datei gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}
+async function seedServer(){const b=document.getElementById("seed");b.disabled=true;b.textContent="Lege an …";const map={};
+ try{for(const k of SEED.kunden){const{id,...o}=k;map[id]=(await api("save&t=kunden",o)).id}
+  for(const t of["deals","auftraege","muster"])for(const r of SEED[t]){const{id,...o}=r;o.kunde=map[o.kunde];await api("save&t="+t,o)}
+  for(const r of SEED.aufgaben){const{id,...o}=r;await api("save&t=aufgaben",o)}
+  await reload();render();toast("Beispieldaten angelegt")}catch(e){toast("⚠ "+e.message);await reload();render()}}
 
-document.addEventListener("click",e=>{const t=e.target.closest("[data-new],[data-edit],[data-ship],[data-del]");if(!t)return;
+document.addEventListener("click",e=>{if(e.target.id=="seed"){seedServer();return}const t=e.target.closest("[data-new],[data-edit],[data-ship],[data-del]");if(!t)return;
  if(t.dataset.new)FORMS[t.dataset.new]();
  else if(t.dataset.edit)FORMS[t.dataset.edit](D[COLL[t.dataset.edit]].find(x=>x.id==t.dataset.id));
- else if(t.dataset.ship){D.muster.find(m=>m.id==t.dataset.ship).status="Versendet";done("Als versendet markiert")}
- else if(t.dataset.del){D[t.dataset.del]=D[t.dataset.del].filter(x=>x.id!=t.dataset.id);done("Gelöscht")}});
+ else if(t.dataset.ship){const m=D.muster.find(m=>m.id==t.dataset.ship);store("muster",{...m,status:"Versendet"},"Als versendet markiert")}
+ else if(t.dataset.del){destroy(t.dataset.del,t.dataset.id)}});
 document.addEventListener("change",e=>{const t=e.target;
- if(t.dataset.task){const a=D.aufgaben.find(x=>x.id==t.dataset.task);a.done=t.checked;done(a.done?"Erledigt ✓":"Wieder offen")}
+ if(t.dataset.task){const a=D.aufgaben.find(x=>x.id==t.dataset.task);store("aufgaben",{...a,done:t.checked},t.checked?"Erledigt ✓":"Wieder offen")}
  else if(t.id=="filt"){filt=t.value;render()}});
 document.addEventListener("input",e=>{if(e.target.id=="q"){q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById("q");n.focus();n.setSelectionRange(pos,pos)}});
 let drag=null;
 document.addEventListener("dragstart",e=>{const d=e.target.closest?.("[data-deal]");if(d){drag=+d.dataset.deal;e.dataTransfer.effectAllowed="move"}});
 document.addEventListener("dragover",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();document.querySelectorAll(".col.over").forEach(x=>x!=c&&x.classList.remove("over"));c.classList.add("over")}});
-document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();const d=D.deals.find(x=>x.id==drag);d.stage=c.dataset.stage;drag=null;done("Verschoben nach „"+d.stage+"“")}});
+document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();const d=D.deals.find(x=>x.id==drag),st=c.dataset.stage;drag=null;if(d.stage!=st)store("deals",{...d,stage:st},"Verschoben nach „"+st+"“")}});
 document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".col.over").forEach(x=>x.classList.remove("over"))});
 addEventListener("hashchange",()=>{q="";filt="";render();scrollTo(0,0)});
 render();
+if(SERVER)reload().then(render).catch(e=>{if(e.message!="login")toast("⚠ "+e.message)});
 }
 </script>
 </body>

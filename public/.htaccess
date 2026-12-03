@@ -1,0 +1,19 @@
+# Ennobled ERP – Zugriffsregeln
+Options -Indexes
+DirectoryIndex index.php
+
+# HTTPS-Weiterleitung erfolgt in PHP (lib/bootstrap.php)
+
+# Nicht in Suchmaschinen
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Nur index.php und api.php duerfen direkt aufgerufen werden
+<FilesMatch ".*">
+  Require all denied
+</FilesMatch>
+<FilesMatch "^(index\.php|api\.php|robots\.txt)?$">
+  Require all granted
+</FilesMatch>
