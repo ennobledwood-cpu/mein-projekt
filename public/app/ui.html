@@ -680,7 +680,7 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
  const aus=ausschreibung(p.id);const row=(l,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="note">${l}</span><span style="text-align:right">${v}</span></div>`:"";
  const holz=os.flatMap(o=>o.pos.filter(x=>x.typ=="holz"&&(x.art||"haupt")=="haupt").map(x=>({o,x})));
  return head(esc(p.name),esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")+(p.phase?" · "+esc(p.phase):""),
-  `<span class="tools" style="margin:0"><a class="btn" href="#projekte">← Liste</a><button class="btn" data-pedit="${p.id}">Bearbeiten</button><button class="btn p" data-panfr="${p.id}">➕ Weitere Anfrage zu diesem Projekt</button></span>`)+mappeBeteiligte(p)+
+  `<span class="tools" style="margin:0"><a class="btn" href="#projekte">← Liste</a><button class="btn" data-pedit="${p.id}">Bearbeiten</button><button class="btn p" data-panfr="${p.id}">➕ Weitere Anfrage zu diesem Projekt</button></span>`)+mappeFilter(p)+mappeBeteiligte(p)+
  (aus>=2?`<div class="card" style="border-left:6px solid var(--pink)"><b>Ausschreibung läuft vermutlich:</b> ${aus} Handwerker haben in den letzten 45 Tagen angefragt. Keine zusätzlichen Muster nötig – Angebot auf Basis der Projektdaten erstellen.</div>`:"")+
  (ms.length?`<div class="card">${musterHint(p.id,0)}</div>`:"")+
  `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Stand",BVS[pStatus(p)][1])}${pStatus(p)=="aus"?row("Referenzfoto",fotoFahne(p)+` <button type="button" class="btn s" data-foto="${p.id}" data-an="${p.foto_status=="fotografiert"?0:1}">${p.foto_status=="fotografiert"?"zurücksetzen":"✅ fotografiert"}</button>`):""}${row("Foto-Erlaubnis",esc((FOTO_ERL.find(x=>x[0]==(p.foto_erlaubnis||""))||[])[1]))}${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
@@ -690,12 +690,37 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
   ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
  <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
  <div class="card"><h2>💬 Projekt-Chat <span class="note" style="font-weight:400">– das ganze Team kann mitlesen</span></h2><div id="mchat"></div></div>
- <div class="card"><h2>Aufgabenverlauf</h2><div id="mtverl"></div></div>
- <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
- <div class="card"><h2>Angebote (${os.length})</h2>${os.length?`<ul class="list">${os.map(o=>`<li class="c" data-oopen="${o.id}" style="cursor:pointer"><span><b>${esc(o.nr)}</b> · ${esc(kn(o.kunde))}</span><span class="who">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Angebote.</p>'}</div></div>
- <div class="card"><h2>Gesprächsverlauf (alle Beteiligten)</h2>${vs.length?`<ul class="list">${vs.slice(0,30).map(v=>`<li><span>${VICON[v.art]||""} <b>${esc(v.ergebnis||v.art)}</b> · ${esc(kn(v.kunde))}${v.notiz?`<div class="note">${esc(v.notiz)}</div>`:""}</span><span class="who">${fdate(v.datum)} · ${esc((v.wer||"").split(" ")[0])}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Gespräche erfasst.</p>'}</div>`};
+ ${projektVerlauf(p)}`};
 
 
+
+/* ---- Projektmappe filtern: nur was mit einer Person zu tun hat (Verlauf, Aufgaben, Muster, Angebote, Chat) ---- */
+let MFILT="",MFILT_P=0;
+/** Schlüssel einer Person im Projekt: "k<Kontakt-ID>" oder "n<Name>" (nur Name bekannt) */
+/* gleichnamige Kontakte (Dubletten) zählen als eine Person */
+const pkey=kid=>"n"+nrm(kn(kid));
+function pinfoKey(i){return i.kunde?pkey(i.kunde):"n"+nrm(i.name)}
+function mappePersonen(p){const m=new Map();const add=(key,name)=>{if(key&&name&&!m.has(key))m.set(key,name)};
+ V.deals.filter(d=>d.projekt==p.id).forEach(d=>add(pkey(d.kunde),kn(d.kunde)));V.muster.filter(x=>x.projekt==p.id).forEach(x=>add(pkey(x.kunde),kn(x.kunde)));
+ V.auftraege.filter(o=>o.projekt==p.id).forEach(o=>add(pkey(o.kunde),kn(o.kunde)));(V.pinfos||[]).filter(i=>i.projekt==p.id).forEach(i=>add(pinfoKey(i),i.kunde?kn(i.kunde):i.name));
+ for(const id of [p.bauherr_id,p.architekt_id,p.handwerker_id])if(id)add(pkey(id),kn(id));return [...m].map(([key,name])=>({key,name}))}
+function mappeFilter(p){if(MFILT_P!=p.id){MFILT="";MFILT_P=p.id}const ps=mappePersonen(p);if(ps.length<2&&!MFILT)return "";const akt=ps.find(x=>x.key==MFILT);
+ return `<div class="tools mfilt" style="margin:0 0 12px"><span class="note" style="align-self:center">Anzeigen für:</span><button type="button" class="btn s ${MFILT?"":"p"}" data-mf="">Alle</button>${ps.map(x=>`<button type="button" class="btn s ${x.key==MFILT?"p":""}" data-mf="${esc(x.key)}">${esc(x.name)}</button>`).join("")}</div>
+ ${akt?`<div class="msg" style="background:var(--sky);color:var(--sea);padding:8px 12px;border-radius:9px;margin-bottom:12px">🔎 <b>Gefiltert: ${esc(akt.name)}</b> – Verlauf, Aufgaben, Muster, Angebote und Chat zeigen nur, was mit ${esc(akt.name)} zu tun hat. Die Eckdaten gelten für alle. <button type="button" class="btn s" data-mf="">✕ Filter aufheben</button></div>`:""}`}
+/** Gemeinsamer Projektverlauf: Anfragen, Gespräche, Aufgaben, Muster, Angebote, Infos – nach Datum */
+function projektVerlauf(p){const ds=V.deals.filter(d=>d.projekt==p.id);const dk=id=>(ds.find(d=>d.id==id)||{}).kunde;const E=[];
+ const push=(datum,kid,key,icon,titel,text,extra)=>{if(datum)E.push({datum:String(datum).slice(0,10),zeit:String(datum),key:key||(kid?pkey(kid):""),kid,icon,titel,text:text||"",extra:extra||""})};
+ for(const d of ds){push(d.created,d.kunde,null,"📥",`Anfrage von ${kn(d.kunde)}`,[d.titel,d.produkt,d.m2?num(d.m2)+" m²":""].filter(Boolean).join(" · "),`<button type="button" class="btn s" data-dedit="${d.id}">✏️ Anfrage</button>`);
+  if(d.geschlossen_am&&ZU.includes(d.stage))push(d.geschlossen_am,d.kunde,null,WON.includes(d.stage)?"🏆":"✗",`${kn(d.kunde)}: ${d.stage}`,[d.verlust,d.verlust_notiz].filter(Boolean).join(" – "))}
+ for(const v of D.verlauf.filter(v=>ds.some(d=>d.id==v.deal)))push(v.created||v.datum,v.kunde||dk(v.deal),null,VICON[v.art]||"📝",`${v.ergebnis||v.art} · ${kn(v.kunde||dk(v.deal))}`,v.notiz,v.wer?`<span class="note">${esc(v.wer.split(" ")[0])}</span>`:"");
+ for(const a of V.aufgaben.filter(a=>a.projekt==p.id||ds.some(d=>d.id==a.deal))){const kid=a.kunde||dk(a.deal);
+  push(a.done?(a.erledigt_am||a.bis):(a.am||a.bis),kid,kid?null:(a.kname?"n"+nrm(a.kname):""),a.done?"✅":"☐",(a.done?"Aufgabe erledigt: ":"Aufgabe offen: ")+a.t,[a.notiz,a.ergebnis?"Ergebnis: "+a.ergebnis:""].filter(Boolean).join(" · "),`<span class="note">${esc((a.wer||"").split(" ")[0])}${!a.done&&a.bis?" · bis "+fdate(a.bis):""}</span>`)}
+ for(const m of V.muster.filter(m=>m.projekt==p.id))push(m.datum,m.kunde,null,"📦",`Muster an ${kn(m.kunde)}`,`${m.artikel} · ${m.status}`);
+ for(const o of V.auftraege.filter(o=>o.projekt==p.id))push(o.datum,o.kunde,null,"📄",`Angebot ${o.nr} an ${kn(o.kunde)}`,`${o.status} · ${eur(posSum(o,"haupt"))}`,`<button type="button" class="btn s" data-oopen="${o.id}">öffnen</button>`);
+ for(const i of (V.pinfos||[]).filter(i=>i.projekt==p.id))push(i.datum||i.created,i.kunde,pinfoKey(i),i.art=="zuschlag"?"🏆":"📋",`${i.name}: ${i.art=="zuschlag"?"hat den Zuschlag":"soll anfragen"}`,[i.quelle?"laut "+i.quelle:"",i.notiz].filter(Boolean).join(" · "));
+ const xs=E.filter(e=>!MFILT||e.key==MFILT).sort((a,b)=>b.zeit.localeCompare(a.zeit));
+ return `<div class="card"><h2>📜 Projektverlauf <span class="note" style="font-weight:400">– Anfragen, Gespräche, Aufgaben, Muster, Angebote${MFILT?" (gefiltert)":""}</span></h2>
+  ${xs.length?`<ul class="list pverl">${xs.slice(0,200).map(e=>`<li><span style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:18px;line-height:1.2">${e.icon}</span><span><b>${esc(e.titel)}</b>${e.text?`<div class="note" style="white-space:pre-line">${esc(e.text)}</div>`:""}</span></span><span class="who" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${e.extra}<span>${fdate(e.datum)}</span></span></li>`).join("")}</ul>`:'<p class="empty">Noch nichts erfasst.</p>'}</div>`}
 /* ---- Projektmappe: wer ist am Bauvorhaben beteiligt – Anfrage, Muster, Angebot, letzter Kontakt ---- */
 function mappeBeteiligte(p){const ds=V.deals.filter(d=>d.projekt==p.id),ms=V.muster.filter(m=>m.projekt==p.id),os=V.auftraege.filter(o=>o.projekt==p.id);
  const M=new Map();const add=(kid,rolle,name)=>{if(!kid&&!name)return null;const key=kid?"k"+kid:"n"+nrm(name);if(!M.has(key))M.set(key,{kid,name:kid?kn(kid):name,rollen:new Set(),infos:[],tel:""});if(rolle)M.get(key).rollen.add(rolle);return M.get(key)};
@@ -715,7 +740,8 @@ function mappeBeteiligte(p){const ds=V.deals.filter(d=>d.projekt==p.id),ms=V.mus
  const ohne=rows.filter(r=>!r.d).length,mitM=rows.filter(r=>r.mm.length).length,mitA=rows.filter(r=>r.oo.length).length;
  const tel=r=>(r.k?.tel||r.x.tel)?`<a class="btn s" href="tel:${esc(r.k?.tel||r.x.tel)}" title="${esc(r.k?.tel||r.x.tel)}">📞</a>`:"";
  const infoTags=r=>r.x.infos.map(i=>`<div style="margin-top:3px">${i.art=="zuschlag"?'<span class="tag ok">🏆 Zuschlag</span>':'<span class="tag">📋 soll anfragen</span>'} <span class="note">${i.quelle?"laut "+esc(i.quelle):""}${i.datum?" · "+fdate(i.datum):""}${i.notiz?" · "+esc(i.notiz):""}</span> <button type="button" class="btn s" data-pidel="${i.id}" title="Info löschen" style="min-height:0;padding:0 6px">✕</button></div>`).join("")+(sieger&&!r.sieg&&nrm(r.x.name)!=nrm(sieger.name)&&istHw(r)&&r.d?'<div style="margin-top:3px"><span class="tag pink">kein Zuschlag</span></div>':"");
- const zeile=r=>`<tr${r.sieg?' style="background:light-dark(#fff6d6,#3a3212)"':""}><td><b>${r.x.kid?`<a href="#" data-kontakt="${r.x.kid}" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a>`:esc(r.x.name)}</b>${r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}${infoTags(r)}</td>
+ const rkey=r=>"n"+nrm(r.x.name);
+ const zeile=r=>`<tr${r.sieg?' style="background:light-dark(#fff6d6,#3a3212)"':""}><td><b><a href="#" data-mf="${esc(rkey(r))}" title="Nur ${esc(r.x.name)} anzeigen" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a></b>${r.x.kid?` <a href="#" data-kontakt="${r.x.kid}" title="Kontakt öffnen" style="text-decoration:none">👤</a>`:""}${r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}${infoTags(r)}</td>
   <td>${esc(r.rolle||"–")}</td>
   <td>${r.d?`<span class="tag ${WON.includes(r.d.stage)?"ok":ZU.includes(r.d.stage)?"":"pink"}">${esc(r.d.stage)}</span><div class="note">${fdate((r.d.created||"").slice(0,10))}${r.d.betreuer?" · "+esc(r.d.betreuer.split(" ")[0]):""}</div>`:`<span class="tag">noch keine Anfrage</span><div><button type="button" class="btn s" data-panfr="${p.id}" ${r.x.kid?`data-pkid="${r.x.kid}"`:`data-pname="${esc(r.x.name)}" data-ptel="${esc(r.x.tel)}"`} style="margin-top:4px">➕ Anfrage anlegen</button></div>`}</td>
   <td>${r.mm.length?r.mm.map(m=>`✓ <span class="note">${esc(m.artikel.replace(/^Musterset:\s*/,""))} · ${fdate(m.datum)}</span>`).join("<br>"):'<span class="note">–</span>'}</td>
@@ -726,7 +752,7 @@ function mappeBeteiligte(p){const ds=V.deals.filter(d=>d.projekt==p.id),ms=V.mus
   <span class="tools" style="margin:0"><button type="button" class="btn s" data-pinfo="${p.id}">💬 Info eintragen (z. B. vom Architekten)</button>${andere.length?`<button type="button" class="btn s" data-pzu="${p.id}">Andere Zimmerer-Anfragen als verloren schließen (${andere.length})</button>`:""}</span></div><div style="height:10px"></div>
   ${sieger?`<div class="msg" style="background:light-dark(#fff6d6,#3a3212);padding:8px 12px;border-radius:9px;margin-bottom:8px">🏆 <b>${esc(sieger.name)}</b> hat ${zus.quelle?"laut "+esc(zus.quelle):""} den Zuschlag bekommen${zus.datum?" ("+fdate(zus.datum)+")":""} – <b>jetzt nachfassen!</b>${sieger.kid&&ds.some(d=>d.kunde==sieger.kid)?"":" Er hat bei uns noch nicht angefragt."}</div>`:""}
   ${ohne?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:8px 12px;border-radius:9px;margin-bottom:8px">💡 <b>${ohne} Beteiligte${ohne>1?"":"r"} ohne eigene Anfrage</b> – Verkaufschance: direkt ansprechen.</div>`:""}
-  ${rows.length?`<table class="stack"><thead><tr><th>Person</th><th>Rolle</th><th>Anfrage</th><th>Muster</th><th>Angebot</th><th>Letzter Kontakt</th><th></th></tr></thead><tbody>${rows.map(zeile).join("")}</tbody></table>`:'<p class="empty">Noch niemand erfasst.</p>'}</div>`}
+  ${rows.length?`<table class="stack"><thead><tr><th>Person</th><th>Rolle</th><th>Anfrage</th><th>Muster</th><th>Angebot</th><th>Letzter Kontakt</th><th></th></tr></thead><tbody>${rows.filter(r=>!MFILT||rkey(r)==MFILT).map(zeile).join("")}</tbody></table>`:'<p class="empty">Noch niemand erfasst.</p>'}</div>`}
 
 /** Info zum Bauvorhaben eintragen: wer soll anfragen / wer hat den Zuschlag (oft vom Architekten) */
 function pinfoDlg(pid){const pr=projekt(pid);if(!pr)return;
@@ -858,6 +884,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
    if(r.webhook_secret_neu)openDlg(`<h2>Webhook-Secret</h2><p>Dieses Secret jetzt in WooCommerce beim Webhook eintragen. Es wird <b>nur dieses eine Mal</b> angezeigt.</p><p><code style="font-size:15px;word-break:break-all">${esc(r.webhook_secret_neu)}</code></p><div class="act"><button class="btn p" value="x">Habe ich eingetragen</button></div>`,()=>{});
    if(r.verbunden){try{const x=await api("shop_sync",{});toast(`✓ Verbunden – ${x.bestellungen} Bestellungen, ${x.produkte} Produkte geholt`);SHOP=null}catch(e){toast("⚠ "+e.message)}SHOPCFG=await api("shop_config");render()}else toast("Gespeichert")}).catch(e=>toast("⚠ "+e.message));return}
  const pa=e.target.closest("[data-panfr]");if(pa){pitchProjekt(+pa.dataset.panfr,+pa.dataset.pkid||0,pa.dataset.pname||"",pa.dataset.ptel||"");return}
+ const mf=e.target.closest("[data-mf]");if(mf){e.preventDefault();MFILT=mf.dataset.mf;render();return}
  const pi=e.target.closest("[data-pinfo]");if(pi){pinfoDlg(+pi.dataset.pinfo);return}
  const pz=e.target.closest("[data-pzu]");if(pz){andereSchliessen(+pz.dataset.pzu);return}
  const pd=e.target.closest("[data-pidel]");if(pd){const i=(D.pinfos||[]).find(x=>x.id==+pd.dataset.pidel);openDlg(`<h2>Info löschen?</h2><p>${esc(i?i.name:"")}: ${i&&i.art=="zuschlag"?"Zuschlag":"soll anfragen"}</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Löschen</button></div>`,()=>destroy("pinfos",+pd.dataset.pidel,"Info gelöscht"));return}
@@ -1267,7 +1294,7 @@ function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["fi
   const tm=document.getElementById("ateam");if(tm)tm.onchange=()=>{AT.team=tm.value;render()}}
  if(v=="projekte")bvKarte();
  CHAT_BOX=null;if(v=="chat"){chatListe();const cb=document.getElementById("chatbox");if(cb&&CHAT_K)chatBox(CHAT_K,cb,{ganz:true,suche:true})}
- if(v=="mappe"&&MAPPE){const mc=document.getElementById("mchat");if(mc)chatBox("p:"+MAPPE,mc,{mappe:true});const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
+ if(v=="mappe"&&MAPPE){const mc=document.getElementById("mchat");const pf=MFILT?mappePersonen(projekt(MAPPE)).find(x=>x.key==MFILT):null;if(mc)chatBox("p:"+MAPPE,mc,{mappe:true,person:pf});const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 
 
@@ -1351,7 +1378,9 @@ async function neuerChat(){await ladeUsers();let typ="p",pid=0;
   if(typ=="p"&&!pid)return stop("Bitte zuerst das Bauvorhaben wählen");if(typ=="g"&&!val(f,"gname"))return stop("Bitte einen Namen für den Gruppenchat eingeben")},true);qi.focus()}
 function chatZeichnen(){if(!CHAT_BOX||!document.body.contains(CHAT_BOX.el))return;const l=CHAT_BOX.el.querySelector("[data-clist]");if(!l)return;const ms=CHATM[CHAT_BOX.k];if(!ms)return;
  const unten=l.scrollHeight-l.scrollTop-l.clientHeight<60||!l.dataset.n;
- const su=CHAT_BOX.such;const xs=su?ms.filter(m=>[m.text,m.von,m.datei?.name].join(" ").toLowerCase().includes(su)):ms;
+ const su=CHAT_BOX.such,pf=CHAT_BOX.o.person;let xs=su?ms.filter(m=>[m.text,m.von,m.datei?.name].join(" ").toLowerCase().includes(su)):ms;
+ if(pf)xs=xs.filter(m=>(m.link_ent=="kunden"&&pkey(m.link_id)==pf.key)||nrm(m.text).includes(nrm(pf.name)));
+ if(pf&&!su){l.innerHTML=`<div class="chat-tag">Nur Nachrichten zu ${esc(pf.name)} (verlinkt oder erwähnt) – ${xs.length}</div>`+xs.map((m,i)=>chatMsgHtml(m,xs[i-1])).join("");return}
  if(su){l.innerHTML=xs.length?`<div class="chat-tag">${xs.length} Treffer</div>`+xs.map((m,i)=>chatMsgHtml(m,xs[i-1])).join(""):'<p class="note" style="text-align:center;margin:30px 0">Keine Treffer.</p>';return}
  l.innerHTML=ms.length?ms.map((m,i)=>chatMsgHtml(m,ms[i-1])).join(""):`<p class="note" style="text-align:center;margin:30px 0">${CHAT_BOX.k.startsWith("p:")?"Noch keine Nachrichten zu diesem Bauvorhaben. Alles, was hier geschrieben wird, bleibt in der Projektmappe sichtbar.":"Noch keine Nachrichten. Schreib die erste!"}</p>`;
  l.dataset.n=ms.length;if(unten)l.scrollTop=l.scrollHeight}
