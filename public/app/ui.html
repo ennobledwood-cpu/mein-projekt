@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ennobled ERP</title>
+<title>BRM-ERP</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -73,7 +73,7 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 </head>
 <body>
 <div class="app">
-<nav id="nav"><div class="brand">Ennobled <b>ERP</b></div></nav>
+<nav id="nav"><div class="brand">BRM<b>-ERP</b></div></nav>
 <main id="main"></main>
 </div>
 <dialog id="dlg"></dialog>
@@ -133,7 +133,7 @@ let q="",filt="";
 const dlg=document.getElementById("dlg");
 
 function nav(){const cur=view();const cnt={kunden:D.kunden.length,verkauf:D.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:D.auftraege.length,muster:D.muster.filter(m=>m.status=="Offen").length,aufgaben:D.aufgaben.filter(a=>!a.done).length};
- document.getElementById("nav").innerHTML=`<div class="brand">Ennobled <b>ERP</b></div>`+Object.entries(VIEWS).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+ document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+Object.entries(VIEWS).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"uebersicht";
@@ -304,7 +304,7 @@ document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.right)retu
  if(c.checked&&k!="r"&&!v.includes("r"))v+="r";if(!c.checked&&k=="r")v="";
  def[a]=ACTS.map(([x])=>x).filter(x=>v.includes(x)).join("");saveS()});
 
-function render(){const v=view();document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · Ennobled ERP"}
+function render(){const v=view();document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP"}
 
 function openDlg(html,onOk){dlg.innerHTML=`<form method="dialog">${html}</form>`;const f=dlg.querySelector("form");
  f.onsubmit=e=>{e.preventDefault();const b=e.submitter?.value;if(b=="ok"){if(!f.checkValidity()){f.reportValidity();return}onOk(f)}else if(b=="del"){onOk(f,true)}dlg.close()};

@@ -1,4 +1,4 @@
-# Ennobled ERP / CRM
+# BRM-ERP / CRM
 
 Eigenes ERP/CRM-Interface. Die App liegt in `public/` und wird bei jeder Änderung auf `main`
 automatisch per SFTP auf Mittwald hochgeladen (`.github/workflows/deploy-mittwald.yml`).

@@ -35,7 +35,7 @@ td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .scroll{overflow-x:auto}
 details{margin-top:6px}summary{cursor:pointer;color:var(--mut);font-size:14px}
-</style></head><body><main class="box' . $w . '"><div class="brand">Ennobled <b>ERP</b></div>' . $msg . $body . '</main></body></html>';
+</style></head><body><main class="box' . $w . '"><div class="brand">BRM<b>-ERP</b></div>' . $msg . $body . '</main></body></html>';
     exit;
 }
 

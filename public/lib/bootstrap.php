@@ -2,11 +2,11 @@
 declare(strict_types=1);
 
 /*
- * Ennobled ERP – Grundfunktionen: Konfiguration, Datenbank, Sitzung, Sicherheit.
+ * BRM-ERP – Grundfunktionen: Konfiguration, Datenbank, Sitzung, Sicherheit.
  * Dieser Ordner ist per .htaccess fuer den Browser gesperrt.
  */
 
-const APP_NAME = 'Ennobled ERP';
+const APP_NAME = 'BRM-ERP';
 // SHA-256 des einmaligen Einrichtungscodes (der Code selbst steht nirgends im Code).
 const SETUP_CODE_HASH = 'a90b23fef9943fa028cc5b84c09cc35476d0720f14066a082902c23b4dff85ca';
 const MIN_PASSWORD_LENGTH = 10;

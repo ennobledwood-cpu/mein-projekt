@@ -79,7 +79,7 @@ if (!$user) {
         $_SESSION['last_email'] = substr(trim((string)($_POST['email'] ?? '')), 0, 200);
         redirect('./');
     }
-    page('Anmelden', '<h1>Anmelden</h1><p class="mut">Nur für das Ennobled-Team.</p>
+    page('Anmelden', '<h1>Anmelden</h1><p class="mut">Nur für berechtigte Mitarbeiter.</p>
 <form method="post" action="./?a=login">' . csrf_field() . '
 <label>E-Mail-Adresse<input name="email" type="email" required autofocus autocomplete="username" value="' . e($_SESSION['last_email'] ?? '') . '"></label>
 <label>Passwort<input name="pw" type="password" required autocomplete="current-password"></label>
