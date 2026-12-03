@@ -203,7 +203,7 @@ const overdue=d=>d.next_date&&d.next_date<today();
 const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&["Gewonnen","Mündlich bestätigt","AB versendet","Zahlung ausstehend"].includes(d.stage));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
 let q="",filt="",atab="job";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
@@ -216,7 +216,7 @@ function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e)
 
 function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
  const fo=FIRMA&&firmaObj();
- document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>k!="angebot"&&(k!="kontakte"||canSeeAll())&&(k!="preise"||(SERVER&&ME.role=="admin"))&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur||(cur=="angebot"&&k=="auftraege")?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+ document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>k!="angebot"&&k!="mappe"&&(k!="kontakte"||canSeeAll())&&(k!="preise"||(SERVER&&ME.role=="admin"))&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur||(cur=="angebot"&&k=="auftraege")||(cur=="mappe"&&k=="projekte")?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"arbeitsplatz";
@@ -415,6 +415,36 @@ R.arbeitsplatz=function(){const me=meName();const t=today();const in7=addDays(t,
  ${block("Interne To-dos",intern,"Keine offenen To-dos.")}
  </div></div>`};
 
+/* ---- Projektmappe: alles zu einem Bauvorhaben auf einen Blick ---- */
+const HANDWERK=["Holzbaumeister / Zimmerer","Tischler","Handwerker","Händler","Generalunternehmer","Montagepartner"];
+/** Wer hat zu diesem Bauvorhaben schon Muster? (ohne den aktuellen Anfrager) */
+function musterBei(pid,ohne){return pid?V.muster.filter(m=>m.projekt==pid&&m.kunde!=ohne):[]}
+function musterHint(pid,ohne){const ms=musterBei(pid,ohne);if(!ms.length)return "";
+ const wer=[...new Map(ms.map(m=>[m.kunde,m])).values()].map(m=>{const k=kunde(m.kunde)||{};return `<b>${esc(kn(m.kunde))}</b>${k.rolle?" ("+esc(k.rolle)+")":""}: ${esc(m.artikel)}, ${m.status=="Versendet"?"verschickt":"angefragt"} ${fdate(m.datum)}`});
+ return `<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px;margin:8px 0"><b>📦 Zu diesem Bauvorhaben gibt es bereits Muster:</b><div class="note" style="color:var(--ink)">${wer.join("<br>")}</div>
+ <div style="margin-top:6px">💬 <i>„Die Muster liegen bereits ${[...new Set(ms.map(m=>/Architekt/.test(kunde(m.kunde)?.rolle||"")?"beim Architekten":/Privat|Bauherr/.test(kunde(m.kunde)?.rolle||"")?"beim Bauherrn":"bei "+kn(m.kunde)))].join(" und ")} – wir können Ihnen gerne direkt ein Angebot machen.“</i></div></div>`}
+function ausschreibung(pid){const t=addDays(today(),-45);const ds=V.deals.filter(d=>d.projekt==pid&&(d.created||"").slice(0,10)>=t&&HANDWERK.includes(kunde(d.kunde)?.rolle||""));
+ return [...new Set(ds.map(d=>d.kunde))].length}
+R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe","Kein Bauvorhaben gewählt")+'<a class="btn" href="#projekte">← Bauvorhaben</a>';
+ const ds=V.deals.filter(d=>d.projekt==p.id).sort((a,b)=>(a.created||"").localeCompare(b.created||""));const ms=V.muster.filter(m=>m.projekt==p.id);
+ const os=V.auftraege.filter(o=>o.projekt==p.id);const vs=D.verlauf.filter(v=>ds.some(d=>d.id==v.deal)).slice().reverse();
+ const aus=ausschreibung(p.id);const row=(l,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="note">${l}</span><span style="text-align:right">${v}</span></div>`:"";
+ const holz=os.flatMap(o=>o.pos.filter(x=>x.typ=="holz"&&(x.art||"haupt")=="haupt").map(x=>({o,x})));
+ return head(esc(p.name),esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")+(p.phase?" · "+esc(p.phase):""),
+  `<span class="tools" style="margin:0"><a class="btn" href="#projekte">← Liste</a><button class="btn p" data-pedit="${p.id}">Bearbeiten</button></span>`)+
+ (aus>=2?`<div class="card" style="border-left:6px solid var(--pink)"><b>Ausschreibung läuft vermutlich:</b> ${aus} Handwerker haben in den letzten 45 Tagen angefragt. Keine zusätzlichen Muster nötig – Angebot auf Basis der Projektdaten erstellen.</div>`:"")+
+ (ms.length?`<div class="card">${musterHint(p.id,0)}</div>`:"")+
+ `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
+  ${row("Gewähltes Produkt",esc(p.produkt||""))}${row("Profil",esc(p.profil||""))}${row("Breite × Stärke",p.masse?esc(p.masse)+" mm":"")}${row("Fläche",p.flaeche?num(p.flaeche)+" m²":"")}
+  ${row("Entscheidung erwartet",p.entscheidung?fdate(p.entscheidung):"")}${row("Lieferwunsch",p.lieferwunsch?fdate(p.lieferwunsch):"")}${row("Fachberater",esc(p.fachberater||""))}
+  ${p.notiz?`<p style="white-space:pre-wrap;margin-top:10px">${esc(p.notiz)}</p>`:""}
+  ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
+ <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
+ <div class="card"><h2>Beteiligte & Anfragen (${ds.length})</h2>${ds.length?`<table class="stack"><thead><tr><th>Wer</th><th>Rolle</th><th>Kontakt</th><th>Anfrage</th><th>Stand</th><th>Fachberater</th><th></th></tr></thead><tbody>${ds.map(d=>{const k=kunde(d.kunde)||{};return `<tr class="c" data-edit="deal" data-id="${d.id}"><td><b>${esc(kn(d.kunde))}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"")}</td><td class="note">${esc([k.tel,k.mail].filter(Boolean).join(" · "))}</td><td>${fdate((d.created||"").slice(0,10))}${empfName(d)?`<div class="note">★ über ${esc(empfName(d))}</div>`:""}</td><td><span class="tag">${esc(d.stage)}</span></td><td>${esc((d.betreuer||"").split(" ")[0])}</td><td><button type="button" class="btn s" data-quickcall="${d.id}">📞</button></td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Anfragen.</p>'}</div>
+ <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
+ <div class="card"><h2>Angebote (${os.length})</h2>${os.length?`<ul class="list">${os.map(o=>`<li class="c" data-oopen="${o.id}" style="cursor:pointer"><span><b>${esc(o.nr)}</b> · ${esc(kn(o.kunde))}</span><span class="who">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Angebote.</p>'}</div></div>
+ <div class="card"><h2>Gesprächsverlauf (alle Beteiligten)</h2>${vs.length?`<ul class="list">${vs.slice(0,30).map(v=>`<li><span>${VICON[v.art]||""} <b>${esc(v.ergebnis||v.art)}</b> · ${esc(kn(v.kunde))}${v.notiz?`<div class="note">${esc(v.notiz)}</div>`:""}</span><span class="who">${fdate(v.datum)} · ${esc((v.wer||"").split(" ")[0])}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Gespräche erfasst.</p>'}</div>`};
+
 R.firmen=function(){
  const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!["Gewonnen","Verloren"].includes(d.stage));
   return{open:open.reduce((a,d)=>a+d.wert,0),nOpen:open.length,ang:D.auftraege.filter(o=>f(o)&&["Entwurf","Versendet"].includes(o.status)).length,
@@ -595,7 +625,7 @@ document.addEventListener("click",e=>{const t=e.target;
  const fm=t.closest("[data-fam]");if(fm){showFam(fm.dataset.fam)}});
 
 /* ===== Angebote (QUO-01..03, PRICE-07, ORD-03, LOG-06/07) ===== */
-let OFFER=null,oTimer=null,oState="";
+let OFFER=null,oTimer=null,oState="",MAPPE=null;
 const ART={haupt:"Hauptposition",alternative:"Alternative",optional:"Option"};
 const frachtRichtwert=m2=>m2>=500?1400:m2>=300?1500:m2>=200?1000:m2>=50?800:m2>=25?500:350;   /* LOG-06, Richtwerte netto */
 const posSum=(o,art)=>o.pos.filter(p=>(p.art||"haupt")==art).reduce((a,p)=>a+(+p.m||0)*(+p.p||0),0);
@@ -741,6 +771,7 @@ function toOffer(){const drafts=V.auftraege.filter(a=>a.status=="Entwurf");
 function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","kontakte","einstellungen"].includes(v))v="firmen";scope();
  const ae=document.activeElement,key=ae&&ae.closest&&ae.closest("main")?(ae.dataset.k?`[data-k="${ae.dataset.k}"]`:ae.id?"#"+ae.id:null):null;let pos=null;try{pos=ae.selectionStart}catch(e){}
  document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
+ if(v=="mappe"&&MAPPE){const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 
 /* ---- Gesprächsverlauf & Ergebnis nach dem Anruf ---- */
@@ -756,7 +787,7 @@ function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
  ${call?`<div class="note" style="margin-bottom:6px">Wie ist es gelaufen?</div><input type="hidden" name="erg"><div class="tools" data-erg>${ERGEBNISSE.map(([e])=>`<button type="button" class="btn s" data-e="${esc(e)}">${esc(e)}</button>`).join("")}</div>`:""}
  <div class="f"><label class="w">${call?"Gesprächsnotiz":"Notiz"}<textarea name="notiz" rows="3" ${call?"":"required"} placeholder="Was wurde besprochen?"></textarea></label>
  <label class="w" data-nx>Nächster Kontakt<input name="next_action" value="${esc(d.next_action||"")}"></label><label data-nx><span data-nxl>Datum</span><input name="next_date" type="date" value="${esc(d.next_date||addDays(today(),2))}"></label>
- <label class="w" data-must style="display:none">Welche Muster? (wird im Musterversand angelegt)<input name="muster" value="${esc(d.produkt||"")}" placeholder="z. B. Musterset Fichte Summer Grey + Great Black"></label>
+ <div class="w" data-must style="display:none">${musterHint(d.projekt,d.kunde)}</div><label class="w" data-must style="display:none">Welche Muster? (wird im Musterversand angelegt)<input name="muster" value="${esc(d.produkt||"")}" placeholder="z. B. Musterset Fichte Summer Grey + Great Black"></label>
  <p class="w note" data-kein style="display:none;color:var(--pink)">Die Chance wird auf „Verloren“ gesetzt (Grund: Abgesagt). Bitte in der Notiz kurz festhalten, warum.</p></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
   const erg=call?f.elements.erg.value:"";if(call&&!erg){toast("⚠ Bitte ein Ergebnis wählen");return}
@@ -772,7 +803,7 @@ function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
  const f=dlg.querySelector("form");const box=f.querySelector("[data-erg]");if(!box)return;
  box.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const[e,a,days]=ERGEBNISSE.find(x=>x[0]==b.dataset.e);f.elements.erg.value=e;
   box.querySelectorAll("[data-e]").forEach(x=>x.classList.toggle("p",x==b));const kein=e=="Kein Interesse";
-  f.querySelectorAll("[data-nx]").forEach(x=>x.style.display=kein?"none":"");f.querySelector("[data-must]").style.display=e=="Muster gewünscht"?"":"none";f.querySelector("[data-kein]").style.display=kein?"":"none";
+  f.querySelectorAll("[data-nx]").forEach(x=>x.style.display=kein?"none":"");f.querySelectorAll("[data-must]").forEach(x=>x.style.display=e=="Muster gewünscht"?"":"none");f.querySelector("[data-kein]").style.display=kein?"":"none";
   if(a)f.elements.next_action.value=a;if(days)f.elements.next_date.value=addDays(today(),days);
   f.querySelector("[data-nxl]").textContent=e=="Termin vereinbart"?"Termin am":"Datum";if(e=="Termin vereinbart")f.elements.next_date.focus()})}
 /* ---- Übergabe Innendienst -> Fachberater, Delegation Fachberater -> Innendienst ---- */
@@ -893,6 +924,8 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
  <label>Bauherr<input name="bauherr" value="${esc(x.bauherr)}"></label><label>Architekt<input name="architekt" value="${esc(x.architekt)}"></label>
  <label>Bauphase<select name="phase">${["","Planung","Rohbau","Finalisierung"].map(v=>`<option value="${v}" ${v==(x.phase||"")?"selected":""}>${v||"– offen –"}</option>`).join("")}</select></label>
  <label>Anwendung<select name="anwendung"><option value="">–</option>${ANWENDUNG.map(v=>`<option ${v==x.anwendung?"selected":""}>${v}</option>`).join("")}</select></label>
+ <label class="w">Gewähltes Produkt<input name="produkt" list="prodlist3" value="${esc(x.produkt||"")}" placeholder="z. B. Karbonisierte Lärche 3S"><datalist id="prodlist3">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
+ <label>Profil<input name="profil" value="${esc(x.profil||"")}" placeholder="z. B. UTS – Stülpschalung"></label><label>Breite × Stärke (mm)<input name="masse" value="${esc(x.masse||"")}" placeholder="z. B. 140 × 21"></label>
  <label>Fläche ca. (m²)<input name="flaeche" type="number" min="0" step="any" value="${esc(x.flaeche)}"></label><label>Fachberater<select name="fachberater">${teamOpts(x.fachberater)}</select></label>
  <label>Entscheidung erwartet<input name="entscheidung" type="date" value="${esc(x.entscheidung)}"></label><label>Lieferwunsch<input name="lieferwunsch" type="date" value="${esc(x.lieferwunsch)}"></label>
  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
@@ -901,7 +934,7 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
  <div class="act">${p&&!ds.length&&!ms.length?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
   if(del){destroy("projekte",p.id,"Bauvorhaben gelöscht");return}
   const o={name:val(f,"name"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:"AT",bauherr:val(f,"bauherr"),architekt:val(f,"architekt"),phase:f.elements.phase.value,
-   anwendung:f.elements.anwendung.value,flaeche:+f.elements.flaeche.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.fachberater.value,notiz:val(f,"notiz")};
+   anwendung:f.elements.anwendung.value,flaeche:+f.elements.flaeche.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.fachberater.value,notiz:val(f,"notiz"),produkt:val(f,"produkt"),profil:val(f,"profil"),masse:val(f,"masse")};
   store("projekte",p?{...o,id:p.id,land:p.land||"AT"}:o,"Bauvorhaben gespeichert")});if(p)filesBlock("projekte",p.id)},
 auftrag(a){const yr=today().slice(0,4);const x=a||{nr:"AN-"+(firmaObj()?.praefix||"X")+"-"+yr+"-"+String(V.auftraege.length+1).padStart(3,"0"),datum:today(),status:"Entwurf",pos:[{t:"",m:1,p:""}]};openDlg(`<h2>${a?"Angebot / Auftrag":"Neues Angebot"}</h2><div class="f">
  <label>Nummer<input name="nr" required value="${esc(x.nr)}"></label><label>Datum<input name="datum" type="date" value="${esc(x.datum)}"></label>
@@ -967,7 +1000,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(SERVER)await reload();
    if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});
    let proj=pid;const hasP=g("pname")||g("padresse")||g("pplz");
-   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:"AT",bauherr:g("pbauherr"),architekt:g("parchitekt"),phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:"",lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:""});
+   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:"AT",bauherr:g("pbauherr"),architekt:g("parchitekt"),phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:"",lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:"",produkt:g("produkt"),profil:"",masse:""});
    const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
    const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name});
@@ -989,14 +1022,19 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    <div class="note" style="color:var(--ink)">Bauherr: <b>${esc(p.bauherr||"–")}</b> · Architekt: <b>${esc(p.architekt||"–")}</b>${p.fachberater?" · zuständig: "+esc(p.fachberater):""}</div>
    ${bet.length?`<div class="note">Beteiligte / Anfragen: ${bet.map(d=>{const k=kunde(d.kunde)||{};return "<b>"+esc(kn(d.kunde))+"</b>"+(k.rolle?" ("+esc(k.rolle)+")":"")+" – "+esc(d.stage)+(d.betreuer?", "+esc(d.betreuer.split(" ")[0]):"")}).join("; ")}</div>`:'<div class="note">Noch keine Anfragen erfasst.</div>'}
    ${ms.length?`<div class="note" style="color:var(--pink)">Muster bereits erhalten: ${ms.map(m=>esc(m.artikel)+" an "+esc(kn(m.kunde))+" am "+fdate(m.datum)).join("; ")}</div>`:""}
-   ${p.flaeche||p.lieferwunsch?`<div class="note">${p.flaeche?num(p.flaeche)+" m²":""}${p.lieferwunsch?" · Lieferwunsch "+fdate(p.lieferwunsch):""}</div>`:""}</div>`};
+   ${p.produkt||p.masse?`<div class="note" style="color:var(--ink)">Gewählt: <b>${esc([p.produkt,p.profil,p.masse?p.masse+" mm":""].filter(Boolean).join(" · "))}</b></div>`:""}
+   ${p.flaeche||p.lieferwunsch?`<div class="note">${p.flaeche?num(p.flaeche)+" m²":""}${p.lieferwunsch?" · Lieferwunsch "+fdate(p.lieferwunsch):""}${D.dateien.some(x=>x.entity=="projekte"&&x.entity_id==p.id)?" · 📎 Pläne vorhanden":""}</div>`:""}</div>`};
   pm.innerHTML=(hits.length||plzP.length)?`<div class="msg" style="background:light-dark(#e3f2fd,#16406a);padding:10px 12px;border-radius:9px">
    ${hits.length?`<b>Wahrscheinlich dasselbe Bauvorhaben:</b>${hits.map(({p,why})=>card(p,why)).join("")}`:""}
    ${plzP.length?`<div style="${hits.length?"margin-top:12px":""}"><b>Laufende Bauvorhaben in PLZ ${esc(v.plz)} (${plzP.length}):</b>${plzP.map(p=>card(p,null)).join("")}</div>`:""}
    <div class="note" style="margin-top:6px">Gehört die Anfrage dazu? „Auswählen“ – sonst einfach weiter ausfüllen, dann wird ein neues Bauvorhaben angelegt.</div></div>`:"";
   pm.querySelectorAll("[data-link]").forEach(b=>b.onclick=()=>{const p=projekt(+b.dataset.link);f.elements.pid.value=p.id;
    for(const[n,k]of[["pname","name"],["padresse","adresse"],["pplz","plz"],["port","ort"],["pbauherr","bauherr"],["parchitekt","architekt"]])f.elements[n].value=p[k]||"";
-   pm.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Mit <b>${esc(p.name)}</b> verknüpft – die neue Anfrage wird diesem Bauvorhaben zugeordnet und zählt im Forecast nicht doppelt. <button type="button" class="btn s" id="unlink">Aufheben</button></div>`;
+   const aus=ausschreibung(p.id);
+   pm.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Mit <b>${esc(p.name)}</b> verknüpft – die neue Anfrage wird diesem Bauvorhaben zugeordnet und zählt im Forecast nicht doppelt. <button type="button" class="btn s" id="unlink">Aufheben</button>
+   ${p.produkt||p.masse?`<div class="note" style="color:var(--ink);margin-top:6px">Gewählt: <b>${esc([p.produkt,p.profil,p.masse?p.masse+" mm":""].filter(Boolean).join(" · "))}</b>${p.flaeche?" · "+num(p.flaeche)+" m²":""}</div>`:""}
+   ${D.dateien.some(x=>x.entity=="projekte"&&x.entity_id==p.id)?`<div class="note">📎 Pläne/Dateien vorhanden – in der Projektmappe</div>`:""}
+   ${aus>=1?`<div class="note" style="color:var(--pink)">${aus==1?"Ein Handwerker hat":"Schon "+aus+" Handwerker haben"} zu diesem Bauvorhaben angefragt – ${aus==1?"evtl. läuft":"läuft vermutlich"} eine Ausschreibung.</div>`:""}</div>${musterHint(p.id,0)}`;
    pm.querySelector("#unlink").onclick=()=>{f.elements.pid.value="";run()}})};
  for(const n of["pname","padresse","pplz","pbauherr","parchitekt","m2"])f.elements[n].addEventListener("input",run)}
 
@@ -1023,15 +1061,15 @@ function editKontakt(k){const rs=D.kf.filter(r=>r.kunde==k.id);openDlg(`<h2>Kont
  if(del){destroy("kunden",k.id,"Kontakt gelöscht");return}
  try{await saveRec("kunden",{id:k.id,firma:val(f,"firma"),kontakt:val(f,"kontakt"),rolle:f.elements.rolle.value,tel:val(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),ort:val(f,"ort")});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
 /* Fotos & Dateien zu einem Datensatz */
-function filesBlock(ent,id){const box=dlg.querySelector("#files");if(!box)return;
+function filesBlock(ent,id,el){const box=el||dlg.querySelector("#files");if(!box)return;
  if(!SERVER){box.innerHTML='<p class="note">Fotos und Dateien gibt es in der Online-Version mit Anmeldung.</p>';return}
  const list=D.dateien.filter(f=>f.entity==ent&&f.entity_id==id);
  box.innerHTML=`<div class="note" style="margin:14px 0 6px">Fotos & Dateien</div><div class="thumbs">${list.map(f=>`<div class="th">${f.mime.startsWith("image/")&&!/hei[cf]/.test(f.mime)?`<a href="api.php?a=file&id=${f.id}" target="_blank" rel="noopener"><img src="api.php?a=file&id=${f.id}" alt="${esc(f.name)}" loading="lazy"></a>`:`<a class="doc" href="api.php?a=file&id=${f.id}&dl=1">${esc(f.name)}</a>`}<button type="button" class="btn s" data-fdel="${f.id}" aria-label="Datei löschen">✕</button></div>`).join("")}</div>
  <label class="btn s" style="margin-top:8px;display:inline-flex;align-items:center;cursor:pointer">+ Foto / Datei hochladen<input type="file" accept="image/*,application/pdf" multiple hidden></label>`;
  box.querySelector("input[type=file]").onchange=async e=>{for(const file of e.target.files){if(file.size>15*1024*1024){toast("⚠ "+file.name+" ist größer als 15 MB");continue}
   const fd=new FormData();fd.append("entity",ent);fd.append("entity_id",id);fd.append("file",file);toast("Lade "+file.name+" hoch …");
-  try{D.dateien.push(await api("upload",fd,true));toast("Hochgeladen ✓")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}}filesBlock(ent,id)};
- box.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=async()=>{try{await api("delete&t=dateien&id="+b.dataset.fdel,{});D.dateien=D.dateien.filter(f=>f.id!=b.dataset.fdel);filesBlock(ent,id);toast("Datei gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}
+  try{D.dateien.push(await api("upload",fd,true));toast("Hochgeladen ✓")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}}filesBlock(ent,id,el)};
+ box.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=async()=>{try{await api("delete&t=dateien&id="+b.dataset.fdel,{});D.dateien=D.dateien.filter(f=>f.id!=b.dataset.fdel);filesBlock(ent,id,el);toast("Datei gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}
 async function seedServer(){const b=document.getElementById("seed");b.disabled=true;b.textContent="Lege an …";const map={},pmap={};const F=FIRMA||1;
  try{for(const k of SEED.kunden){const{id,typ,betreuer,notiz,...o}=k;map[id]=(await api("save&t=kunden",o)).id}
   for(const r of SEED.kf.filter(r=>r.firma==1)){const{id,kundennr,...o}=r;o.kunde=map[o.kunde];o.firma=F;await api("save&t=kundenfirma",o)}
@@ -1042,7 +1080,8 @@ async function seedServer(){const b=document.getElementById("seed");b.disabled=t
 
 document.addEventListener("click",e=>{if(e.target.id=="seed"){seedServer();return}
  if(e.target.closest("[data-pitch]")){pitch();return}
- const pj=e.target.closest("[data-proj]");if(pj){FORMS.projekt(projekt(+pj.dataset.proj));return}
+ const pj=e.target.closest("[data-proj]");if(pj){MAPPE=+pj.dataset.proj;location.hash="mappe";render();return}
+ const pe=e.target.closest("[data-pedit]");if(pe){FORMS.projekt(projekt(+pe.dataset.pedit));return}
  if(e.target.id=="copyMails"){const t=[...document.querySelectorAll("[data-kontakt]")].length;const fs=+filtFirma||0;
   const ms=[...new Set(D.kunden.filter(k=>k.mail&&document.querySelector(`[data-kontakt="${k.id}"]`)&&D.kf.some(r=>r.kunde==k.id&&r.newsletter&&(!fs||r.firma==fs))).map(k=>k.mail.trim().toLowerCase()))];
   navigator.clipboard.writeText(ms.join("; ")).then(()=>toast(ms.length+" Adressen kopiert"),()=>toast("⚠ Kopieren nicht möglich"));return}

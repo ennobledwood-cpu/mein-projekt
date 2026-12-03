@@ -59,6 +59,7 @@ function schema(): array
             'phase' => ['phase', 'e', false, ['', 'Planung', 'Rohbau', 'Finalisierung']], 'anwendung' => ['anwendung', 's', false, 200],
             'flaeche' => ['flaeche', 'f', false, null], 'entscheidung' => ['entscheidung', 'd', false, null], 'lieferwunsch' => ['lieferwunsch', 'd', false, null],
             'fachberater' => ['fachberater', 's', false, 120], 'notiz' => ['notiz', 's', false, 5000],
+            'produkt' => ['produkt', 's', false, 200], 'profil' => ['profil', 's', false, 100], 'masse' => ['masse', 's', false, 60],
         ],
         'auftraege' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -130,6 +131,10 @@ function ensure_schema(): void
         migrate_v10($pdo);
         $v = 10;
     }
+    if ($v === 10) {
+        migrate_v11($pdo);
+        $v = 11;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -161,6 +166,21 @@ function ensure_schema(): void
     migrate_v8($pdo);
     migrate_v9($pdo);
     migrate_v10($pdo);
+    migrate_v11($pdo);
+}
+
+/** v11: Projektmappe – gewähltes Produkt, Profil, Breite × Stärke am Bauvorhaben */
+function migrate_v11(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(projekte)')->fetchAll(), 'name');
+    foreach (['produkt', 'profil', 'masse'] as $c) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE projekte ADD COLUMN $c TEXT");
+        }
+    }
+    $pdo->exec('PRAGMA user_version = 11');
+    $pdo->commit();
 }
 
 /** v10: Aufgaben-Kategorie – Jobaufgaben (Kunden/Projekte) und interne To-dos (Büro) */
@@ -356,6 +376,7 @@ function load_all(bool $gf = false): array
         'land' => $r['land'], 'bauherr' => $r['bauherr'], 'architekt' => $r['architekt'], 'phase' => $r['phase'], 'anwendung' => $r['anwendung'],
         'flaeche' => $r['flaeche'] === null ? null : (float)$r['flaeche'], 'entscheidung' => $r['entscheidung'], 'lieferwunsch' => $r['lieferwunsch'],
         'fachberater' => $r['fachberater'], 'notiz' => $r['notiz'], 'created' => $r['created_at'],
+        'produkt' => $r['produkt'] ?? '', 'profil' => $r['profil'] ?? '', 'masse' => $r['masse'] ?? '',
     ], $q('SELECT * FROM projekte WHERE deleted_at IS NULL ORDER BY id DESC'));
     $pos = [];
     foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
