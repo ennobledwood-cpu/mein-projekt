@@ -71,9 +71,13 @@ $show = $_SESSION['show_pw'] ?? null;
 unset($_SESSION['show_pw']);
 $box = '';
 if ($show) {
-    $box = '<div class="msg ok" style="margin-bottom:16px"><b>Vorläufiges Passwort für ' . e($show[0]) . ':</b>
-<div style="font-size:22px;font-family:ui-monospace,monospace;margin:6px 0">' . e($show[1]) . '</div>
-Gib es der Person persönlich weiter (nicht per E-Mail). Beim ersten Anmelden muss sie ein eigenes Passwort festlegen. Dieses Passwort wird nur jetzt angezeigt.</div>';
+    $proto = is_https() ? 'https://' : 'http://';
+    $url = $proto . ($_SERVER['HTTP_HOST'] ?? '') . strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?');
+    $text = "Dein Zugang zum BRM-ERP\n\nAdresse: $url\nE-Mail: {$show[0]}\nVorläufiges Passwort: {$show[1]}\n\nBeim ersten Anmelden legst du dein eigenes Passwort fest.";
+    $box = '<div class="msg ok" style="margin-bottom:16px"><b>Zugang erstellt. Diese Daten gibst du der Person weiter:</b>
+<pre id="cred" style="font-family:ui-monospace,monospace;font-size:15px;white-space:pre-wrap;margin:10px 0;padding:10px;background:var(--card);border-radius:8px">' . e($text) . '</pre>
+<button type="button" class="s" id="copy">Kopieren</button> <span class="mut">Am besten persönlich, per Telefon oder SMS – nicht per E-Mail. Das vorläufige Passwort wird nur jetzt angezeigt.</span></div>
+<script>document.getElementById("copy").onclick=async function(){try{await navigator.clipboard.writeText(document.getElementById("cred").textContent);this.textContent="Kopiert ✓"}catch(e){this.textContent="Bitte markieren und kopieren"}}</script>';
 }
 
 $rows = '';

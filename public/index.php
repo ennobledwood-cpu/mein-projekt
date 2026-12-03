@@ -82,8 +82,9 @@ if (!$user) {
     page('Anmelden', '<h1>Anmelden</h1><p class="mut">Nur für berechtigte Mitarbeiter.</p>
 <form method="post" action="./?a=login">' . csrf_field() . '
 <label>E-Mail-Adresse<input name="email" type="email" required autofocus autocomplete="username" value="' . e($_SESSION['last_email'] ?? '') . '"></label>
-<label>Passwort<input name="pw" type="password" required autocomplete="current-password"></label>
+<label>Passwort <span style="font-size:13px">– beim ersten Mal das vorläufige Passwort</span><input name="pw" type="password" required autocomplete="current-password"></label>
 <button class="p">Anmelden</button></form>
+<p class="mut" style="margin-top:16px"><b>Zum ersten Mal hier?</b> Melde dich mit deiner E-Mail-Adresse und dem vorläufigen Passwort an, das du bekommen hast. Danach legst du dein eigenes Passwort fest.</p>
 <p class="mut" style="margin-top:16px">Passwort vergessen? Bitte bei der Geschäftsführung bzw. dem Administrator melden.</p>');
 }
 
@@ -95,11 +96,13 @@ if ($a === 'account' || (int)$user['must_change'] === 1) {
         $pw2 = (string)($_POST['pw2'] ?? '');
         $st = db()->prepare('SELECT pass_hash FROM users WHERE id = ?');
         $st->execute([$user['id']]);
-        if (!password_verify($old, (string)$st->fetchColumn())) {
+        $hash = (string)$st->fetchColumn();
+        $mustNow = (int)$user['must_change'] === 1;
+        if (!$mustNow && !password_verify($old, $hash)) {
             flash('Das bisherige Passwort ist falsch.');
         } elseif ($pw !== $pw2) {
             flash('Die beiden neuen Passwörter stimmen nicht überein.');
-        } elseif ($pw === $old) {
+        } elseif (password_verify($pw, $hash)) {
             flash('Das neue Passwort muss sich vom bisherigen unterscheiden.');
         } elseif ($p = password_problem($pw)) {
             flash($p);
@@ -117,9 +120,9 @@ if ($a === 'account' || (int)$user['must_change'] === 1) {
     }
     $must = (int)$user['must_change'] === 1;
     page('Passwort', '<h1>' . ($must ? 'Neues Passwort festlegen' : 'Passwort ändern') . '</h1>
-<p class="mut">' . ($must ? 'Du meldest dich mit einem vorläufigen Passwort an. Bitte lege jetzt dein eigenes fest.' : 'Angemeldet als ' . e($user['email'])) . '</p>
+<p class="mut">' . ($must ? 'Willkommen, ' . e(explode(' ', $user['name'])[0]) . '! Du bist mit dem vorläufigen Passwort angemeldet. Lege jetzt dein eigenes Passwort fest – das vorläufige gilt danach nicht mehr.' : 'Angemeldet als ' . e($user['email'])) . '</p>
 <form method="post" action="./?a=account">' . csrf_field() . '
-<label>Bisheriges Passwort<input name="old" type="password" required autocomplete="current-password"></label>
+' . ($must ? '' : '<label>Bisheriges Passwort<input name="old" type="password" required autocomplete="current-password"></label>') . '
 <label>Neues Passwort (mind. ' . MIN_PASSWORD_LENGTH . ' Zeichen, Buchstaben und Ziffern)<input name="pw" type="password" required minlength="' . MIN_PASSWORD_LENGTH . '" autocomplete="new-password"></label>
 <label>Neues Passwort wiederholen<input name="pw2" type="password" required autocomplete="new-password"></label>
 <button class="p">Speichern</button></form>' . ($must ? '' : '<p style="margin-top:14px"><a class="btn s" href="./">← Zurück zum ERP</a></p>'));

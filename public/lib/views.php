@@ -14,8 +14,8 @@ function page(string $title, string $body, bool $wide = false): never
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f7fa,#071a2e);--card:light-dark(#fff,#0d2a47);--ink:light-dark(#0a2540,#e8f2fb);--mut:light-dark(#5a7189,#9db4c9);--line:light-dark(#dde6ee,#1d3d5e);--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:var(--sea);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;display:grid;place-items:center;padding:20px}
-.box{background:var(--card);border-radius:16px;padding:clamp(22px,4vw,40px);width:min(440px,100%);box-shadow:0 20px 60px #0006}
+body{margin:0;min-height:100vh;background:var(--sea);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;display:flex;padding:20px}
+.box{margin:auto;background:var(--card);border-radius:16px;padding:clamp(22px,4vw,40px);width:min(440px,100%);box-shadow:0 20px 60px #0006}
 .box.wide{width:min(1000px,100%)}
 .brand{font-weight:300;font-size:22px;margin-bottom:18px}.brand b{font-weight:700;color:light-dark(var(--sea),var(--sky))}
 h1{font-size:28px;line-height:1.1;margin:0 0 8px;font-weight:600}
