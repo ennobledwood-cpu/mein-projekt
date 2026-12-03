@@ -108,6 +108,12 @@ function schema(): array
             'kname' => ['kontakt_name', 's', false, 200], 'ktel' => ['kontakt_tel', 's', false, 60],
             'prio' => ['prio', 'e', false, ['', '1', '2', '3']],
         ],
+        'pinfos' => [ // Infos zum Bauvorhaben (z. B. vom Architekten): wer soll anfragen, wer hat den Zuschlag
+            'firma' => ['firma_id', 'g', true, null], 'projekt' => ['projekt_id', 'i', true, 'projekte'],
+            'name' => ['name', 's', true, 200], 'kunde' => ['kunde_id', 'o', false, 'kunden'], 'tel' => ['tel', 's', false, 60],
+            'rolle' => ['rolle', 's', false, 80], 'art' => ['art', 'e', true, ['soll_anfragen', 'zuschlag']],
+            'quelle' => ['quelle', 's', false, 200], 'datum' => ['datum', 'd', false, null], 'notiz' => ['notiz', 's', false, 2000],
+        ],
         'verlauf' => [
             'firma' => ['firma_id', 'g', true, null],
             'deal' => ['deal_id', 'o', false, 'deals'], 'kunde' => ['kunde_id', 'o', false, 'kunden'],
@@ -209,6 +215,10 @@ function ensure_schema(): void
         migrate_v23($pdo);
         $v = 23;
     }
+    if ($v === 23) {
+        migrate_v24($pdo);
+        $v = 24;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -253,6 +263,20 @@ function ensure_schema(): void
     migrate_v21($pdo);
     migrate_v22($pdo);
     migrate_v23($pdo);
+    migrate_v24($pdo);
+}
+
+/** v24: Infos zum Bauvorhaben (wer soll anfragen / wer hat den Zuschlag – oft vom Architekten) */
+function migrate_v24(PDO $pdo): void
+{
+    $pdo->exec("CREATE TABLE IF NOT EXISTS pinfos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, firma_id INTEGER NOT NULL DEFAULT 1, projekt_id INTEGER NOT NULL,
+        name TEXT NOT NULL, kunde_id INTEGER, tel TEXT NOT NULL DEFAULT '', rolle TEXT NOT NULL DEFAULT '',
+        art TEXT NOT NULL,                -- soll_anfragen | zuschlag
+        quelle TEXT NOT NULL DEFAULT '', datum TEXT, notiz TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS pinfos_projekt ON pinfos (projekt_id)');
+    $pdo->exec('PRAGMA user_version = 24');
 }
 
 /** v23: Projekt- und Gruppenchats mit Beteiligten (nur Mitarbeiter) */
@@ -903,6 +927,10 @@ function load_all(bool $gf = false): array
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
         'ergebnis' => $r['ergebnis'], 'notiz' => $r['notiz'], 'wer' => $r['wer'], 'datum' => $r['datum'], 'created' => $r['created_at'], 'aktion' => $r['aktion'] ?? '',
     ], $q('SELECT * FROM verlauf WHERE deleted_at IS NULL ORDER BY datum, id'));
+    $out['pinfos'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'projekt' => (int)$r['projekt_id'], 'name' => $r['name'], 'kunde' => (int)($r['kunde_id'] ?? 0),
+        'tel' => $r['tel'], 'rolle' => $r['rolle'], 'art' => $r['art'], 'quelle' => $r['quelle'], 'datum' => $r['datum'], 'notiz' => $r['notiz'], 'created' => $r['created_at'],
+    ], $q('SELECT * FROM pinfos WHERE deleted_at IS NULL ORDER BY id'));
     $out['aenderungen'] = array_map(fn($r) => ['t' => $r['tabelle'], 'id' => (int)$r['datensatz'], 'feld' => $r['feld'], 'alt' => $r['alt'], 'neu' => $r['neu'],
         'wer' => $r['name'], 'am' => $r['created_at']], $q('SELECT * FROM aenderungen ORDER BY id DESC LIMIT 3000'));
     $out['dateien'] = array_map(fn($r) => [

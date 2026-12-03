@@ -293,7 +293,7 @@ function subnav(v){const g=gruppeVon(v);if(!g||["angebot","mappe"].includes(v))r
 let q="",filt="",atab="mine",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
-const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte"];
+const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte","pinfos"];
 let FIRMA=1;try{FIRMA=+localStorage.getItem("brm-firma")||1}catch(e){} /* Start: ENNOBLED GmbH (PLAN-04) */
 let V=D;
 function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.firma||1)==FIRMA)}
@@ -698,31 +698,67 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
 
 /* ---- Projektmappe: wer ist am Bauvorhaben beteiligt – Anfrage, Muster, Angebot, letzter Kontakt ---- */
 function mappeBeteiligte(p){const ds=V.deals.filter(d=>d.projekt==p.id),ms=V.muster.filter(m=>m.projekt==p.id),os=V.auftraege.filter(o=>o.projekt==p.id);
- const M=new Map();const add=(kid,rolle,name)=>{if(!kid&&!name)return;const key=kid?"k"+kid:"n"+nrm(name);if(!M.has(key))M.set(key,{kid,name:kid?kn(kid):name,rollen:new Set()});if(rolle)M.get(key).rollen.add(rolle)};
+ const M=new Map();const add=(kid,rolle,name)=>{if(!kid&&!name)return null;const key=kid?"k"+kid:"n"+nrm(name);if(!M.has(key))M.set(key,{kid,name:kid?kn(kid):name,rollen:new Set(),infos:[],tel:""});if(rolle)M.get(key).rollen.add(rolle);return M.get(key)};
+ const infos=(V.pinfos||[]).filter(i=>i.projekt==p.id);
  if(p.bauherr_id)add(p.bauherr_id,"Bauherr");else add(0,"Bauherr",p.bauherr);if(p.architekt_id)add(p.architekt_id,"Architekt");else add(0,"Architekt",p.architekt);if(p.handwerker_id)add(p.handwerker_id,"Handwerker");
  ds.forEach(d=>add(d.kunde));ms.forEach(m=>add(m.kunde));os.forEach(o=>add(o.kunde));
+ for(const i of infos){let kid=i.kunde;if(!kid){const h=D.kunden.filter(k=>nrm(k.firma)==nrm(i.name));if(h.length==1)kid=h[0].id}const e=add(kid,i.rolle||null,i.name);e.infos.push(i);if(i.tel&&!e.tel)e.tel=i.tel}
  // nur Name gemerkt, aber derselbe Kontakt ist schon dabei → zusammenführen
- for(const[key,x]of[...M]){if(x.kid)continue;const hit=[...M.values()].find(y=>y.kid&&[kn(y.kid),kunde(y.kid)?.kontakt].some(n=>n&&nrm(n)==nrm(x.name)));if(hit){x.rollen.forEach(r=>hit.rollen.add(r));M.delete(key)}}
+ for(const[key,x]of[...M]){if(x.kid)continue;const hit=[...M.values()].find(y=>y.kid&&[kn(y.kid),kunde(y.kid)?.kontakt].some(n=>n&&nrm(n)==nrm(x.name)));if(hit){x.rollen.forEach(r=>hit.rollen.add(r));hit.infos.push(...x.infos);if(!hit.tel)hit.tel=x.tel;M.delete(key)}}
+ const zus=infos.filter(i=>i.art=="zuschlag").sort((a,b)=>(b.datum||b.created||"").localeCompare(a.datum||a.created||""))[0];const sieger=zus?[...M.values()].find(x=>x.infos.includes(zus)):null;
  const rows=[...M.values()].map(x=>{const k=x.kid?kunde(x.kid):null;const dd=ds.filter(d=>d.kunde==x.kid).sort((a,b)=>(b.created||"").localeCompare(a.created||""));const ZL=["Verloren","Über andere Anfrage"];const d=dd.find(d=>!ZL.includes(d.stage))||dd[0];
   const mm=ms.filter(m=>m.kunde==x.kid),oo=os.filter(o=>o.kunde==x.kid);
   const letzte=[...D.verlauf.filter(v=>x.kid&&(v.kunde==x.kid||dd.some(z=>z.id==v.deal))).map(v=>v.datum),...D.aufgaben.filter(a=>x.kid&&a.kunde==x.kid&&a.done).map(a=>(a.erledigt_am||"").slice(0,10))].filter(Boolean).sort().pop();
-  return {x,k,d,mm,oo,letzte,rolle:[...x.rollen].map(r=>r=="Handwerker"&&k?.rolle?k.rolle:r).join(", ")||k?.rolle||""}}).sort((a,b)=>(!!b.d)-(!!a.d)||(a.d&&b.d?(b.d.created||"").localeCompare(a.d.created||""):0));
+  return {x,k,d,mm,oo,letzte,sieg:x==sieger,rolle:[...x.rollen].map(r=>r=="Handwerker"&&k?.rolle?k.rolle:r).join(", ")||k?.rolle||""}}).sort((a,b)=>b.sieg-a.sieg||(!!b.d)-(!!a.d)||(a.d&&b.d?(b.d.created||"").localeCompare(a.d.created||""):0));
+ const istHw=r=>HANDWERK.includes(r.k?.rolle)||/Zimmer|Tischler|Holzbau|Handwerk|Montage/i.test(r.rolle);
+ const andere=sieger?rows.filter(r=>!r.sieg&&nrm(r.x.name)!=nrm(sieger.name)&&r.d&&(AKTIV.includes(r.d.stage)||r.d.stage=="Verschoben")&&istHw(r)):[];
  const ohne=rows.filter(r=>!r.d).length,mitM=rows.filter(r=>r.mm.length).length,mitA=rows.filter(r=>r.oo.length).length;
- const tel=r=>r.k?.tel?`<a class="btn s" href="tel:${esc(r.k.tel)}" title="${esc(r.k.tel)}">📞</a>`:"";
- const zeile=r=>`<tr><td><b>${r.x.kid?`<a href="#" data-kontakt="${r.x.kid}" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a>`:esc(r.x.name)}</b>${r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}</td>
+ const tel=r=>(r.k?.tel||r.x.tel)?`<a class="btn s" href="tel:${esc(r.k?.tel||r.x.tel)}" title="${esc(r.k?.tel||r.x.tel)}">📞</a>`:"";
+ const infoTags=r=>r.x.infos.map(i=>`<div style="margin-top:3px">${i.art=="zuschlag"?'<span class="tag ok">🏆 Zuschlag</span>':'<span class="tag">📋 soll anfragen</span>'} <span class="note">${i.quelle?"laut "+esc(i.quelle):""}${i.datum?" · "+fdate(i.datum):""}${i.notiz?" · "+esc(i.notiz):""}</span> <button type="button" class="btn s" data-pidel="${i.id}" title="Info löschen" style="min-height:0;padding:0 6px">✕</button></div>`).join("")+(sieger&&!r.sieg&&nrm(r.x.name)!=nrm(sieger.name)&&istHw(r)&&r.d?'<div style="margin-top:3px"><span class="tag pink">kein Zuschlag</span></div>':"");
+ const zeile=r=>`<tr${r.sieg?' style="background:light-dark(#fff6d6,#3a3212)"':""}><td><b>${r.x.kid?`<a href="#" data-kontakt="${r.x.kid}" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a>`:esc(r.x.name)}</b>${r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}${infoTags(r)}</td>
   <td>${esc(r.rolle||"–")}</td>
-  <td>${r.d?`<span class="tag ${WON.includes(r.d.stage)?"ok":ZU.includes(r.d.stage)?"":"pink"}">${esc(r.d.stage)}</span><div class="note">${fdate((r.d.created||"").slice(0,10))}${r.d.betreuer?" · "+esc(r.d.betreuer.split(" ")[0]):""}</div>`:`<span class="tag">noch keine Anfrage</span>${r.x.kid?`<div><button type="button" class="btn s" data-panfr="${p.id}" data-pkid="${r.x.kid}" style="margin-top:4px">➕ Anfrage anlegen</button></div>`:""}`}</td>
+  <td>${r.d?`<span class="tag ${WON.includes(r.d.stage)?"ok":ZU.includes(r.d.stage)?"":"pink"}">${esc(r.d.stage)}</span><div class="note">${fdate((r.d.created||"").slice(0,10))}${r.d.betreuer?" · "+esc(r.d.betreuer.split(" ")[0]):""}</div>`:`<span class="tag">noch keine Anfrage</span><div><button type="button" class="btn s" data-panfr="${p.id}" ${r.x.kid?`data-pkid="${r.x.kid}"`:`data-pname="${esc(r.x.name)}" data-ptel="${esc(r.x.tel)}"`} style="margin-top:4px">➕ Anfrage anlegen</button></div>`}</td>
   <td>${r.mm.length?r.mm.map(m=>`✓ <span class="note">${esc(m.artikel.replace(/^Musterset:\s*/,""))} · ${fdate(m.datum)}</span>`).join("<br>"):'<span class="note">–</span>'}</td>
   <td>${r.oo.length?r.oo.map(o=>`<a href="#" data-oopen="${o.id}">✓ ${esc(o.nr)}</a> <span class="note">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span>`).join("<br>"):'<span class="note">–</span>'}</td>
   <td>${r.letzte?fdate(r.letzte):'<span class="note">–</span>'}</td>
   <td style="white-space:nowrap">${r.d&&!["Verloren","Über andere Anfrage"].includes(r.d.stage)?`<button type="button" class="btn s" data-quickcall="${r.d.id}" title="Anruf erfassen">📞</button>`:tel(r)} ${r.d?`<button type="button" class="btn s" data-dedit="${r.d.id}" title="Anfrage bearbeiten">✏️</button>`:""}</td></tr>`;
- return `<div class="card"><h2>Wer ist am Projekt beteiligt? <span class="note" style="font-weight:400">${rows.length} Beteiligte · ${rows.length-ohne} mit Anfrage · ${mitM} mit Muster · ${mitA} mit Angebot</span></h2>
+ return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:start;flex-wrap:wrap"><h2 style="margin:0">Wer ist am Projekt beteiligt? <span class="note" style="font-weight:400">${rows.length} Beteiligte · ${rows.length-ohne} mit Anfrage · ${mitM} mit Muster · ${mitA} mit Angebot</span></h2>
+  <span class="tools" style="margin:0"><button type="button" class="btn s" data-pinfo="${p.id}">💬 Info eintragen (z. B. vom Architekten)</button>${andere.length?`<button type="button" class="btn s" data-pzu="${p.id}">Andere Zimmerer-Anfragen als verloren schließen (${andere.length})</button>`:""}</span></div><div style="height:10px"></div>
+  ${sieger?`<div class="msg" style="background:light-dark(#fff6d6,#3a3212);padding:8px 12px;border-radius:9px;margin-bottom:8px">🏆 <b>${esc(sieger.name)}</b> hat ${zus.quelle?"laut "+esc(zus.quelle):""} den Zuschlag bekommen${zus.datum?" ("+fdate(zus.datum)+")":""} – <b>jetzt nachfassen!</b>${sieger.kid&&ds.some(d=>d.kunde==sieger.kid)?"":" Er hat bei uns noch nicht angefragt."}</div>`:""}
   ${ohne?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:8px 12px;border-radius:9px;margin-bottom:8px">💡 <b>${ohne} Beteiligte${ohne>1?"":"r"} ohne eigene Anfrage</b> – Verkaufschance: direkt ansprechen.</div>`:""}
   ${rows.length?`<table class="stack"><thead><tr><th>Person</th><th>Rolle</th><th>Anfrage</th><th>Muster</th><th>Angebot</th><th>Letzter Kontakt</th><th></th></tr></thead><tbody>${rows.map(zeile).join("")}</tbody></table>`:'<p class="empty">Noch niemand erfasst.</p>'}</div>`}
+
+/** Info zum Bauvorhaben eintragen: wer soll anfragen / wer hat den Zuschlag (oft vom Architekten) */
+function pinfoDlg(pid){const pr=projekt(pid);if(!pr)return;
+ openDlg(`<h2>💬 Info zum Bauvorhaben</h2><p class="note" style="margin-top:-8px">${esc(pr.name)} – z. B. vom Architekten: welcher Zimmerer anfragen soll oder wer den Auftrag bekommen hat. Der Name reicht.</p>
+  <input type="hidden" name="art" value="soll_anfragen"><div class="tools" style="margin:0 0 10px" data-iart><button type="button" class="btn s p" data-ia2="soll_anfragen">📋 soll noch anfragen</button><button type="button" class="btn s" data-ia2="zuschlag">🏆 hat den Zuschlag bekommen</button></div>
+  <div class="f">${kpHtml({name:"ikunde",label:"Wer?",merk:true,mn:"iname",mt:"itel",ph:"z. B. Holzbau Gruber – Name eintippen reicht"})}
+  <label>Rolle<select name="irolle">${ROLLEN.filter(Boolean).map(r=>`<option ${r=="Holzbaumeister / Zimmerer"?"selected":""}>${esc(r)}</option>`).join("")}</select></label>
+  <label>Telefon <span class="note">(optional)</span><input name="itel2" inputmode="tel"></label>
+  <label>Woher ist die Info?<input name="iquelle" value="${esc(pr.architekt?(/archit/i.test(pr.architekt)?pr.architekt:"Architekt "+pr.architekt):"")}" placeholder="z. B. Architekt Maier, Telefonat"></label><label>Datum<input name="idatum" type="date" value="${today()}"></label>
+  <label class="w">Notiz<textarea name="inotiz" rows="2"></textarea></label></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
+   const kid=+f.elements.ikunde.value||0,name=kid?kn(kid):(val(f,"iname")||f.querySelector("[data-kpq]").value.trim()),art=f.elements.art.value,tel=val(f,"itel2")||val(f,"itel")||"",quelle=val(f,"iquelle");
+   try{await saveRec("pinfos",{firma:FIRMA,projekt:pid,name,kunde:kid,tel,rolle:f.elements.irolle.value,art,quelle,datum:f.elements.idatum.value,notiz:val(f,"inotiz")});
+    if(art=="zuschlag"){const d=V.deals.find(d=>d.projekt==pid&&d.kunde==kid&&kid&&!["Verloren","Über andere Anfrage"].includes(d.stage));
+     await saveRec("aufgaben",d?{firma:FIRMA,t:`🏆 Zuschlag: ${name} – jetzt nachfassen (${pr.name})`,wer:d.betreuer||pr.fachberater||meName(),von:meName(),bis:today(),done:false,kat:"job",prio:"1",deal:d.id,kunde:kid,projekt:pid,notiz:quelle?"Info von "+quelle:"",thema:"Rückruf",abteilung:"",typ:"",ergebnis:""}
+      :{firma:FIRMA,t:`🏆 ${name} hat den Zuschlag (${pr.name}) – anrufen und Anfrage anlegen`,wer:pr.fachberater||meName(),von:meName(),bis:today(),done:false,kat:"job",prio:"1",kunde:kid||0,kname:kid?"":name,ktel:kid?"":tel,projekt:pid,notiz:quelle?"Info von "+quelle:"",thema:"Rückruf",abteilung:"",typ:"",ergebnis:""})}
+    if(!SERVER)save();await reload();render();toast(art=="zuschlag"?"🏆 Zuschlag eingetragen – Aufgabe „nachfassen“ mit Priorität 1 angelegt":"Info gespeichert")}catch(e){toast("⚠ "+e.message)}});
+ const f=dlg.querySelector("form");kpWire(f,{name:"ikunde",merk:true,mn:"iname",mt:"itel",rolle:"Holzbaumeister / Zimmerer"});
+ f.querySelector("[data-iart]").onclick=e=>{const b=e.target.closest("[data-ia2]");if(!b)return;f.elements.art.value=b.dataset.ia2;f.querySelectorAll("[data-ia2]").forEach(x=>x.classList.toggle("p",x==b))};
+ f.addEventListener("submit",e=>{if(e.submitter?.value!="ok")return;if(!+f.elements.ikunde.value&&!val(f,"iname")&&!f.querySelector("[data-kpq]").value.trim()){e.preventDefault();e.stopImmediatePropagation();toast("⚠ Bitte den Namen eintragen");f.querySelector("[data-kpq]").focus()}},true)}
+/** Zuschlag bekannt → andere offene Zimmerer-Anfragen nach Rückfrage als verloren schließen */
+function andereSchliessen(pid){const pr=projekt(pid);const zus=(V.pinfos||[]).filter(i=>i.projekt==pid&&i.art=="zuschlag").sort((a,b)=>(b.datum||b.created||"").localeCompare(a.datum||a.created||""))[0];if(!zus)return;
+ const ds=V.deals.filter(d=>d.projekt==pid&&(AKTIV.includes(d.stage)||d.stage=="Verschoben")&&d.kunde!=zus.kunde&&nrm(kn(d.kunde))!=nrm(zus.name)&&(HANDWERK.includes(kunde(d.kunde)?.rolle)||/Zimmer|Tischler|Holzbau/i.test(kn(d.kunde))));
+ if(!ds.length){toast("Keine offenen Zimmerer-Anfragen");return}
+ openDlg(`<h2>Andere Anfragen schließen?</h2><p><b>${esc(zus.name)}</b> hat den Zuschlag. Diese Anfragen werden als <b>„Verloren – anderer Handwerker“</b> geschlossen:</p><ul>${ds.map(d=>`<li>${esc(kn(d.kunde))} <span class="note">(${esc(d.stage)})</span></li>`).join("")}</ul><p class="note">Die Geschäftsführung bekommt wie immer eine Info.</p>
+  <div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Ja, schließen</button></div>`,async()=>{
+   try{for(const d of ds)await saveRec("deals",{...d,stage:"Verloren",verlust:"Anderer Handwerker",verlust_notiz:"Zuschlag an "+zus.name+(zus.quelle?" (laut "+zus.quelle+")":"")});if(!SERVER)save();await reload();render();toast(ds.length+" Anfrage(n) geschlossen")}catch(e){toast("⚠ "+e.message)}})}
 /** Pitch für ein bestehendes Bauvorhaben: Projekt verknüpft, Produkt/m² übernommen (für diese Anfrage änderbar) */
-function pitchProjekt(pid,kid){if(kid)pitchMitKontakt(kid,"projekt");else{if(dlg.open)dlg.close();pitch()}const f=dlg.querySelector("form"),pr=projekt(pid);if(!f||!pr)return;
+function pitchProjekt(pid,kid,name,tel){if(kid)pitchMitKontakt(kid,"projekt");else{if(dlg.open)dlg.close();pitch()}const f=dlg.querySelector("form"),pr=projekt(pid);if(!f||!pr)return;
  if(f._linkP)f._linkP(pid);if(!val(f,"produkt")&&pr.produkt)f.elements.produkt.value=pr.produkt;if(!+f.elements.m2.value&&pr.flaeche)f.elements.m2.value=pr.flaeche;
  if(pr.anwendung&&!f.elements.anwendung.value){const b=f.querySelector(`[data-a="${pr.anwendung}"]`);if(b)b.click()}
+ if(name&&!kid){const fb=f.querySelector('[data-pa="1"]');if(fb)fb.click();f.elements.firma.value=name;if(tel)f.elements.tel.value=tel}
  f.querySelector("h2").textContent="⚡ Weitere Anfrage – "+pr.name;(f.elements.vorname||f.elements.firma).focus()}
 /* ---- Schnellsuche (beim Telefonieren): Bauvorhaben und Kontakte nach Name, Ort, PLZ, Telefon ---- */
 function suche(){const td=s=>(s||"").replace(/\D/g,"").replace(/^(00|0)/,"");
@@ -821,7 +857,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
   api("shop_config_save",{url:v("url"),ck:v("ck"),cs:v("cs"),webhook_neu:sv.hasAttribute("data-whneu")?1:0}).then(async r=>{SHOPCFG=r;render();
    if(r.webhook_secret_neu)openDlg(`<h2>Webhook-Secret</h2><p>Dieses Secret jetzt in WooCommerce beim Webhook eintragen. Es wird <b>nur dieses eine Mal</b> angezeigt.</p><p><code style="font-size:15px;word-break:break-all">${esc(r.webhook_secret_neu)}</code></p><div class="act"><button class="btn p" value="x">Habe ich eingetragen</button></div>`,()=>{});
    if(r.verbunden){try{const x=await api("shop_sync",{});toast(`✓ Verbunden – ${x.bestellungen} Bestellungen, ${x.produkte} Produkte geholt`);SHOP=null}catch(e){toast("⚠ "+e.message)}SHOPCFG=await api("shop_config");render()}else toast("Gespeichert")}).catch(e=>toast("⚠ "+e.message));return}
- const pa=e.target.closest("[data-panfr]");if(pa){pitchProjekt(+pa.dataset.panfr,+pa.dataset.pkid||0);return}
+ const pa=e.target.closest("[data-panfr]");if(pa){pitchProjekt(+pa.dataset.panfr,+pa.dataset.pkid||0,pa.dataset.pname||"",pa.dataset.ptel||"");return}
+ const pi=e.target.closest("[data-pinfo]");if(pi){pinfoDlg(+pi.dataset.pinfo);return}
+ const pz=e.target.closest("[data-pzu]");if(pz){andereSchliessen(+pz.dataset.pzu);return}
+ const pd=e.target.closest("[data-pidel]");if(pd){const i=(D.pinfos||[]).find(x=>x.id==+pd.dataset.pidel);openDlg(`<h2>Info löschen?</h2><p>${esc(i?i.name:"")}: ${i&&i.art=="zuschlag"?"Zuschlag":"soll anfragen"}</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Löschen</button></div>`,()=>destroy("pinfos",+pd.dataset.pidel,"Info gelöscht"));return}
  if(e.target.closest("[data-suche]")){suche();return}
  const bv=e.target.closest("[data-bvf]");if(bv){const k=bv.dataset.bvf;if(k=="foto"){BVF=BVF.has("foto")?new Set(["lauf","won","aus"]):new Set(["foto"])}else{BVF.delete("foto");BVF.has(k)?BVF.delete(k):BVF.add(k);if(!BVF.size)BVF.add(k)}render();return}
  const ff=e.target.closest("[data-foto]");if(ff){const P=projekt(+ff.dataset.foto);const an=ff.dataset.an=="1";store("projekte",{...P,foto_status:an?"fotografiert":"",foto_am:an?today():""},an?"Als fotografiert markiert ✅":"Foto-Fahne zurückgesetzt 🚩");return}
