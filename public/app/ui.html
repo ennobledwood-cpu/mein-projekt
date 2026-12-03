@@ -279,12 +279,12 @@ let frolle="",filtFirma="",nlOnly=false,rgrp="";
 /* Kontakte schnell filtern: Gruppe → Rollen (Partner-Status zählt bei Empfehler mit) */
 const RGRUPPEN=[["","Alle"],["privat","👤 Privatkunden",["Privatkunde"]],["hw","🔨 Handwerker",["Holzbaumeister / Zimmerer","Tischler","Handwerker","Montagepartner"]],["arch","📐 Architekten",["Architekt"]],["empf","⭐ Empfehler & Partner",["Empfehlungspartner","Showroompartner","Montagepartner"]],["firma","🏢 Firmen & Händler",["Händler","Bauträger","Generalunternehmer","Gewerbekunde"]],["lief","📦 Lieferanten",["Lieferant"]]];
 const inRgrp=(k,r)=>{if(!rgrp)return true;const g=RGRUPPEN.find(x=>x[0]==rgrp);return g[2].includes(k.rolle)||(rgrp=="empf"&&r&&r.typ=="Partner")||(rgrp=="empf"&&D.deals.some(d=>d.empfehler==k.id))};
-const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte"};
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte",shop:"Onlineshop",shopprodukte:"Shop-Produkte"};
 /* Menü: wenige Hauptpunkte, darunter Reiter (alte Links bleiben gültig) */
 const GRUPPEN=[["arbeitsplatz","🏠","Mein Arbeitsplatz",["arbeitsplatz","aufgaben"]],["verkauf","📋","Laufende Projekte",["verkauf"]],["projekte","🗺️","Bauvorhaben",["projekte","mappe"]],
- ["kunden","👥","Kontakte",["kunden","interessenten","empfehler","kontakte"]],["auftraege","📄","Angebote & Aufträge",["auftraege","kalkulator","angebot"]],["muster","📦","Musterversand",["muster"]],
+ ["kunden","👥","Kontakte",["kunden","interessenten","empfehler","kontakte"]],["auftraege","📄","Angebote & Aufträge",["auftraege","kalkulator","angebot"]],["muster","📦","Musterversand",["muster"]],["shop","🛒","Onlineshop",["shop","shopprodukte"]],
  ["produkte","🪵","Produkte",["produkte","preise","topprodukte"]],["chat","💬","Teamchat",["chat"]],["uebersicht","📊","Auswertung",["uebersicht","auswertung","produktion"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
-const TABNAME={arbeitsplatz:"Übersicht",aufgaben:"Alle Aufgaben",kunden:"Kontakte",interessenten:"Interessenten",empfehler:"Empfehler",kontakte:"Alle Firmen",auftraege:"Angebote & Aufträge",kalkulator:"Kalkulator",produkte:"Sortiment",preise:"Preisliste & Margen",topprodukte:"Top-Produkte",uebersicht:"Übersicht",auswertung:"Verlustgründe",produktion:"Produktion & Auslastung",einstellungen:"Einstellungen",team:"Team & Rollen"};
+const TABNAME={arbeitsplatz:"Übersicht",aufgaben:"Alle Aufgaben",kunden:"Kontakte",interessenten:"Interessenten",empfehler:"Empfehler",kontakte:"Alle Firmen",auftraege:"Angebote & Aufträge",kalkulator:"Kalkulator",produkte:"Sortiment",preise:"Preisliste & Margen",topprodukte:"Top-Produkte",uebersicht:"Übersicht",auswertung:"Verlustgründe",produktion:"Produktion & Auslastung",einstellungen:"Einstellungen",team:"Team & Rollen",shop:"Bestellungen",shopprodukte:"Produkte im Shop"};
 const darfPreise=()=>isGF()||istGF()||rolesOf(meName()).includes("Buchhaltung");
 const tabOk=k=>!["angebot","mappe"].includes(k)&&!(k=="kontakte"&&!canSeeAll())&&!(["preise","topprodukte"].includes(k)&&!darfPreise())&&!(k=="preise"&&!SERVER);
 const gruppeVon=v=>GRUPPEN.find(g=>g[3].includes(v));
@@ -300,9 +300,9 @@ function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.fir
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
-function nav(){const cur=view();const cnt={verkauf:V.deals.filter(d=>!ZU.includes(d.stage)).length,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()).length,chat:CHAT_UNREAD||null};
+function nav(){const cur=view();const cnt={verkauf:V.deals.filter(d=>!ZU.includes(d.stage)).length,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()).length,chat:CHAT_UNREAD||null,shop:SHOP?SHOP.bestellungen.filter(b=>b.spalte=="bezahlt").length||null:null};
  const fo=FIRMA&&firmaObj();const g0=gruppeVon(cur);
- const items=fo?GRUPPEN.filter(g=>g[0]!="uebersicht"||istGF()):[["firmen","🏢","Firmenübersicht",["firmen"]],["kontakte","👥","Alle Kontakte",["kontakte"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
+ const items=fo?GRUPPEN.filter(g=>(g[0]!="uebersicht"||istGF())&&(g[0]!="shop"||FIRMA==SHOP_FIRMA)):[["firmen","🏢","Firmenübersicht",["firmen"]],["kontakte","👥","Alle Kontakte",["kontakte"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
  document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 8px;flex:none">⚡ 40-Sek-Pitch</button><button type="button" class="nsuche" data-suche>🔎 Projekt oder Kontakt suchen …</button>`:"")+items.map(([k,ic,l,vs])=>`<a href="#${k}" class="${vs.includes(cur)||(!g0&&k==cur)?"on":""}${k=="einstellungen"?" nend":""}"><span>${ic} ${l}</span>${cnt[k]?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
@@ -499,7 +499,7 @@ const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
 
 R.einstellungen=function(){
- const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"],["plz","PLZ-Verzeichnis"]];
+ const tabs=[["shop","Onlineshop"],["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"],["plz","PLZ-Verzeichnis"]];
  const ro=!canAdmin();
  let body="";
  if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
@@ -516,6 +516,18 @@ R.einstellungen=function(){
   <table class="stack"><thead><tr><th>Land</th><th class="num">Einträge</th></tr></thead><tbody>${LAENDER.slice(0,4).map(([c,n])=>`<tr><td>${n}</td><td class="num">${PLZ_STAND&&PLZ_STAND[c]?num(PLZ_STAND[c]):'<span class="note">noch keine – nur Gelerntes</span>'}</td></tr>`).join("")}</tbody></table>
   ${ro||!SERVER?"":`<div class="f" style="margin-top:12px"><label>Land<select id="plzLand">${landOpts("AT")}</select></label><label class="btn" style="cursor:pointer;display:inline-flex;align-self:end">CSV-Datei wählen …<input type="file" id="plzFile" accept=".csv,.txt,text/csv,text/plain" hidden></label></div>
   <p class="note">Österreich: offizielles PLZ-Verzeichnis von post.at herunterladen, in Excel öffnen und als „CSV (Trennzeichen-getrennt)“ speichern. Die Datei braucht die Spalten <b>PLZ</b> und <b>Ort</b> (Kopfzeile wird erkannt). Ein neuer Import ersetzt die Liste des Landes.</p>`}</div>`}
+ if(stab=="shop"){if(SERVER&&!SHOPCFG){api("shop_config").then(r=>{SHOPCFG=r;render()}).catch(()=>{})}const c=SHOPCFG||{};const wh=location.origin+location.pathname.replace(/[^/]*$/,"")+"shop_webhook.php";
+  body=!SERVER?'<p class="note">Nur in der Online-Version.</p>':`<div class="card"><h2>ENNOBLED-Onlineshop (WooCommerce)</h2>
+  <p>${c.verbunden?`<span class="tag ok">✓ verbunden</span> ${esc(c.url)}${c.letzte_sync?" · letzter Abgleich "+fdt(c.letzte_sync):""}`:'<span class="tag pink">noch nicht verbunden</span>'}${c.fehler?`<br><span style="color:var(--pink)">⚠ ${esc(c.fehler)}</span>`:""}</p>
+  ${ro?'<p class="note">Nur die Geschäftsführung kann die Anbindung einstellen.</p>':`<div class="f" data-shopcfg><label class="w">Shop-Adresse<input name="url" value="${esc(c.url||"")}" placeholder="https://www.ennobled.at"></label>
+   <label>Consumer Key <span class="note">${c.verbunden?"(gespeichert – leer lassen = unverändert)":""}</span><input name="ck" type="password" autocomplete="off" placeholder="ck_…"></label>
+   <label>Consumer Secret <span class="note">${c.verbunden?"(gespeichert)":""}</span><input name="cs" type="password" autocomplete="off" placeholder="cs_…"></label></div>
+   <div class="tools"><button type="button" class="btn p" data-shopsave>Speichern & testen</button></div>`}
+  <details style="margin-top:10px"><summary><b>So geht's (einmalig, ca. 5 Minuten)</b></summary><ol class="note" style="color:var(--ink);line-height:1.6">
+   <li>In WordPress: <b>WooCommerce → Einstellungen → Erweitert → REST-API → Schlüssel hinzufügen</b>. Beschreibung „BRM-ERP“, Benutzer: Admin, Berechtigung: <b>Lesen/Schreiben</b>.</li>
+   <li>Consumer Key und Consumer Secret hier oben einfügen und speichern. <b>Die Schlüssel nie per Mail oder Chat weitergeben.</b></li>
+   <li>Damit neue Bestellungen sofort erscheinen: <b>WooCommerce → Einstellungen → Erweitert → Webhooks → Webhook hinzufügen</b>, zweimal anlegen (Thema „Bestellung erstellt“ und „Bestellung aktualisiert“), Status aktiv, Zustell-URL:<br><code>${esc(wh)}</code><br>Secret: ${c.webhook?`<span data-whs>wird beim Speichern einmal angezeigt</span> <button type="button" class="btn s" data-whneu>Neues Secret erzeugen</button>`:"wird beim ersten Speichern erzeugt und einmal angezeigt"}</li>
+   <li>Ohne Webhook gleicht das ERP beim Öffnen des Onlineshops ab (höchstens alle 5 Minuten).</li></ol></details></div>`}
  if(stab=="produktion")body=`<div class="card"><div class="f"><label>Produktionskapazität (m² pro Monat)<input type="number" min="0" step="100" data-kap="m2_monat" value="${KAP().m2_monat}" ${ro?"disabled":""}></label>
   <label>Standard-Lieferzeit Projektgeschäft (Wochen)<input type="number" min="1" max="30" data-kap="vorlauf" value="${KAP().vorlauf}" ${ro?"disabled":""}></label></div>
   <p class="note">= ${num(proWoche())} m² pro Woche. Daraus berechnet das System unter „Produktion & Auslastung“ die freien m² je Woche und schlägt im Angebot die früheste mögliche Lieferwoche vor.</p></div>`;
@@ -801,6 +813,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  const rg=e.target.closest("[data-rgrp]");if(rg){rgrp=rg.dataset.rgrp;render();return}
  const tz=e.target.closest("[data-topz]");if(tz){TOPZ=tz.dataset.topz;render();return}
  const ck=e.target.closest("[data-ck]");if(ck){CHAT_K=ck.dataset.ck;render();return}
+ const ss=e.target.closest("[data-sspalte]");if(ss){shopSpalte(+ss.dataset.sid,ss.dataset.sspalte);return}
+ const sb=e.target.closest("[data-sbest]");if(sb){shopBestellung(+sb.dataset.sbest);return}
+ if(e.target.closest("[data-ssync]")){SHOP_SYNC=0;shopLaden(true);toast("Abgleich läuft …");return}
+ const sg=e.target.closest("[data-stabgo]");if(sg){stab=sg.dataset.stabgo}
+ const sv=e.target.closest("[data-shopsave],[data-whneu]");if(sv){const box=document.querySelector("[data-shopcfg]");const v=n=>box?box.querySelector(`[name=${n}]`).value.trim():"";
+  api("shop_config_save",{url:v("url"),ck:v("ck"),cs:v("cs"),webhook_neu:sv.hasAttribute("data-whneu")?1:0}).then(async r=>{SHOPCFG=r;render();
+   if(r.webhook_secret_neu)openDlg(`<h2>Webhook-Secret</h2><p>Dieses Secret jetzt in WooCommerce beim Webhook eintragen. Es wird <b>nur dieses eine Mal</b> angezeigt.</p><p><code style="font-size:15px;word-break:break-all">${esc(r.webhook_secret_neu)}</code></p><div class="act"><button class="btn p" value="x">Habe ich eingetragen</button></div>`,()=>{});
+   if(r.verbunden){try{const x=await api("shop_sync",{});toast(`✓ Verbunden – ${x.bestellungen} Bestellungen, ${x.produkte} Produkte geholt`);SHOP=null}catch(e){toast("⚠ "+e.message)}SHOPCFG=await api("shop_config");render()}else toast("Gespeichert")}).catch(e=>toast("⚠ "+e.message));return}
  const pa=e.target.closest("[data-panfr]");if(pa){pitchProjekt(+pa.dataset.panfr,+pa.dataset.pkid||0);return}
  if(e.target.closest("[data-suche]")){suche();return}
  const bv=e.target.closest("[data-bvf]");if(bv){const k=bv.dataset.bvf;if(k=="foto"){BVF=BVF.has("foto")?new Set(["lauf","won","aus"]):new Set(["foto"])}else{BVF.delete("foto");BVF.has(k)?BVF.delete(k):BVF.add(k);if(!BVF.size)BVF.add(k)}render();return}
@@ -1367,6 +1387,62 @@ async function geoSuchen(){if(!SERVER||GEO_LAEUFT)return;GEO_LAEUFT=true;let neu
  try{for(let i=0;i<25;i++){const p=V.projekte.find(p=>p.lat==null&&!p.geo&&(p.adresse||p.plz||p.ort));if(!p)break;
   const r=await api("geocode&id="+p.id,{});const P=D.projekte.find(x=>x.id==p.id);if(r.geo=="offline"){P.geo="offline";break}Object.assign(P,{lat:r.lat??null,lng:r.lng??null,geo:r.geo});scope();neu++}}catch(e){}
  GEO_LAEUFT=false;if(neu&&view()=="projekte")bvKarte();const ki=document.querySelector("#bvkarte .k-info");if(ki&&!neu&&D.projekte.some(p=>p.geo=="offline"))ki.textContent="📍 Adressen können gerade nicht gesucht werden – beim nächsten Öffnen erneut."}
+
+
+/* ===================== Onlineshop (WooCommerce, ENNOBLED-Shop) ===================== */
+/* WooCommerce bleibt führend; das ERP zeigt die Bestellungen als Tafel. Entscheidend für „bezahlt“ ist das Zahlungsdatum. */
+const SHOP_FIRMA=1;let SHOPCFG=null,SHOP=null,SHOP_LADE=false,SHOP_SYNC=0;
+const SPALTEN=[["eingegangen","1 · Eingegangen","noch nicht bezahlt oder nicht lieferbar"],["bezahlt","2 · Bezahlt → an Spedition melden","Aufgabe für die Logistik ist angelegt"],["spedition","3 · Wartestellung (Spedition)","Spedition hat das Mail, noch nicht übernommen"],["fertig","4 · Abgeschlossen","von der Spedition übernommen"]];
+const WOO_STATUS={pending:"Bezahlung ausstehend",processing:"In Bearbeitung","on-hold":"In Wartestellung",completed:"Abgeschlossen",cancelled:"Storniert",refunded:"Erstattet",failed:"Fehlgeschlagen"};
+async function shopLaden(sync){if(!SERVER||SHOP_LADE)return;SHOP_LADE=true;try{
+ if(sync&&SHOP?.config?.verbunden){try{await api("shop_sync",{})}catch(e){toast("⚠ Shop-Abgleich: "+e.message)}SHOP_SYNC=Date.now()}
+ SHOP=await api("shop")}catch(e){toast("⚠ "+e.message)}SHOP_LADE=false;if(["shop","shopprodukte"].includes(view()))render();else nav()}
+const shopEur=n=>new Intl.NumberFormat("de-AT",{style:"currency",currency:"EUR"}).format(n||0);
+const tageSeit=d=>d?Math.floor((Date.now()-new Date(d.replace(" ","T")+(d.length<=19&&!d.endsWith("Z")?"Z":"")))/864e5):0;
+function nichtLieferbar(b){if(!SHOP)return [];return (b.daten.positionen||[]).filter(x=>{const p=SHOP.produkte.find(p=>p.id==x.produkt_id);return p&&(p.lager_status=="outofstock"||(p.lager!=null&&p.lager<x.menge))}).map(x=>x.name)}
+function shopKarte(b){const nl=b.spalte=="eingegangen"?nichtLieferbar(b):[];const pos=b.daten.positionen||[];
+ return `<div class="deal" data-sbest="${b.id}" title="Bestellung öffnen">${b.beispiel?'<span class="tag" style="float:right">Beispiel</span>':""}<b>#${esc(b.nr)} ${esc(b.name)}</b>
+  <small>${esc(pos.map(x=>(x.menge!=1?num(x.menge)+" × ":"")+x.name).join(", ").slice(0,90))}</small>
+  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:6px;align-items:center"><b>${shopEur(b.summe)}</b>${b.bezahlt_am?`<span class="tag ok">✓ bezahlt ${fdate(b.bezahlt_am.slice(0,10))}</span>`:`<span class="tag pink">offen${tageSeit(b.erstellt)>=1?" · seit "+tageSeit(b.erstellt)+" T.":""}</span>`}</div>
+  ${nl.length?`<div class="note" style="color:var(--pink);font-weight:600;margin-top:4px">⚠ nicht lieferbar: ${esc(nl.join(", "))}</div>`:""}
+  <div class="note" style="margin-top:4px">${fdate((b.erstellt||"").slice(0,10))}${b.zahlungsart?" · "+esc(b.zahlungsart):""}${b.quelle?" · "+esc(b.quelle):""}</div>
+  ${b.spalte=="bezahlt"?`<button type="button" class="btn s p" data-sspalte="spedition" data-sid="${b.id}" style="margin-top:8px;width:100%">📧 Spedition informiert → Spalte 3</button>`:""}
+  ${b.spalte=="spedition"?`<button type="button" class="btn s p" data-sspalte="fertig" data-sid="${b.id}" style="margin-top:8px;width:100%">✓ Von Spedition übernommen → Abgeschlossen</button>`:""}</div>`}
+R.shop=function(){if(!SERVER)return head("Onlineshop","Nur in der Online-Version mit Anmeldung.");
+ if(!SHOP){shopLaden(true);return head("Onlineshop","Lade Bestellungen …")}
+ if(SHOP.config.verbunden&&Date.now()-SHOP_SYNC>5*60e3&&!SHOP_LADE)setTimeout(()=>shopLaden(true),50);
+ const bs=SHOP.bestellungen,c=SHOP.config,ab=today().slice(0,7);const sp=k=>bs.filter(b=>b.spalte==k);const zu=sp("zu");
+ const kpi=(v,l)=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+ const schmal=innerWidth<=700;
+ const spalte=([k,l,info])=>{const xs=sp(k).sort((a,b)=>(a.erstellt||"").localeCompare(b.erstellt||""));if(k=="fertig")xs.reverse();const zeig=k=="fertig"?xs.slice(0,15):xs;
+  return `<div class="col ${k=="bezahlt"?"kva":""}"><h3><span>${esc(l)}</span><span class="note">${xs.length}</span></h3><div class="note" style="margin:-4px 0 6px">${esc(info)}</div>${zeig.map(shopKarte).join("")||'<p class="note" style="padding:6px">leer</p>'}${xs.length>zeig.length?`<p class="note">… und ${xs.length-zeig.length} ältere</p>`:""}</div>`};
+ return head("Onlineshop",`Bestellungen aus dem ENNOBLED-Shop${c.letzte_sync?" · Abgleich "+fdt(c.letzte_sync):""}`,`<span class="tools" style="margin:0">${c.verbunden?`<button class="btn" data-ssync>🔄 Jetzt abgleichen</button>`:""}${c.link||c.url?`<a class="btn" href="${esc(c.url)}/wp-admin/edit.php?post_type=shop_order" target="_blank" rel="noopener">WooCommerce öffnen ↗</a>`:""}</span>`)+
+ (c.verbunden?"":`<div class="card" style="border-left:6px solid var(--pink)"><b>Noch nicht mit dem Shop verbunden – du siehst Beispielbestellungen.</b> <span class="note">Unter <a href="#einstellungen" data-stabgo="shop">Einstellungen → Onlineshop</a> die Shop-Adresse und den WooCommerce-Schlüssel eintragen. Danach verschwinden die Beispiele automatisch.</span></div>`)+
+ (c.fehler?`<div class="card" style="border-left:6px solid var(--pink)">⚠ Letzter Abgleich fehlgeschlagen: ${esc(c.fehler)}</div>`:"")+
+ `<div class="kpis">${kpi(shopEur(sp("eingegangen").reduce((a,b)=>a+b.summe,0)),"noch nicht bezahlt ("+sp("eingegangen").length+")")}${kpi(sp("bezahlt").length,"an Spedition melden")}${kpi(sp("spedition").length,"bei der Spedition")}${kpi(shopEur(bs.filter(b=>b.bezahlt_am&&b.bezahlt_am.slice(0,7)==ab&&b.spalte!="zu").reduce((a,b)=>a+b.summe,0)),"bezahlt diesen Monat")}</div>
+ <div class="board phasen" style="grid-template-columns:repeat(4,minmax(${schmal?"260px":"220px"},1fr))">${SPALTEN.map(spalte).join("")}</div>
+ ${zu.length?`<details class="card" style="margin-top:16px"><summary><b>Storniert / erstattet (${zu.length})</b></summary><ul class="list">${zu.map(b=>`<li class="c" data-sbest="${b.id}" style="cursor:pointer"><span><b>#${esc(b.nr)}</b> ${esc(b.name)}</span><span class="who">${esc(WOO_STATUS[b.status]||b.status)} · ${shopEur(b.summe)}</span></li>`).join("")}</ul></details>`:""}
+ <p class="note">Bezahlt erkennt das ERP am Zahlungsdatum in WooCommerce – „In Wartestellung“ ohne Zahlung (z. B. Überweisung) bleibt in Spalte 1. Spalte 3 und 4 setzen den Status auch in WooCommerce (Kunde bekommt wie gewohnt die Mail).</p>`};
+R.shopprodukte=function(){if(!SERVER)return head("Produkte im Shop","Nur in der Online-Version.");if(!SHOP){shopLaden(false);return head("Produkte im Shop","Lade …")}
+ const ab=addDays(today(),-30);const verk={};for(const b of SHOP.bestellungen)if(b.spalte!="zu"&&(b.erstellt||"").slice(0,10)>=ab)for(const x of b.daten.positionen||[])verk[x.produkt_id]=(verk[x.produkt_id]||0)+x.menge;
+ const ps=SHOP.produkte.slice().sort((a,b)=>(verk[b.id]||0)-(verk[a.id]||0)||a.name.localeCompare(b.name));
+ const lag=p=>p.lager_status=="outofstock"?'<span class="tag pink">nicht lieferbar</span>':p.lager!=null?`<span class="${p.lager<=5?"tag pink":""}">${p.lager} Stk.</span>`:p.lager_status=="onbackorder"?'<span class="tag">Nachlieferung</span>':'<span class="note">–</span>';
+ return head("Produkte im Shop",`${ps.length} Produkte · Verkäufe der letzten 30 Tage`)+`<div class="card">${ps.length?`<table class="stack"><thead><tr><th>Produkt</th><th>Artikel-Nr.</th><th class="num">Preis</th><th>Lager</th><th class="num">verkauft (30 T.)</th></tr></thead><tbody>
+  ${ps.map(p=>`<tr><td><b>${esc(p.name)}</b>${p.beispiel?' <span class="tag">Beispiel</span>':""}${p.aktiv?"":' <span class="note">(nicht veröffentlicht)</span>'}</td><td class="note">${esc(p.sku||"")}</td><td class="num">${p.preis!=null?shopEur(p.preis):"–"}</td><td>${lag(p)}</td><td class="num">${verk[p.id]?num(verk[p.id]):"–"}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Noch keine Produkte – nach dem ersten Abgleich erscheinen sie hier.</p>'}</div>
+ <p class="note">Preise und Lagerstand werden in WooCommerce gepflegt und hier nur angezeigt. Rot = 5 Stück oder weniger.</p>`};
+function shopBestellung(id){const b=SHOP&&SHOP.bestellungen.find(x=>x.id==id);if(!b)return;const d=b.daten,r=d.rechnung||{},l=d.lieferung||{};
+ const adr=a=>esc([[a.company],[a.first_name,a.last_name],[a.address_1,a.address_2],[a.postcode,a.city],[a.country]].map(x=>x.filter(Boolean).join(" ")).filter(Boolean).join("\n"));
+ openDlg(`<h2>Bestellung #${esc(b.nr)} ${b.beispiel?'<span class="tag">Beispiel</span>':""}</h2>
+  <p class="note" style="margin-top:-8px">${b.bezahlt_am?`<span class="tag ok">✓ bezahlt</span> am ${fdt(b.bezahlt_am)}`:'<span class="tag pink">noch nicht bezahlt</span>'}${b.zahlungsart?" · über "+esc(b.zahlungsart):""} · WooCommerce: ${esc(WOO_STATUS[b.status]||b.status)}${b.quelle?" · Quelle: "+esc(b.quelle):""}</p>
+  <div class="grid2" style="gap:12px"><div><div class="note">Rechnung</div><div style="white-space:pre-line">${adr(r)}</div>${b.email?`<div><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></div>`:""}${b.tel?`<div><a href="tel:${esc(b.tel)}">📞 ${esc(b.tel)}</a></div>`:""}</div>
+   <div><div class="note">Lieferung</div><div style="white-space:pre-line">${adr(l.address_1?l:r)}</div></div></div>
+  <table class="stack" style="margin-top:12px"><thead><tr><th>Position</th><th class="num">Preis</th><th class="num">Anz.</th><th class="num">Summe</th></tr></thead><tbody>${(d.positionen||[]).map(x=>`<tr><td>${esc(x.name)}${x.sku?`<div class="note">Art.-Nr. ${esc(x.sku)}</div>`:""}</td><td class="num">${shopEur(x.preis)}</td><td class="num">${num(x.menge)}</td><td class="num">${shopEur(x.summe)}</td></tr>`).join("")}
+   <tr><td>Versand</td><td></td><td></td><td class="num">${shopEur(b.versand)}</td></tr><tr><td><b>Gesamt</b> <span class="note">inkl. USt. ${shopEur(d.steuer)}</span></td><td></td><td></td><td class="num"><b>${shopEur(b.summe)}</b></td></tr></tbody></table>
+  ${d.notiz?`<p><b>Anmerkung des Kunden:</b> ${esc(d.notiz)}</p>`:""}
+  <div class="tools" style="margin-top:10px">${b.kunde?`<button type="button" class="btn s" data-kontakt="${b.kunde}">👤 Kontakt öffnen</button>`:""}${d.link?`<a class="btn s" href="${esc(d.link)}" target="_blank" rel="noopener">In WooCommerce öffnen ↗</a>`:""}
+   ${b.spalte=="bezahlt"?`<button type="button" class="btn s p" data-sspalte="spedition" data-sid="${b.id}">📧 Spedition informiert</button>`:""}${b.spalte=="spedition"?`<button type="button" class="btn s p" data-sspalte="fertig" data-sid="${b.id}">✓ Von Spedition übernommen</button>`:""}</div>
+  <div class="act"><button class="btn" value="x">Schließen</button></div>`,()=>{})}
+async function shopSpalte(id,spalte){try{await api("shop_status",{id,spalte});if(dlg.open)dlg.close();toast(spalte=="fertig"?"Abgeschlossen – auch in WooCommerce":"In Spalte 3 – WooCommerce: In Wartestellung");SHOP=null;await shopLaden(false)}catch(e){toast("⚠ "+e.message)}}
 
 /* ---- Gesprächsverlauf & Ergebnis nach dem Anruf ---- */
 const ERGEBNISSE=[["Beratung durchgeführt","Nachfassen",7],["Nicht erreicht","Erneut anrufen",1],["Keine Zeit – Rückruf","Rückruf",2],["Termin vereinbart","Termin",null],

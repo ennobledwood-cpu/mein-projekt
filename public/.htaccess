@@ -14,6 +14,6 @@ DirectoryIndex index.php
 <FilesMatch ".*">
   Require all denied
 </FilesMatch>
-<FilesMatch "^(index\.php|api\.php|robots\.txt)?$">
+<FilesMatch "^(index\.php|api\.php|shop_webhook\.php|robots\.txt)?$">
   Require all granted
 </FilesMatch>

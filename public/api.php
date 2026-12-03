@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/kalkulation.php';
+require __DIR__ . '/lib/shop.php';
 
 boot();
 
@@ -65,6 +66,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     if ($a === 'chat_status') {
         out(['me' => $uid, 'kanaele' => chat_status($uid)]);
+    }
+    if ($a === 'shop') {
+        out(shop_daten());
+    }
+    if ($a === 'shop_config') {
+        out(shop_config());
     }
     if ($a === 'chat_info') {
         try {
@@ -174,6 +181,16 @@ try {
             out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid, (string)($_POST['art'] ?? '')));
+        case 'shop_sync':
+            out(shop_sync($uid));
+        case 'shop_status':
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(shop_status_setzen((int)($in['id'] ?? 0), (string)($in['spalte'] ?? ''), $uid));
+        case 'shop_config_save':
+            if (!$gf) {
+                out(['error' => 'Nur die Geschäftsführung darf die Shop-Anbindung einstellen.'], 403);
+            }
+            out(shop_config_save(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'chat_neu':
             out(chat_neu(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'chat_mitglieder':
