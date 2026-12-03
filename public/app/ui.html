@@ -161,6 +161,34 @@ const kn=id=>D.kunden.find(k=>k.id==id)?.firma||"–";
 const sum=o=>o.pos.reduce((a,p)=>a+(+p.m||0)*(+p.p||0),0);
 const toast=t=>{const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200)};
 const teamOpts=v=>(v&&!TEAM.some(([n])=>n==v)?`<option selected>${esc(v)}</option>`:"")+TEAM.map(([n])=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
+/* ---- Anfragequelle & Empfehler (Grundlage Partner-/Empfehlungsprogramm) ---- */
+const QUELLEN=["Empfehlung","Internet / Website","Google","Social Media","Referenzobjekt","Messe","QR-Code","Bestandskunde","Telefon","Sonstiges","Unbekannt"];
+const EMPF_Q=["Empfehlung","Referenzobjekt","QR-Code"];
+const empfName=d=>d.empfehler&&kunde(d.empfehler)?kn(d.empfehler):(d.empfehler_name||"");
+function srcHtml(x){x=x||{};const qs=QUELLEN.includes(x.quelle)||!x.quelle?QUELLEN:[...QUELLEN,x.quelle];
+ return `<div class="w"><div class="note" style="margin-bottom:6px">Wie aufmerksam geworden?</div><input type="hidden" name="quelle" value="${esc(x.quelle||"")}">
+ <div class="tools" style="margin:0" data-qchips>${qs.map(q=>`<button type="button" class="btn s ${q==x.quelle?"p":""}" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>
+ <label class="w">Details zur Quelle<input name="quelle_detail" value="${esc(x.quelle_detail||"")}" placeholder="z. B. Haus Mondsee, Messe München, Instagram-Kampagne"></label>
+ <div class="w" data-empf style="${EMPF_Q.includes(x.quelle)?"":"display:none"}"><div class="f">
+  <label class="w">Empfehlung von<input name="empf" list="empflist" autocomplete="off" value="${esc(empfName(x))}" placeholder="Kontakt suchen oder Namen eingeben"><datalist id="empflist">${D.kunden.slice().sort((a,b)=>a.firma.localeCompare(b.firma)).map(k=>`<option value="${esc(k.firma)}">`).join("")}</datalist></label>
+  <div class="w note" data-empfinfo></div>
+  <label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)" data-empfneu><input type="checkbox" name="empf_neu" style="width:22px;min-height:22px"> Jetzt als Kontakt anlegen (sonst nur Name merken und später vervollständigen)</label></div>
+  <p class="note" style="margin:4px 0 0">Provisionen werden nicht automatisch ausgezahlt – nur einmal jährlich nach Freigabe durch die GF.</p></div>`}
+function srcWire(f){const box=f.querySelector("[data-qchips]");if(!box)return;
+ const upd=()=>{const q=f.elements.quelle.value;f.querySelector("[data-empf]").style.display=EMPF_Q.includes(q)?"":"none";
+  const n=(f.elements.empf.value||"").trim();const k=n&&D.kunden.find(k=>k.firma.toLowerCase()==n.toLowerCase());
+  f.querySelector("[data-empfinfo]").innerHTML=!n?"":k?`✓ Bestehender Kontakt: <b>${esc(k.firma)}</b>${k.rolle?" · "+esc(k.rolle):""}`:"Noch kein Kontakt mit diesem Namen.";
+  f.querySelector("[data-empfneu]").style.display=n&&!k?"":"none"};
+ box.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{const on=f.elements.quelle.value==b.dataset.q;f.elements.quelle.value=on?"":b.dataset.q;
+  box.querySelectorAll("[data-q]").forEach(x=>x.classList.toggle("p",!on&&x==b));upd()});
+ f.elements.empf.addEventListener("input",upd);upd()}
+/** Liest Quelle/Empfehler aus dem Formular; legt bei Bedarf den Empfehler als Kontakt an */
+async function srcRead(f){const q=f.elements.quelle.value,out={quelle:q,quelle_detail:val(f,"quelle_detail"),empfehler:0,empfehler_name:""};
+ if(!EMPF_Q.includes(q))return out;const n=val(f,"empf");if(!n)return out;
+ const k=D.kunden.find(k=>k.firma.toLowerCase()==n.toLowerCase());
+ if(k){out.empfehler=k.id;return out}
+ if(f.elements.empf_neu.checked){out.empfehler=await saveRec("kunden",{firma:n,kontakt:"",rolle:"Empfehlungspartner",tel:"",mail:"",adresse:"",ort:""});return out}
+ out.empfehler_name=n;out._todo=n;return out}
 const kundOpts=v=>{const ids=new Set((V.kf||[]).map(r=>r.kunde));if(v)ids.add(+v);const ks=D.kunden.filter(k=>ids.has(k.id)).sort((a,b)=>a.firma.localeCompare(b.firma));
  return ks.length?ks.map(k=>`<option value="${k.id}" ${k.id==v?"selected":""}>${esc(k.firma)}</option>`).join(""):'<option value="">– zuerst einen Kunden anlegen –</option>'};
 const kunde=id=>D.kunden.find(k=>k.id==id);
@@ -241,7 +269,7 @@ projekte(){const list=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauhe
 
 verkauf(){const act=V.deals.filter(d=>AKTIV.includes(d.stage)),won=V.deals.filter(d=>d.stage=="Gewonnen");
  const card=d=>{const p=d.projekt&&projekt(d.projekt);const alt=d.projekt&&V.deals.filter(x=>x.projekt==d.projekt&&AKTIV.includes(x.stage)).length>1;
-  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>
+  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>${empfName(d)?`<div class="note">★ Empfehlung von ${esc(empfName(d))}</div>`:""}
   <div style="display:flex;justify-content:space-between;gap:6px;margin-top:4px"><span class="num" style="text-align:left">${eur(d.wert)}</span><span class="note">${d.m2?num(d.m2)+" m² · ":""}${prob(d)}%</span></div>
   ${d.next_action?`<div class="note" style="margin-top:4px;${overdue(d)?"color:var(--pink);font-weight:600":""}">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`:""}${alt?'<div class="note" title="Mehrere Anfragen zum selben Bauvorhaben – zählt im Forecast nur einmal">⇄ alternative Anfrage</div>':""}</div>`};
  const vlist=st=>{const ds=V.deals.filter(d=>d.stage==st);return ds.length?`<ul class="list">${ds.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}</span><span class="who">${st=="Verloren"?esc(d.verlust||""):"neuer Termin "+fdate(d.next_date)}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'};
@@ -733,19 +761,20 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
  <label data-need><span data-dlabel>Datum</span><input name="next_date" type="date" value="${esc(x.next_date)}"></label><label>Fachberater<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
  <label data-lost>Verlustgrund<select name="verlust"><option value="">– bitte wählen –</option>${VERLUST.map(v=>`<option ${v==x.verlust?"selected":""}>${v}</option>`).join("")}</select></label>
  <label data-lost>Notiz zum Verlust<input name="verlust_notiz" value="${esc(x.verlust_notiz)}" placeholder="z. B. Mitbewerber, Details"></label>
- <label class="w">Quelle / Empfehler<input name="quelle" value="${esc(x.quelle)}" placeholder="Website, Telefon, Empfehlung von …"></label></div>
+ ${srcHtml(x)}</div>
  <p class="note" id="stagehint"></p>
- <div class="act">${delBtn(d)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
+ <div class="act">${delBtn(d)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
   if(del){destroy("deals",d.id,"Chance gelöscht");return}
   const o={titel:val(f,"titel"),kunde:+f.elements.kunde.value,projekt:+f.elements.projekt.value||0,produkt:val(f,"produkt"),m2:+f.elements.m2.value||0,wert:+f.elements.wert.value||0,
    stage:f.elements.stage.value,wahrsch:+f.elements.wahrsch.value||0,next_action:val(f,"next_action"),next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,
-   verlust:f.elements.verlust.value,verlust_notiz:val(f,"verlust_notiz"),quelle:val(f,"quelle")};
+   verlust:f.elements.verlust.value,verlust_notiz:val(f,"verlust_notiz")};
   if(!o.kunde){toast("⚠ Bitte zuerst einen Kunden anlegen");return}
   let warn="";
   if(!["Gewonnen","Verloren"].includes(o.stage)&&(!o.next_action||!o.next_date)){if(regelSperrt("next_action")){toast("⚠ Jede aktive Chance braucht eine nächste Aktion mit Datum");return}warn=" – ⚠ ohne nächste Aktion"}
   if(o.stage=="Verloren"&&(!o.verlust||(o.verlust=="Sonstiger Grund"&&!o.verlust_notiz))){if(regelSperrt("verlust_grund")){toast(o.verlust?"⚠ Bitte den sonstigen Grund beschreiben":"⚠ Bitte einen Verlustgrund wählen");return}warn=" – ⚠ ohne Verlustgrund"}
+  try{const src=await srcRead(f);delete src._todo;Object.assign(o,src)}catch(e){if(e.message!="login")toast("⚠ "+e.message);return}
   store("deals",d?{...o,id:d.id}:o,"Chance gespeichert"+warn)});
- const f=dlg.querySelector("form");const sync=()=>{const st=f.elements.stage.value;
+ const f=dlg.querySelector("form");srcWire(f);const sync=()=>{const st=f.elements.stage.value;
   f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=st=="Verloren"||st=="Gewonnen"?"none":"");
   f.querySelector("[data-dlabel]").textContent=st=="Verschoben"?"Neuer Termin":"Datum";
   f.querySelector("#stagehint").textContent=st=="Verschoben"?"Verschoben: bitte den neuen Termin für die nächste Aktion setzen.":st=="Verloren"?"Verloren: Grund ist Pflicht. Die Chance kann später wieder geöffnet werden.":""};
@@ -820,7 +849,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <label>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label>Lieferwunsch<input name="lieferwunsch" type="date"></label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
  <label class="w">Notiz<textarea name="notiz" rows="2"></textarea></label>
- <label>Quelle / Empfehler<input name="quelle" placeholder="Website, QR, Empfehlung …"></label><label>Fachberater<select name="betreuer">${teamOpts(TEAM[1][0])}</select></label>
+ ${srcHtml({})}<label>Fachberater<select name="betreuer">${teamOpts(TEAM[1][0])}</select></label>
  <label>Nächste Aktion<select name="next">${["Materialauswahl senden","Muster senden","Beratungstermin vereinbaren","Rückruf","Unterlagen senden"].map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Pitch speichern</button></div>`,async f=>{
   const g=n=>val(f,n);const kid=+f.elements.kid.value||0,pid=+f.elements.pid.value||0;
@@ -830,12 +859,14 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});
    let proj=pid;const hasP=g("pname")||g("padresse")||g("pplz");
    if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:"AT",bauherr:g("pbauherr"),architekt:g("parchitekt"),phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:"",lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:""});
+   const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
-   await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:g("quelle")});
+   await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name});
    await saveRec("aufgaben",{firma:FIRMA,t:f.elements.next.value+" – "+g("firma"),wer:me,bis:f.elements.next_date.value,done:false});
+   if(src._todo)await saveRec("aufgaben",{firma:FIRMA,t:"Empfehler „"+src._todo+"“ als Kontakt vervollständigen (Anfrage "+g("firma")+")",wer:me,bis:addDays(today(),7),done:false});
    if(!SERVER)save();await reload();render();toast("Pitch gespeichert: Kontakt, "+(proj?"Bauvorhaben, ":"")+"Chance und Aufgabe angelegt")
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- const f=dlg.querySelector("form");dupWatch();
+ const f=dlg.querySelector("form");dupWatch();srcWire(f);
  const pm=f.querySelector("#pmatch");
  const run=()=>{if(+f.elements.pid.value)return;const v={name:val(f,"pname"),adresse:val(f,"padresse"),plz:val(f,"pplz"),bauherr:val(f,"pbauherr"),architekt:val(f,"parchitekt"),flaeche:+f.elements.m2.value||0};
   const hits=projectMatches(v);
