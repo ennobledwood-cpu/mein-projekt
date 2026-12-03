@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<h1>{{ titel }}</h1>
+<form method="post" class="formular">
+  <div class="nebeneinander">
+    <label class="schmal">Artikelnummer *
+      <input name="artikelnr" value="{{ artikel.artikelnr }}" required autofocus>
+    </label>
+    <label>Bezeichnung *
+      <input name="bezeichnung" value="{{ artikel.bezeichnung }}" required>
+    </label>
+  </div>
+  <div class="nebeneinander">
+    <label>Preis netto in € *
+      <input name="preis" value="{{ artikel.preis }}" placeholder="z. B. 12,50" inputmode="decimal" required>
+    </label>
+    <label class="schmal">Einheit
+      <input name="einheit" value="{{ artikel.einheit }}" placeholder="Stk">
+    </label>
+    <label class="schmal">MwSt.
+      <select name="mwst_satz">
+        {% for s in mwst_saetze %}
+          <option value="{{ s }}" {{ 'selected' if artikel.mwst_satz == s|string }}>{{ s }} %</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <label class="ankreuzen">
+    <input type="checkbox" name="lagerartikel" {{ 'checked' if artikel.lagerartikel }}
+           onchange="document.getElementById('bestand').disabled = !this.checked">
+    Lagerartikel (Bestand wird bei Rechnungen automatisch verringert)
+  </label>
+  <label class="schmal">Lagerbestand
+    <input type="number" id="bestand" name="bestand" value="{{ artikel.bestand }}" step="1"
+           {{ 'disabled' if not artikel.lagerartikel }}>
+  </label>
+  <div class="knoepfe">
+    <button type="submit" class="knopf">Speichern</button>
+    <a href="{{ url_for('artikel.liste') }}">Abbrechen</a>
+  </div>
+  {{ csrf_feld() }}
+</form>
+{% endblock %}

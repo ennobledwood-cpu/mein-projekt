@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titel %}ERP{% endblock %} · ERP</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="kopf">
+    <a class="logo" href="{{ url_for('start') }}">ERP</a>
+    {% if g.benutzer %}
+    <nav>
+      {% set ep = request.endpoint or '' %}
+      <a href="{{ url_for('start') }}" class="{{ 'aktiv' if ep == 'start' }}">Übersicht</a>
+      <a href="{{ url_for('kunden.liste') }}" class="{{ 'aktiv' if ep.startswith('kunden.') }}">Kunden</a>
+      <a href="{{ url_for('artikel.liste') }}" class="{{ 'aktiv' if ep.startswith('artikel.') }}">Artikel</a>
+      <a href="{{ url_for('rechnungen.liste') }}" class="{{ 'aktiv' if ep.startswith('rechnungen.') }}">Rechnungen</a>
+    </nav>
+    <form class="abmelden" method="post" action="{{ url_for('anmeldung.abmelden') }}">
+      <span>{{ g.benutzer.benutzername }}</span>
+      {{ csrf_feld() }}
+      <button class="link" type="submit">Abmelden</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% with meldungen = get_flashed_messages(with_categories=true) %}
+      {% for art, text in meldungen %}
+        <div class="meldung {{ art }}">{{ text }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block inhalt %}{% endblock %}
+  </main>
+</body>
+</html>

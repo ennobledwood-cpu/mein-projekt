@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Datenbank und lokale Daten (nicht ins Repository!)
+instance/
+*.sqlite

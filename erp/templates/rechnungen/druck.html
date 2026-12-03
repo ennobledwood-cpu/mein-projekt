@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Rechnung {{ rechnung.nummer }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="druck">
+  <button class="knopf nicht-drucken" onclick="window.print()">Drucken / als PDF speichern</button>
+
+  <div class="anschrift">
+    <strong>{{ rechnung.kunde_name }}</strong><br>
+    {% if rechnung.strasse %}{{ rechnung.strasse }}<br>{% endif %}
+    {{ rechnung.plz }} {{ rechnung.ort }}
+  </div>
+
+  <div class="zeile">
+    <h1>Rechnung</h1>
+    <table class="eckdaten">
+      <tr><td>Rechnungsnummer:</td><td>{{ rechnung.nummer }}</td></tr>
+      <tr><td>Rechnungsdatum:</td><td>{{ rechnung.datum }}</td></tr>
+    </table>
+  </div>
+
+  {% set bearbeitbar = false %}
+  {% include "rechnungen/_positionen.html" %}
+
+  <p>Bitte überweisen Sie den Gesamtbetrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer.</p>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titel %}Übersicht{% endblock %}
+{% block inhalt %}
+<h1>Übersicht</h1>
+
+<div class="kacheln">
+  <a class="kachel" href="{{ url_for('kunden.liste') }}">
+    <span class="zahl">{{ anzahl.kunden }}</span><span>Kunden</span>
+  </a>
+  <a class="kachel" href="{{ url_for('artikel.liste') }}">
+    <span class="zahl">{{ anzahl.artikel }}</span><span>Artikel</span>
+  </a>
+  <a class="kachel" href="{{ url_for('rechnungen.liste') }}">
+    <span class="zahl">{{ anzahl.rechnungen }}</span><span>Rechnungen</span>
+  </a>
+  <a class="kachel" href="{{ url_for('rechnungen.liste', status='offen') }}">
+    <span class="zahl">{{ offen_summe | euro }}</span><span>offen</span>
+  </a>
+</div>
+
+<div class="zeile">
+  <h2>Offene Rechnungen</h2>
+  <a class="knopf" href="{{ url_for('rechnungen.neu') }}">+ Neue Rechnung</a>
+</div>
+{% if offene %}
+<table>
+  <thead><tr><th>Nummer</th><th>Datum</th><th>Kunde</th><th class="rechts">Betrag</th></tr></thead>
+  <tbody>
+  {% for r in offene %}
+    <tr>
+      <td><a href="{{ url_for('rechnungen.detail', rechnung_id=r.id) }}">{{ r.nummer }}</a></td>
+      <td>{{ r.datum }}</td>
+      <td>{{ r.kunde }}</td>
+      <td class="rechts">{{ r.brutto | euro }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="leer">Keine offenen Rechnungen.</p>
+{% endif %}
+{% endblock %}
