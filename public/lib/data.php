@@ -12,6 +12,10 @@ const ALLOWED_MIME = [
 ];
 const BACKUP_KEEP = 30;
 // Kontaktrollen laut Pflichtenheft CRM-01 (leer = noch nicht zugeordnet)
+// Vertriebsstufen laut Pflichtenheft SAL-02
+const STUFEN = ['Neu', 'Erstkontakt', 'Materialauswahl versendet', 'Muster versendet', 'Beratung', 'Angebot', 'Verhandlung', 'Technische Klärung',
+    'Mündlich bestätigt', 'AB versendet', 'Zahlung ausstehend', 'Gewonnen', 'Verschoben', 'Verloren'];
+const VERLUSTGRUENDE = ['', 'Preis', 'Anderes Holz', 'Andere Fassadenart', 'Mitbewerber', 'Lieferzeit', 'Technik', 'Oberfläche', 'Abgesagt', 'Nicht erreichbar', 'Sonstiger Grund'];
 const KONTAKT_ROLLEN = ['', 'Privatkunde', 'Architekt', 'Holzbaumeister / Zimmerer', 'Tischler', 'Handwerker', 'Händler', 'Bauträger',
     'Generalunternehmer', 'Gewerbekunde', 'Empfehlungspartner', 'Montagepartner', 'Showroompartner', 'Lieferant', 'Sonstige'];
 
@@ -38,8 +42,21 @@ function schema(): array
         'deals' => [
             'firma' => ['firma_id', 'g', true, null],
             'kunde' => ['kunde_id', 'i', true, 'kunden'], 'titel' => ['titel', 's', true, 200],
-            'wert' => ['wert', 'f', false, null],
-            'stage' => ['stage', 'e', true, ['Lead', 'Beratung', 'Angebot', 'Gewonnen', 'Verloren']],
+            'projekt' => ['projekt_id', 'o', false, 'projekte'],
+            'wert' => ['wert', 'f', false, null], 'm2' => ['m2', 'f', false, null], 'produkt' => ['produkt', 's', false, 200],
+            'stage' => ['stage', 'e', true, STUFEN], 'wahrsch' => ['wahrsch', 'p', false, null],
+            'next_action' => ['next_action', 's', false, 300], 'next_date' => ['next_date', 'd', false, null],
+            'verlust' => ['verlust_grund', 'e', false, VERLUSTGRUENDE], 'verlust_notiz' => ['verlust_notiz', 's', false, 1000],
+            'quelle' => ['quelle', 's', false, 200], 'betreuer' => ['betreuer', 's', false, 120],
+        ],
+        // Bauvorhaben (CRM-02): getrennt von Kontakt und Anfrage
+        'projekte' => [
+            'firma' => ['firma_id', 'g', true, null], 'name' => ['name', 's', true, 200],
+            'adresse' => ['adresse', 's', false, 300], 'plz' => ['plz', 's', false, 12], 'ort' => ['ort', 's', false, 120], 'land' => ['land', 's', false, 2],
+            'bauherr' => ['bauherr', 's', false, 200], 'architekt' => ['architekt', 's', false, 200],
+            'phase' => ['phase', 'e', false, ['', 'Planung', 'Rohbau', 'Finalisierung']], 'anwendung' => ['anwendung', 's', false, 200],
+            'flaeche' => ['flaeche', 'f', false, null], 'entscheidung' => ['entscheidung', 'd', false, null], 'lieferwunsch' => ['lieferwunsch', 'd', false, null],
+            'fachberater' => ['fachberater', 's', false, 120], 'notiz' => ['notiz', 's', false, 5000],
         ],
         'auftraege' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -48,7 +65,7 @@ function schema(): array
         ],
         'muster' => [
             'firma' => ['firma_id', 'g', true, null],
-            'kunde' => ['kunde_id', 'i', true, 'kunden'], 'artikel' => ['artikel', 's', true, 500],
+            'kunde' => ['kunde_id', 'i', true, 'kunden'], 'artikel' => ['artikel', 's', true, 500], 'projekt' => ['projekt_id', 'o', false, 'projekte'],
             'datum' => ['datum', 'd', true, null], 'status' => ['status', 'e', true, ['Offen', 'Versendet']],
         ],
         'aufgaben' => [
@@ -75,6 +92,10 @@ function ensure_schema(): void
         migrate_v4($pdo);
         $v = 4;
     }
+    if ($v === 4) {
+        migrate_v5($pdo);
+        $v = 5;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -100,6 +121,37 @@ function ensure_schema(): void
     COMMIT;");
     migrate_v3($pdo);
     migrate_v4($pdo);
+    migrate_v5($pdo);
+}
+
+/** v5: Bauvorhaben, erweiterte Verkaufschancen (SAL-02/03), Muster am Bauvorhaben */
+function migrate_v5(PDO $pdo): void
+{
+    $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
+    $pdo->beginTransaction();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS projekte (id INTEGER PRIMARY KEY AUTOINCREMENT, firma_id INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL,
+        adresse TEXT, plz TEXT, ort TEXT, land TEXT, bauherr TEXT, architekt TEXT, phase TEXT, anwendung TEXT, flaeche REAL, entscheidung TEXT,
+        lieferwunsch TEXT, fachberater TEXT, notiz TEXT, $meta)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_projekte_plz ON projekte(firma_id, plz)');
+    $add = function (string $t, string $col, string $def) use ($pdo) {
+        $cols = array_column($pdo->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+        if (!in_array($col, $cols, true)) {
+            $pdo->exec("ALTER TABLE $t ADD COLUMN $col $def");
+        }
+    };
+    foreach ([['projekt_id', 'INTEGER'], ['m2', 'REAL'], ['produkt', 'TEXT'], ['wahrsch', 'INTEGER'], ['next_action', 'TEXT'], ['next_date', 'TEXT'],
+        ['verlust_grund', 'TEXT'], ['verlust_notiz', 'TEXT'], ['quelle', 'TEXT'], ['betreuer', 'TEXT']] as [$c, $d]) {
+        $add('deals', $c, $d);
+    }
+    $add('muster', 'projekt_id', 'INTEGER');
+    // alte Stufen auf neue abbilden
+    $pdo->exec("UPDATE deals SET stage = 'Neu' WHERE stage = 'Lead'");
+    $pdo->exec("UPDATE deals SET next_action = COALESCE(next_action, 'Nachfassen'), next_date = COALESCE(next_date, date('now', '+7 day'))
+        WHERE stage NOT IN ('Gewonnen', 'Verloren')");
+    $pdo->exec("UPDATE deals SET verlust_grund = COALESCE(NULLIF(verlust_grund, ''), 'Sonstiger Grund'), verlust_notiz = COALESCE(verlust_notiz, 'aus Altbestand')
+        WHERE stage = 'Verloren'");
+    $pdo->exec('PRAGMA user_version = 5');
+    $pdo->commit();
 }
 
 /** v4: Kundenliste je Firma (kundenfirma) + Kontaktrolle; bestehende Kunden -> Kunde bei Firma 1 */
@@ -181,7 +233,16 @@ function load_all(): array
     ], $q('SELECT * FROM kundenfirma WHERE deleted_at IS NULL ORDER BY id'));
     $out['deals'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'titel' => $r['titel'], 'wert' => (float)$r['wert'], 'stage' => $r['stage'],
+        'projekt' => (int)$r['projekt_id'], 'm2' => $r['m2'] === null ? null : (float)$r['m2'], 'produkt' => $r['produkt'], 'wahrsch' => $r['wahrsch'] === null ? null : (int)$r['wahrsch'],
+        'next_action' => $r['next_action'], 'next_date' => $r['next_date'], 'verlust' => $r['verlust_grund'], 'verlust_notiz' => $r['verlust_notiz'],
+        'quelle' => $r['quelle'], 'betreuer' => $r['betreuer'], 'created' => $r['created_at'],
     ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
+    $out['projekte'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'name' => $r['name'], 'adresse' => $r['adresse'], 'plz' => $r['plz'], 'ort' => $r['ort'],
+        'land' => $r['land'], 'bauherr' => $r['bauherr'], 'architekt' => $r['architekt'], 'phase' => $r['phase'], 'anwendung' => $r['anwendung'],
+        'flaeche' => $r['flaeche'] === null ? null : (float)$r['flaeche'], 'entscheidung' => $r['entscheidung'], 'lieferwunsch' => $r['lieferwunsch'],
+        'fachberater' => $r['fachberater'], 'notiz' => $r['notiz'], 'created' => $r['created_at'],
+    ], $q('SELECT * FROM projekte WHERE deleted_at IS NULL ORDER BY id DESC'));
     $pos = [];
     foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
         $pos[(int)$p['auftrag_id']][] = ['t' => $p['text'], 'm' => (float)$p['menge'], 'p' => (float)$p['preis']];
@@ -191,7 +252,7 @@ function load_all(): array
         'pos' => $pos[(int)$r['id']] ?? [],
     ], $q('SELECT * FROM auftraege WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['muster'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'datum' => $r['datum'], 'status' => $r['status'],
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'projekt' => (int)$r['projekt_id'], 'datum' => $r['datum'], 'status' => $r['status'],
     ], $q('SELECT * FROM muster WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['aufgaben'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
@@ -238,6 +299,21 @@ function clean_record(string $table, array $in): array
                 if ((int)$st->fetchColumn() === 0) {
                     throw new InputError('Der gewählte Kunde existiert nicht (mehr).');
                 }
+                break;
+            case 'o':
+                $v = (int)$v;
+                if ($v === 0) {
+                    $v = null;
+                    break;
+                }
+                $st = db()->prepare("SELECT COUNT(*) FROM $opt WHERE id = ? AND deleted_at IS NULL");
+                $st->execute([$v]);
+                if ((int)$st->fetchColumn() === 0) {
+                    throw new InputError('Verknüpfter Datensatz existiert nicht (mehr).');
+                }
+                break;
+            case 'p':
+                $v = max(0, min(100, (int)$v));
                 break;
             case 'g':
                 $v = (int)$v;
@@ -298,6 +374,18 @@ function clean_positions(mixed $pos): array
 function save_record(string $table, array $in, int $uid): int
 {
     $row = clean_record($table, $in);
+    if ($table === 'deals') {
+        $aktiv = !in_array($row['stage'], ['Gewonnen', 'Verloren'], true);
+        if ($aktiv && ($row['next_action'] === '' || $row['next_date'] === null)) {
+            throw new InputError('Jede aktive Verkaufschance braucht eine nächste Aktion mit Datum.');
+        }
+        if ($row['stage'] === 'Verloren' && ($row['verlust_grund'] ?? '') === '') {
+            throw new InputError('Bitte einen Verlustgrund angeben.');
+        }
+        if ($row['stage'] === 'Verloren' && $row['verlust_grund'] === 'Sonstiger Grund' && $row['verlust_notiz'] === '') {
+            throw new InputError('Bitte den sonstigen Grund kurz beschreiben.');
+        }
+    }
     $pdo = db();
     $id = (int)($in['id'] ?? 0);
     $pdo->beginTransaction();
