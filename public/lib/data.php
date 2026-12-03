@@ -26,19 +26,23 @@ function schema(): array
             'betreuer' => ['betreuer', 's', false, 120], 'notiz' => ['notiz', 's', false, 5000],
         ],
         'deals' => [
+            'firma' => ['firma_id', 'g', true, null],
             'kunde' => ['kunde_id', 'i', true, 'kunden'], 'titel' => ['titel', 's', true, 200],
             'wert' => ['wert', 'f', false, null],
             'stage' => ['stage', 'e', true, ['Lead', 'Beratung', 'Angebot', 'Gewonnen', 'Verloren']],
         ],
         'auftraege' => [
+            'firma' => ['firma_id', 'g', true, null],
             'nr' => ['nr', 's', true, 40], 'kunde' => ['kunde_id', 'i', true, 'kunden'], 'datum' => ['datum', 'd', true, null],
             'status' => ['status', 'e', true, ['Entwurf', 'Versendet', 'Angenommen', 'In Produktion', 'Ausgeliefert', 'Abgelehnt']],
         ],
         'muster' => [
+            'firma' => ['firma_id', 'g', true, null],
             'kunde' => ['kunde_id', 'i', true, 'kunden'], 'artikel' => ['artikel', 's', true, 500],
             'datum' => ['datum', 'd', true, null], 'status' => ['status', 'e', true, ['Offen', 'Versendet']],
         ],
         'aufgaben' => [
+            'firma' => ['firma_id', 'g', true, null],
             't' => ['titel', 's', true, 500], 'wer' => ['wer', 's', false, 120],
             'bis' => ['bis', 'd', false, null], 'done' => ['erledigt', 'b', false, null],
         ],
@@ -51,9 +55,13 @@ function ensure_schema(): void
     $v = (int)$pdo->query('PRAGMA user_version')->fetchColumn();
     if ($v === 1) {
         $pdo->exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT, updated_by INTEGER); PRAGMA user_version = 2;");
+        $v = 2;
+    }
+    if ($v === 2) {
+        migrate_v3($pdo);
         return;
     }
-    if ($v >= 2) {
+    if ($v >= 3) {
         return;
     }
     $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
@@ -76,6 +84,22 @@ function ensure_schema(): void
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT, updated_by INTEGER);
     PRAGMA user_version = 2;
     COMMIT;");
+    migrate_v3($pdo);
+}
+
+/** v3: jeder Vorgang gehoert genau einer Firma (ARCH-07). Bestehende Daten -> Firma 1. */
+function migrate_v3(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    foreach (['deals', 'auftraege', 'muster', 'aufgaben'] as $t) {
+        $cols = array_column($pdo->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+        if (!in_array('firma_id', $cols, true)) {
+            $pdo->exec("ALTER TABLE $t ADD COLUMN firma_id INTEGER NOT NULL DEFAULT 1");
+        }
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_{$t}_firma ON $t(firma_id)");
+    }
+    $pdo->exec('PRAGMA user_version = 3');
+    $pdo->commit();
 }
 
 /* ---------- Sicherung: einmal pro Tag eine Kopie, 30 Tage aufbewahren ---------- */
@@ -113,21 +137,21 @@ function load_all(): array
         'mail' => $r['mail'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'], 'notiz' => $r['notiz'],
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
     $out['deals'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'titel' => $r['titel'], 'wert' => (float)$r['wert'], 'stage' => $r['stage'],
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'titel' => $r['titel'], 'wert' => (float)$r['wert'], 'stage' => $r['stage'],
     ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
     $pos = [];
     foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
         $pos[(int)$p['auftrag_id']][] = ['t' => $p['text'], 'm' => (float)$p['menge'], 'p' => (float)$p['preis']];
     }
     $out['auftraege'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 'nr' => $r['nr'], 'kunde' => (int)$r['kunde_id'], 'datum' => $r['datum'], 'status' => $r['status'],
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'nr' => $r['nr'], 'kunde' => (int)$r['kunde_id'], 'datum' => $r['datum'], 'status' => $r['status'],
         'pos' => $pos[(int)$r['id']] ?? [],
     ], $q('SELECT * FROM auftraege WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['muster'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'datum' => $r['datum'], 'status' => $r['status'],
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'datum' => $r['datum'], 'status' => $r['status'],
     ], $q('SELECT * FROM muster WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['aufgaben'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
     ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
     $out['dateien'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'entity' => $r['entity'], 'entity_id' => (int)$r['entity_id'], 'name' => $r['name'],
@@ -170,6 +194,13 @@ function clean_record(string $table, array $in): array
                 $st->execute([$v]);
                 if ((int)$st->fetchColumn() === 0) {
                     throw new InputError('Der gewählte Kunde existiert nicht (mehr).');
+                }
+                break;
+            case 'g':
+                $v = (int)$v;
+                $ids = array_map(fn($g) => (int)($g['id'] ?? 0), (load_settings()['gesellschaften'] ?? [['id' => 1]]));
+                if (!in_array($v, $ids, true)) {
+                    throw new InputError('Unbekannte Firma.');
                 }
                 break;
             case 'f':
