@@ -49,7 +49,11 @@ function ensure_schema(): void
 {
     $pdo = db();
     $v = (int)$pdo->query('PRAGMA user_version')->fetchColumn();
-    if ($v >= 1) {
+    if ($v === 1) {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT, updated_by INTEGER); PRAGMA user_version = 2;");
+        return;
+    }
+    if ($v >= 2) {
         return;
     }
     $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
@@ -69,7 +73,8 @@ function ensure_schema(): void
         mime TEXT NOT NULL, size INTEGER NOT NULL, stored TEXT NOT NULL UNIQUE, $meta);
     CREATE INDEX IF NOT EXISTS idx_dateien_entity ON dateien(entity, entity_id);
     CREATE INDEX IF NOT EXISTS idx_pos_auftrag ON auftrag_positionen(auftrag_id);
-    PRAGMA user_version = 1;
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, json TEXT NOT NULL, updated_at TEXT, updated_by INTEGER);
+    PRAGMA user_version = 2;
     COMMIT;");
 }
 
@@ -335,4 +340,30 @@ function send_file(int $id): never
     header('Cache-Control: private, max-age=3600');
     readfile($path);
     exit;
+}
+
+/* ---------- Einstellungen (Gesellschaften, Marken, Rollen) ---------- */
+function load_settings(): ?array
+{
+    $st = db()->prepare("SELECT json FROM settings WHERE key = 'main'");
+    $st->execute();
+    $j = $st->fetchColumn();
+    return $j ? json_decode((string)$j, true) : null;
+}
+
+function save_settings(string $raw, int $uid): void
+{
+    if (strlen($raw) > 200000) {
+        throw new InputError('Einstellungen zu groß.');
+    }
+    $in = json_decode($raw, true);
+    foreach (['gesellschaften', 'marken', 'hersteller', 'rollen', 'team'] as $k) {
+        if (!isset($in[$k]) || !is_array($in[$k])) {
+            throw new InputError('Ungültige Einstellungen.');
+        }
+    }
+    db()->prepare("INSERT INTO settings (key, json, updated_at, updated_by) VALUES ('main', ?, CURRENT_TIMESTAMP, ?)
+        ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, updated_by = excluded.updated_by")
+        ->execute([json_encode($in, JSON_UNESCAPED_UNICODE), $uid]);
+    audit($uid, 'settings_saved');
 }

@@ -33,6 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         out(load_all());
     }
+    if ($a === 'settings') {
+        out(load_settings() ?? new stdClass());
+    }
     if ($a === 'file') {
         send_file((int)($_GET['id'] ?? 0));
     }
@@ -56,6 +59,12 @@ try {
             out(['id' => $id]);
         case 'delete':
             delete_record((string)($_GET['t'] ?? ''), (int)($_GET['id'] ?? 0), $uid);
+            out(['ok' => true]);
+        case 'settings':
+            if ($user['role'] !== 'admin') {
+                out(['error' => 'Nur Administratoren können Einstellungen ändern.'], 403);
+            }
+            save_settings((string)file_get_contents('php://input'), $uid);
             out(['ok' => true]);
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid));

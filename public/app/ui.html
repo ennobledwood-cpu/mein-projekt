@@ -128,7 +128,7 @@ const sum=o=>o.pos.reduce((a,p)=>a+(+p.m||0)*(+p.p||0),0);
 const toast=t=>{const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200)};
 const teamOpts=v=>TEAM.map(([n])=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
 const kundOpts=v=>D.kunden.map(k=>`<option value="${k.id}" ${k.id==v?"selected":""}>${esc(k.firma)}</option>`).join("");
-const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",verkauf:"Verkaufschancen",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",team:"Team"};
+const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",verkauf:"Verkaufschancen",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",team:"Team",einstellungen:"Einstellungen"};
 let q="",filt="";
 const dlg=document.getElementById("dlg");
 
@@ -166,6 +166,143 @@ aufgaben(){const mine=filt&&TEAM.some(t=>t[0]==filt)?filt:"";const list=D.aufgab
 
 team(){return head("Team","Rollen im System – später mit Logins und Rechten")+`<div class="team">${TEAM.map(([n,r])=>`<div class="card person"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div><b>${esc(n)}</b><div class="note">${esc(r)}</div><div class="note">${D.aufgaben.filter(a=>a.wer==n&&!a.done).length} offene Aufgaben</div></div></div>`).join("")}</div>`}
 };
+
+/* ===== Einstellungen: Gesellschaften, Marken, Hersteller, Rollen & Rechte (Pflichtenheft ARCH-02..04, SEC-01..04) ===== */
+const AREAS=[["kontakte","Kontakte & Bauvorhaben"],["verkauf","Verkaufschancen & Forecast"],["angebote","Angebote & Verkaufspreise"],["kalkulation","Einkaufspreise, Faktoren, Deckungsbeitrag"],["muster","Muster & Materialauswahl"],["aufgaben","Aufgaben & Kalender"],["rechnungen","Rechnungen & Zahlungen (sevDesk)"],["marketing","Marketing & Bilder"],["einstellungen","Benutzer & Einstellungen"]];
+const ACTS=[["r","Lesen"],["c","Erstellen"],["u","Ändern"],["s","Versenden"],["f","Freigeben"],["x","Export"]];
+const ROLE_DEFAULTS={
+ "Geschäftsführung":{kontakte:"rcusfx",verkauf:"rcusfx",angebote:"rcusfx",kalkulation:"rcusfx",muster:"rcusfx",aufgaben:"rcusfx",rechnungen:"rcusfx",marketing:"rcusfx",einstellungen:"rcusfx",_note:"Sieht alles, verwaltet Benutzer und Rechte. Allein zuständig für EK-Listen, Faktoren, Margen und Freigaben."},
+ "Assistenz":{kontakte:"rcu",verkauf:"r",angebote:"r",muster:"rcus",aufgaben:"rcu",rechnungen:"r",marketing:"r",_note:"Unterstützt GF und Vertrieb, keine Kalkulation."},
+ "Fachberater":{kontakte:"rcu",verkauf:"rcu",angebote:"rcus",muster:"rcus",aufgaben:"rcu",rechnungen:"r",marketing:"r",_note:"Beratung, Angebot, Abschluss. Sieht zulässige Verkaufspreise – keine EK, Faktoren oder DB (SEC-02)."},
+ "Innendienst":{kontakte:"rcu",verkauf:"rcu",angebote:"r",muster:"rcus",aufgaben:"rcu",marketing:"r",_note:"Anfragen, Pitch, Materialauswahl, Muster. Erstellt und versendet keine Angebote, verspricht keine Preise (SAL-01)."},
+ "Buchhaltung":{kontakte:"r",verkauf:"r",angebote:"r",kalkulation:"r",aufgaben:"rcu",rechnungen:"rcusx",_note:"Kalkulation nur auftragsbezogen: konkreter EK nach EN-Wood-AB, Eingangsrechnung, tatsächliche Fracht – nicht die allgemeine EK-Liste (SEC-02)."},
+ "Einkauf":{kontakte:"r",aufgaben:"rcu",muster:"r",_note:"Operative Mengen und Anfragen. EK-Zugriff mit GF abstimmen (SEC-04)."},
+ "Marketing":{kontakte:"r",aufgaben:"rcu",marketing:"rcusx",_note:"Bilder, Kampagnen, Referenzen. Keine Preise oder Kalkulation."},
+ "Logistik":{kontakte:"r",aufgaben:"rcu",_note:"Lieferungen und Transporte. Keine Preise."},
+ "Steuerberater":{rechnungen:"rx",_note:"Buchhaltungs- und Lohndaten je Gesellschaft. Kein Vertrieb, keine Kalkulation, keine Zahlungsfreigabe (SEC-02, FIN-03)."}
+};
+const SETTINGS_DEFAULT={
+ gesellschaften:[
+  {id:1,name:"ENNOBLED GmbH",uid:"",adresse:"",praefix:"EN",sevdesk:true,pruefen:true},
+  {id:2,name:"ARISTO creative GmbH",uid:"",adresse:"",praefix:"AR",sevdesk:false,pruefen:true},
+  {id:3,name:"MOSER STUDIO e.U.",uid:"",adresse:"",praefix:"MS",sevdesk:false,pruefen:true},
+  {id:4,name:"Teichmeister&Moser Solutions",uid:"",adresse:"",praefix:"TM",sevdesk:false,pruefen:true}],
+ marken:[
+  {id:1,name:"Ennobled – The Wood Company",ges:[1],farbe:"#0a2540",aktiv:true},
+  {id:2,name:"Ennofloor",ges:[1],farbe:"#8a6a3b",aktiv:true},
+  {id:3,name:"ARISTO creative",ges:[2],farbe:"#ff5c8a",aktiv:true},
+  {id:4,name:"I Love Briketts",ges:[4],farbe:"#d9822b",aktiv:true},
+  {id:5,name:"Kaminholz",ges:[4],farbe:"#6b4423",aktiv:true},
+  {id:6,name:"MOSER STUDIO",ges:[3],farbe:"#5a7189",aktiv:true}],
+ hersteller:[
+  {id:1,name:"EN Wood",typ:"Produzent (extern)",notiz:"Interner Alias für einen rechtlich externen Produzenten – kein eigener Mandant (ARCH-03)."},
+  {id:2,name:"Rothoblaas",typ:"Hersteller / Lieferant",notiz:"Befestigung, Schrauben, Zubehör"},
+  {id:3,name:"Pinotex",typ:"Hersteller / Lieferant",notiz:"Holzschutz, Öle"},
+  {id:4,name:"Kebony",typ:"Hersteller / Lieferant",notiz:""},
+  {id:5,name:"Accoya",typ:"Hersteller / Lieferant",notiz:""}],
+ rollen:structuredClone(ROLE_DEFAULTS),
+ team:{
+  "Bernhard Moser":{roles:["Geschäftsführung","Fachberater"],marken:[1,2,3,4,5,6]},
+  "Elisabeth Burbach":{roles:["Fachberater","Innendienst"],marken:[1,2]},
+  "Benno Thaler":{roles:["Fachberater"],marken:[1,2]},
+  "Kristina Huber":{roles:["Innendienst","Buchhaltung"],marken:[1,2,4,5]},
+  "Denise Havla":{roles:["Innendienst"],marken:[1,2]},
+  "Leonie Rettenbacher":{roles:["Innendienst"],marken:[1,2]},
+  "Elisa Hirnsperger":{roles:["Marketing"],marken:[1,2,3,4,5,6]},
+  "Andreas Paoli":{roles:["Marketing"],marken:[1,2,3,4,5,6]},
+  "Meinhard Niederstätter":{roles:["Marketing"],marken:[1,2,3,4,5,6]}}
+};
+const SKEY="ennobled-erp-settings-v1";
+let S;try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
+if(!S)S=structuredClone(SETTINGS_DEFAULT);
+const canAdmin=()=>!SERVER||ME.role=="admin";
+async function saveS(msg){
+ try{if(SERVER)await api("settings",S);else localStorage.setItem(SKEY,JSON.stringify(S));render();if(msg)toast(msg)}
+ catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
+if(SERVER)api("settings").then(r=>{if(r&&r.gesellschaften){S=r}else if(ME.role=="admin"){api("settings",S).catch(()=>{})}render()}).catch(()=>{});
+/** Rechte einer Person: Vereinigung aller Rollen */
+function rightsOf(name){const t=S.team[name];const out={};if(!t)return out;
+ for(const r of t.roles){const def=S.rollen[r]||{};for(const [a] of AREAS){out[a]=[...new Set(((out[a]||"")+(def[a]||"")).split(""))].join("")}}return out}
+const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
+let stab="gesellschaften",srole="Geschäftsführung";
+
+R.einstellungen=function(){
+ const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"]];
+ const ro=!canAdmin();
+ let body="";
+ if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
+  <p class="note" style="margin:8px 0">${g.uid?"UID "+esc(g.uid):"UID fehlt"} · Kürzel ${esc(g.praefix)}${g.adresse?"<br>"+esc(g.adresse):""}</p>
+  <div class="tools" style="margin:0">${g.sevdesk?'<span class="tag ok">sevDesk-Anbindung geplant</span>':'<span class="tag">ohne sevDesk</span>'}${g.pruefen?'<span class="tag pink">Rechtsdaten prüfen</span>':'<span class="tag ok">geprüft</span>'}</div>
+  <p class="note" style="margin:10px 0 0">Marken: ${S.marken.filter(m=>m.ges.includes(g.id)).map(m=>esc(m.name)).join(", ")||"–"}</p></div>`).join("")}</div>
+  <p class="note">Jede Gesellschaft hat eigene Buchhaltung, Nummernkreise, Bankdaten und Absender (ARCH-02, ARCH-04). Firmierung, UID, Bank und Adresse vor dem Echtbetrieb verbindlich prüfen.</p>`;
+ if(stab=="marken")body=`<div class="card"><table class="stack"><thead><tr><th>Marke</th><th>Gesellschaft(en)</th><th>Status</th></tr></thead><tbody>${S.marken.map(m=>`<tr ${ro?"":`class="c" data-sedit="marken" data-id="${m.id}"`}><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${/^#[0-9a-f]{6}$/i.test(m.farbe)?m.farbe:"#999"};margin-right:8px;vertical-align:-1px"></span><b>${esc(m.name)}</b></td><td>${m.ges.map(gesName).map(esc).join(", ")}</td><td>${m.aktiv?'<span class="tag ok">aktiv</span>':'<span class="tag">inaktiv</span>'}</td></tr>`).join("")}</tbody></table></div>
+  <p class="note">Eine Marke ist Auftritt, Vertrieb und Rechte – nicht der Rechtsträger. Ein Markenwechsel ändert nie automatisch Gesellschaft oder Buchhaltung (ARCH-02).</p>`;
+ if(stab=="hersteller")body=`<div class="card"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Notiz</th></tr></thead><tbody>${S.hersteller.map(h=>`<tr ${ro?"":`class="c" data-sedit="hersteller" data-id="${h.id}"`}><td><b>${esc(h.name)}</b></td><td>${esc(h.typ)}</td><td class="note">${esc(h.notiz)}</td></tr>`).join("")}</tbody></table></div>
+  <p class="note">Hersteller und Lieferanten sind getrennt von Marke und Verkaufsgesellschaft (ARCH-02).</p>`;
+ if(stab=="rechte"){const def=S.rollen[srole]||{};
+  body=`<div class="tools">${Object.keys(S.rollen).map(r=>`<button class="btn s ${r==srole?"p":""}" data-srole="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+  <div class="card"><h2>${esc(srole)}</h2><p class="note" style="margin-top:-6px">${esc(def._note||"")}</p>
+  <div class="scroll"><table><thead><tr><th>Bereich</th>${ACTS.map(([,l])=>`<th style="text-align:center">${l}</th>`).join("")}</tr></thead><tbody>
+  ${AREAS.map(([a,l])=>`<tr><td>${l}</td>${ACTS.map(([k])=>`<td style="text-align:center"><input type="checkbox" style="width:22px;height:22px;min-height:22px" data-right="${a}:${k}" ${(def[a]||"").includes(k)?"checked":""} ${ro||srole=="Geschäftsführung"?"disabled":""} aria-label="${l} – ${k}"></td>`).join("")}</tr>`).join("")}
+  </tbody></table></div>${srole=="Geschäftsführung"?'<p class="note">Die Geschäftsführung hat immer alle Rechte.</p>':""}
+  ${ro?"":`<div class="act" style="justify-content:flex-start"><button class="btn s" data-sreset>Auf Vorschlag aus dem Pflichtenheft zurücksetzen</button></div>`}</div>
+  <div class="card"><h2>Wer hat diese Rolle?</h2><p>${Object.entries(S.team).filter(([,t])=>t.roles.includes(srole)).map(([n])=>esc(n)).join(", ")||'<span class="note">Niemand</span>'}</p><a href="#team" class="note">Rollen pro Person im Bereich Team vergeben →</a></div>
+  <p class="note">Rollen sind kombinierbar – eine Person bekommt die Summe ihrer Rollen. Im Echtbetrieb prüft der Server jede Anfrage, nicht nur die Oberfläche (SEC-04).</p>`}
+ return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
+  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&stab!="gesellschaften"&&stab!="rechte"?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
+
+R.team=function(){return head("Team","Rollen, Marken und Rechte pro Person")+`<div class="team">${TEAM.map(([n,r])=>{const t=S.team[n]||{roles:[],marken:[]};const rt=rightsOf(n);
+ const sees=AREAS.filter(([a])=>(rt[a]||"").includes("r")).length;
+ return `<div class="card person" style="align-items:start"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div style="flex:1"><b>${esc(n)}</b><div class="note">${esc(r)}</div>
+ <div class="tools" style="margin:8px 0 4px">${t.roles.map(x=>`<span class="tag">${esc(x)}</span>`).join("")||'<span class="tag pink">keine Rolle</span>'}</div>
+ <div class="note">${t.marken.length} Marke(n) · sieht ${sees} von ${AREAS.length} Bereichen${(rt.kalkulation||"").includes("r")?" · <b>sieht Kalkulation</b>":""}</div>
+ ${canAdmin()?`<button class="btn s" style="margin-top:8px" data-tedit="${esc(n)}">Rollen & Marken</button>`:""}</div></div>`}).join("")}</div>
+ <p class="note">Im Echtbetrieb werden diese Rollen den Anmelde-Zugängen zugeordnet.</p>`};
+
+function editSetting(kind,obj){
+ if(kind=="gesellschaften"){const g=obj;openDlg(`<h2>${esc(g.name)}</h2><div class="f">
+  <label class="w">Firmenwortlaut<input name="name" required value="${esc(g.name)}"></label>
+  <label>UID-Nummer<input name="uid" value="${esc(g.uid)}" placeholder="ATU…"></label><label>Kürzel für Nummernkreise<input name="praefix" maxlength="4" required value="${esc(g.praefix)}"></label>
+  <label class="w">Adresse<input name="adresse" value="${esc(g.adresse)}"></label>
+  <label class="w" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="sevdesk" style="width:22px;min-height:22px" ${g.sevdesk?"checked":""}> Rechnungen über sevDesk</label>
+  <label class="w" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="pruefen" style="width:22px;min-height:22px" ${g.pruefen?"checked":""}> Rechtsdaten noch zu prüfen</label></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{
+  Object.assign(g,{name:val(f,"name"),uid:val(f,"uid"),praefix:val(f,"praefix").toUpperCase(),adresse:val(f,"adresse"),sevdesk:f.elements.sevdesk.checked,pruefen:f.elements.pruefen.checked});saveS("Gesellschaft gespeichert")});return}
+ if(kind=="marken"){const m=obj||{name:"",ges:[1],farbe:"#0a2540",aktiv:true};openDlg(`<h2>${obj?"Marke bearbeiten":"Neue Marke"}</h2><div class="f">
+  <label class="w">Name<input name="name" required value="${esc(m.name)}"></label>
+  <div class="w"><div class="note" style="margin-bottom:6px">Gesellschaft(en)</div>${S.gesellschaften.map(g=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="ges" value="${g.id}" style="width:22px;min-height:22px" ${m.ges.includes(g.id)?"checked":""}> ${esc(g.name)}</label>`).join("")}</div>
+  <label>Farbe<input name="farbe" type="color" value="${esc(m.farbe)}" style="padding:4px"></label>
+  <label style="display:flex;gap:8px;align-items:center;align-self:end"><input type="checkbox" name="aktiv" style="width:22px;min-height:22px" ${m.aktiv?"checked":""}> aktiv</label></div>
+  <div class="act">${obj?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
+  if(del){S.marken=S.marken.filter(x=>x.id!=m.id);for(const t of Object.values(S.team))t.marken=t.marken.filter(x=>x!=m.id);saveS("Marke gelöscht");return}
+  const ges=[...f.querySelectorAll("[name=ges]:checked")].map(x=>+x.value);if(!ges.length){toast("⚠ Bitte mindestens eine Gesellschaft wählen");return}
+  const o={name:val(f,"name"),ges,farbe:f.elements.farbe.value,aktiv:f.elements.aktiv.checked};
+  if(obj)Object.assign(m,o);else S.marken.push({id:nid(S.marken),...o});saveS("Marke gespeichert")});return}
+ if(kind=="hersteller"){const h=obj||{name:"",typ:"Hersteller / Lieferant",notiz:""};openDlg(`<h2>${obj?"Bearbeiten":"Neuer Hersteller / Lieferant"}</h2><div class="f">
+  <label class="w">Name<input name="name" required value="${esc(h.name)}"></label>
+  <label class="w">Art<select name="typ">${["Hersteller / Lieferant","Produzent (extern)","Sägewerk","Spedition","Lager","Sonstiges"].map(t=>`<option ${t==h.typ?"selected":""}>${t}</option>`).join("")}</select></label>
+  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(h.notiz)}</textarea></label></div>
+  <div class="act">${obj?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
+  if(del){S.hersteller=S.hersteller.filter(x=>x.id!=h.id);saveS("Gelöscht");return}
+  const o={name:val(f,"name"),typ:f.elements.typ.value,notiz:val(f,"notiz")};if(obj)Object.assign(h,o);else S.hersteller.push({id:nid(S.hersteller),...o});saveS("Gespeichert")})}}
+
+function editTeam(n){const t=S.team[n]||(S.team[n]={roles:[],marken:[]});openDlg(`<h2>${esc(n)}</h2><div class="f">
+ <div class="w"><div class="note" style="margin-bottom:6px">Rollen (kombinierbar)</div><div class="team" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px">${Object.keys(S.rollen).map(r=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="role" value="${esc(r)}" style="width:22px;min-height:22px" ${t.roles.includes(r)?"checked":""}> ${esc(r)}</label>`).join("")}</div></div>
+ <div class="w"><div class="note" style="margin:10px 0 6px">Berechtigte Marken</div><div class="team" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px">${S.marken.map(m=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="mk" value="${m.id}" style="width:22px;min-height:22px" ${t.marken.includes(m.id)?"checked":""}> ${esc(m.name)}</label>`).join("")}</div></div></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{
+ t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
+
+document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[data-srole],[data-sedit],[data-snew],[data-sreset],[data-tedit]");if(!b)return;
+ if(b.dataset.stab){stab=b.dataset.stab;render()}
+ else if(b.dataset.srole){srole=b.dataset.srole;render()}
+ else if(b.dataset.sedit){editSetting(b.dataset.sedit,S[b.dataset.sedit].find(x=>x.id==b.dataset.id))}
+ else if(b.dataset.snew){editSetting(b.dataset.snew,null)}
+ else if(b.hasAttribute("data-sreset")){S.rollen[srole]=structuredClone(ROLE_DEFAULTS[srole]||{});saveS("Rolle zurückgesetzt")}
+ else if(b.dataset.tedit){editTeam(b.dataset.tedit)}});
+document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.right)return;const[a,k]=c.dataset.right.split(":");const def=S.rollen[srole]||(S.rollen[srole]={});
+ let v=def[a]||"";v=c.checked?v+k:v.replace(k,"");
+ if(c.checked&&k!="r"&&!v.includes("r"))v+="r";if(!c.checked&&k=="r")v="";
+ def[a]=ACTS.map(([x])=>x).filter(x=>v.includes(x)).join("");saveS()});
 
 function render(){const v=view();document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · Ennobled ERP"}
 
