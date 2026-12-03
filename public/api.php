@@ -70,7 +70,7 @@ try {
             if (!is_array($in)) {
                 out(['error' => 'Ungültige Daten.'], 400);
             }
-            $id = save_record((string)($_GET['t'] ?? ''), $in, $uid);
+            $id = save_record((string)($_GET['t'] ?? ''), $in, $uid, $gf);
             out(['id' => $id]);
         case 'delete':
             delete_record((string)($_GET['t'] ?? ''), (int)($_GET['id'] ?? 0), $uid);

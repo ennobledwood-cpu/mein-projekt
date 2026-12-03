@@ -82,7 +82,7 @@ function schema(): array
             't' => ['titel', 's', true, 500], 'wer' => ['wer', 's', false, 120],
             'bis' => ['bis', 'd', false, null], 'done' => ['erledigt', 'b', false, null],
             'deal' => ['deal_id', 'o', false, 'deals'], 'von' => ['von', 's', false, 120],
-            'typ' => ['typ', 'e', false, ['', 'Übergabe', 'Delegiert']], 'ergebnis' => ['ergebnis', 's', false, 2000],
+            'typ' => ['typ', 'e', false, ['', 'Übergabe', 'Delegiert', 'Info']], 'ergebnis' => ['ergebnis', 's', false, 2000],
             'kat' => ['kat', 'e', false, ['', 'job', 'intern']],
             'kunde' => ['kunde_id', 'o', false, 'kunden'], 'projekt' => ['projekt_id', 'o', false, 'projekte'], 'notiz' => ['notiz', 's', false, 3000],
             'thema' => ['thema', 'e', false, AUFGABEN_THEMEN], 'abteilung' => ['abteilung', 's', false, 60],
@@ -90,7 +90,7 @@ function schema(): array
         'verlauf' => [
             'firma' => ['firma_id', 'g', true, null],
             'deal' => ['deal_id', 'o', false, 'deals'], 'kunde' => ['kunde_id', 'o', false, 'kunden'],
-            'art' => ['art', 'e', true, ['Anruf', 'Notiz', 'E-Mail', 'Termin']], 'ergebnis' => ['ergebnis', 's', false, 100],
+            'art' => ['art', 'e', true, ['Anruf', 'Notiz', 'E-Mail', 'Termin', 'Aktion']], 'ergebnis' => ['ergebnis', 's', false, 100],
             'notiz' => ['notiz', 's', false, 3000], 'wer' => ['wer', 's', false, 120], 'datum' => ['datum', 'd', true, null],
         ],
     ];
@@ -156,6 +156,10 @@ function ensure_schema(): void
         migrate_v15($pdo);
         $v = 15;
     }
+    if ($v === 15) {
+        migrate_v16($pdo);
+        $v = 16;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -192,6 +196,70 @@ function ensure_schema(): void
     migrate_v13($pdo);
     migrate_v14($pdo);
     migrate_v15($pdo);
+    migrate_v16($pdo);
+}
+
+/** v16: Änderungsprotokoll, Aktions-Status im Verlauf, Abschlussdatum der Chance */
+function migrate_v16(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $pdo->exec('CREATE TABLE IF NOT EXISTS aenderungen (id INTEGER PRIMARY KEY AUTOINCREMENT, tabelle TEXT NOT NULL, datensatz INTEGER NOT NULL,
+        feld TEXT NOT NULL, alt TEXT, neu TEXT, user_id INTEGER, name TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_aend ON aenderungen(tabelle, datensatz)');
+    $cols = array_column($pdo->query('PRAGMA table_info(verlauf)')->fetchAll(), 'name');
+    if (!in_array('aktion', $cols, true)) {
+        $pdo->exec("ALTER TABLE verlauf ADD COLUMN aktion TEXT NOT NULL DEFAULT ''");
+    }
+    $cols = array_column($pdo->query('PRAGMA table_info(deals)')->fetchAll(), 'name');
+    if (!in_array('geschlossen_am', $cols, true)) {
+        $pdo->exec('ALTER TABLE deals ADD COLUMN geschlossen_am TEXT');
+        $pdo->exec("UPDATE deals SET geschlossen_am = substr(COALESCE(updated_at, created_at), 1, 10) WHERE stage IN ('Gewonnen', 'Verloren')");
+    }
+    $pdo->exec('PRAGMA user_version = 16');
+    $pdo->commit();
+}
+
+function user_name(PDO $pdo, int $uid): string
+{
+    $st = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+    $st->execute([$uid]);
+    return (string)($st->fetchColumn() ?: '');
+}
+
+/** E-Mail an alle Personen mit Rolle Geschäftsführung (Login-E-Mail unter Team). Fehler beim Versand blockieren nie das Speichern. */
+function mail_gf(string $betreff, string $text): void
+{
+    $team = load_settings()['team'] ?? [];
+    $an = [];
+    foreach ($team as $t) {
+        $mail = trim((string)($t['login'] ?? ''));
+        if (in_array('Geschäftsführung', (array)($t['roles'] ?? []), true) && filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+            $an[] = $mail;
+        }
+    }
+    if (!$an || !function_exists('mail')) {
+        return;
+    }
+    $host = preg_replace('/[^a-z0-9.-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+    $head = "From: BRM-ERP <noreply@$host>\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+    @mail(implode(',', array_unique($an)), '=?UTF-8?B?' . base64_encode($betreff) . '?=', $text, $head);
+}
+
+/** Info an die Geschäftsführung, wenn eine Chance als verloren geschlossen wird */
+function gf_info_verloren(PDO $pdo, array $d, int $id, int $uid): void
+{
+    $wer = user_name($pdo, $uid);
+    $grund = trim(($d['verlust_grund'] ?? '') . (($d['verlust_notiz'] ?? '') !== '' ? ' – ' . $d['verlust_notiz'] : ''));
+    $st = $pdo->prepare('SELECT firma FROM kunden WHERE id = ?');
+    $st->execute([(int)$d['kunde_id']]);
+    $kunde = (string)($st->fetchColumn() ?: '');
+    $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, von, typ, kat, kunde_id, projekt_id, notiz, thema, abteilung, created_by)
+        VALUES (?, 'Geschäftsführung', date('now','localtime'), 0, ?, ?, ?, 'Info', 'job', ?, ?, ?, '', 'Geschäftsführung', ?)")
+        ->execute(['Chance verloren: ' . $d['titel'], $d['firma_id'], $id, $wer, $d['kunde_id'], $d['projekt_id'] ?? null,
+            'Grund: ' . ($grund ?: 'keiner angegeben') . ' · Betreuer: ' . ($d['betreuer'] ?: '–'), $uid]);
+    mail_gf('Chance verloren: ' . $d['titel'], "Eine Verkaufschance wurde als verloren geschlossen.\n\nChance: {$d['titel']}\nKunde: $kunde\n"
+        . 'Fläche: ' . ($d['m2'] ? $d['m2'] . ' m²' : '–') . "\nGrund: " . ($grund ?: 'keiner angegeben') . "\nBetreuer: " . ($d['betreuer'] ?: '–')
+        . "\nGeschlossen von: $wer am " . date('d.m.Y') . "\n\nDetails im BRM-ERP unter Verkaufschancen.");
 }
 
 /** v15: geplante Liefer-/Produktionswoche am Auftrag (Kapazitätsplanung) */
@@ -447,6 +515,7 @@ function load_all(bool $gf = false): array
         'next_action' => $r['next_action'], 'next_date' => $r['next_date'], 'verlust' => $r['verlust_grund'], 'verlust_notiz' => $r['verlust_notiz'],
         'quelle' => $r['quelle'], 'betreuer' => $r['betreuer'], 'created' => $r['created_at'],
         'quelle_detail' => $r['quelle_detail'] ?? '', 'empfehler' => (int)($r['empfehler_id'] ?? 0), 'empfehler_name' => $r['empfehler_name'] ?? '', 'kanal' => $r['kanal'] ?? '',
+        'geschlossen_am' => $r['geschlossen_am'] ?? null,
     ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
     $out['projekte'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'name' => $r['name'], 'adresse' => $r['adresse'], 'plz' => $r['plz'], 'ort' => $r['ort'],
@@ -491,8 +560,10 @@ function load_all(bool $gf = false): array
     ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
     $out['verlauf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
-        'ergebnis' => $r['ergebnis'], 'notiz' => $r['notiz'], 'wer' => $r['wer'], 'datum' => $r['datum'], 'created' => $r['created_at'],
+        'ergebnis' => $r['ergebnis'], 'notiz' => $r['notiz'], 'wer' => $r['wer'], 'datum' => $r['datum'], 'created' => $r['created_at'], 'aktion' => $r['aktion'] ?? '',
     ], $q('SELECT * FROM verlauf WHERE deleted_at IS NULL ORDER BY datum, id'));
+    $out['aenderungen'] = array_map(fn($r) => ['t' => $r['tabelle'], 'id' => (int)$r['datensatz'], 'feld' => $r['feld'], 'alt' => $r['alt'], 'neu' => $r['neu'],
+        'wer' => $r['name'], 'am' => $r['created_at']], $q('SELECT * FROM aenderungen ORDER BY id DESC LIMIT 3000'));
     $out['dateien'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'entity' => $r['entity'], 'entity_id' => (int)$r['entity_id'], 'name' => $r['name'],
         'mime' => $r['mime'], 'size' => (int)$r['size'],
@@ -668,7 +739,7 @@ function clean_positions(mixed $pos): array
     return $out;
 }
 
-function save_record(string $table, array $in, int $uid): int
+function save_record(string $table, array $in, int $uid, bool $gf = false): int
 {
     $row = clean_record($table, $in);
     if ($table === 'deals') {
@@ -693,9 +764,27 @@ function save_record(string $table, array $in, int $uid): int
             if ((int)$st->fetchColumn() === 0) {
                 throw new InputError('Der Datensatz existiert nicht mehr.');
             }
+            $alt = null;
+            if (in_array($table, ['deals', 'projekte'], true)) {
+                $q = $pdo->prepare("SELECT * FROM $table WHERE id = ?");
+                $q->execute([$id]);
+                $alt = $q->fetch();
+                aenderungen_protokollieren($pdo, $table, $id, $alt, $row, $uid);
+            }
+            if ($table === 'deals') {
+                naechste_aktion($pdo, $alt, $row, $in, $id, $uid);
+                if (in_array($row['stage'], ['Gewonnen', 'Verloren'], true)) {
+                    $row['geschlossen_am'] = in_array($alt['stage'], ['Gewonnen', 'Verloren'], true) ? ($alt['geschlossen_am'] ?? date('Y-m-d')) : date('Y-m-d');
+                } else {
+                    $row['geschlossen_am'] = null;
+                }
+            }
             $set = implode(', ', array_map(fn($c) => "$c = ?", array_keys($row)));
             $pdo->prepare("UPDATE $table SET $set, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
                 ->execute([...array_values($row), $uid, $id]);
+            if ($table === 'deals' && $alt && $row['stage'] === 'Verloren' && $alt['stage'] !== 'Verloren') {
+                gf_info_verloren($pdo, $row, $id, $uid);
+            }
         } else {
             if ($table === 'kundenfirma') {
                 $st = $pdo->prepare('SELECT COUNT(*) FROM kundenfirma WHERE kunde_id = ? AND firma_id = ? AND deleted_at IS NULL');
@@ -845,7 +934,78 @@ function send_file(int $id): never
 }
 
 /* ---------- Geschaeftsregeln: Sperre oder nur Warnung (GF stellt ein) ---------- */
-const REGEL_DEFAULTS = ['mindest_db' => 'sperre', 'min_25' => 'warnung', 'ueber_500' => 'warnung', 'next_action' => 'warnung', 'verlust_grund' => 'warnung'];
+const REGEL_DEFAULTS = ['mindest_db' => 'sperre', 'min_25' => 'warnung', 'ueber_500' => 'warnung', 'next_action' => 'sperre', 'verlust_grund' => 'sperre'];
+
+/** Felder aus der Anfrage (40-Sek-Pitch): ausgefüllt = mit Schloss gesperrt; Änderungen nur bewusst über das Schloss, werden protokolliert. */
+const GESPERRT = [
+    'deals' => ['kunde_id' => 'Kunde', 'titel' => 'Titel', 'projekt_id' => 'Bauvorhaben', 'produkt' => 'Produkt', 'm2' => 'Fläche', 'wert' => 'Wert',
+        'quelle' => 'Quelle', 'quelle_detail' => 'Quelle (Detail)', 'kanal' => 'Kanal', 'empfehler_id' => 'Empfehler', 'empfehler_name' => 'Empfehler'],
+    'projekte' => ['name' => 'Projektname', 'adresse' => 'Projektadresse', 'plz' => 'PLZ', 'ort' => 'Ort', 'bauherr' => 'Bauherr', 'architekt' => 'Architekt',
+        'anwendung' => 'Anwendung', 'flaeche' => 'Fläche', 'produkt' => 'Produkt', 'profil' => 'Profil', 'masse' => 'Maße', 'entscheidung' => 'Entscheidung',
+        'lieferwunsch' => 'Lieferwunsch', 'baubeginn' => 'Baubeginn', 'notiz' => 'Notiz'],
+];
+
+/**
+ * Nächste Aktion einer Chance: einmal gesetzt, bleiben Aktion und Datum gesperrt. Weiter geht es nur über
+ * „erledigt“ oder „nicht erledigt“ (mit Grund) – beides verlangt die nächste Aktion mit Datum und landet im Verlauf.
+ */
+function naechste_aktion(PDO $pdo, array $alt, array &$row, array $in, int $id, int $uid): void
+{
+    $gesetzt = ($alt['next_action'] ?? '') !== '' || ($alt['next_date'] ?? null) !== null;
+    $ak = is_array($in['_aktion'] ?? null) ? $in['_aktion'] : null;
+    $offen = !in_array($row['stage'], ['Gewonnen', 'Verloren'], true);
+    if (!$ak) {
+        if ($gesetzt) {
+            $row['next_action'] = $alt['next_action'];
+            $row['next_date'] = $alt['next_date'];
+        }
+        return;
+    }
+    $status = ($ak['status'] ?? '') === 'nicht' ? 'nicht erledigt' : 'erledigt';
+    $grund = trim(mb_substr((string)($ak['grund'] ?? ''), 0, 500));
+    if ($status === 'nicht erledigt' && $grund === '') {
+        throw new InputError('Bitte angeben, warum die Aktion nicht erledigt wurde.');
+    }
+    if ($offen && ($row['next_action'] === '' || $row['next_date'] === null)) {
+        throw new InputError('Bitte die nächste Aktion mit Datum festlegen.');
+    }
+    $art = in_array($ak['art'] ?? '', ['Anruf', 'Notiz', 'E-Mail', 'Termin'], true) ? $ak['art'] : 'Aktion';
+    $erg = trim(mb_substr((string)($ak['ergebnis'] ?? ''), 0, 100)) ?: ($status === 'erledigt' ? 'Erledigt' : 'Nicht erledigt');
+    $txt = [];
+    if ($gesetzt) {
+        $txt[] = 'Aktion „' . ($alt['next_action'] ?: '–') . '“' . ($alt['next_date'] ? ' (fällig ' . date('d.m.', strtotime($alt['next_date'])) . ')' : '') . ': ' . $status
+            . ($grund !== '' ? ' – ' . $grund : '');
+    }
+    $notiz = trim((string)($ak['notiz'] ?? ''));
+    if ($notiz !== '') {
+        $txt[] = $notiz;
+    }
+    if ($offen) {
+        $txt[] = 'Nächste Aktion: ' . $row['next_action'] . ' am ' . date('d.m.Y', strtotime($row['next_date']));
+    }
+    $pdo->prepare('INSERT INTO verlauf (firma_id, deal_id, kunde_id, art, ergebnis, notiz, wer, datum, aktion, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, date(\'now\',\'localtime\'), ?, ?)')
+        ->execute([$row['firma_id'], $id, $row['kunde_id'], $art, $erg, mb_substr(implode("\n", $txt), 0, 3000), user_name($pdo, $uid), $gesetzt ? $status : '', $uid]);
+}
+
+/** Änderungen an bereits ausgefüllten Feldern protokollieren (Schloss geöffnet) */
+function aenderungen_protokollieren(PDO $pdo, string $table, int $id, array $old, array $row, int $uid): void
+{
+    $leer = fn($v) => $v === null || $v === '' || (is_numeric($v) && (float)$v == 0.0);
+    $name = null;
+    foreach (GESPERRT[$table] ?? [] as $col => $label) {
+        if (!array_key_exists($col, $row) || $leer($old[$col] ?? null)) {
+            continue;
+        }
+        $a = $old[$col];
+        $b = $row[$col];
+        if (is_numeric($a) && is_numeric($b) ? abs((float)$a - (float)$b) < 0.00001 : (string)$a === (string)$b) {
+            continue;
+        }
+        $name ??= user_name($pdo, $uid);
+        $pdo->prepare('INSERT INTO aenderungen (tabelle, datensatz, feld, alt, neu, user_id, name) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$table, $id, $label, mb_substr((string)$a, 0, 500), mb_substr((string)($b ?? ''), 0, 500), $uid, $name]);
+    }
+}
 
 /** true = harte Sperre, false = nur Warnung */
 function regel_sperrt(string $key): bool

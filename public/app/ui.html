@@ -51,6 +51,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .col h3{font-size:15px;margin:2px 4px 10px;display:flex;justify-content:space-between}.col.over{outline:2px dashed var(--pink)}
 .deal{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:grab}
 .deal b{display:block}.deal small{color:var(--mut)}
+.locked{background:#eef1f5!important;color:var(--mut)!important}.lockbtn{position:absolute;top:-2px;right:0;border:0;background:none;cursor:pointer;font-size:13px;padding:0 4px;min-height:0;line-height:1;width:auto}
 .list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.list{list-style:none;margin:0;padding:0}
 .list li.done span{text-decoration:line-through;color:var(--mut)}.list input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none}
 .list li>span:not(.who){flex:1 1 auto;min-width:0}.list .who{flex:none;margin-left:auto;font-size:13px;color:var(--mut);white-space:nowrap}
@@ -100,7 +101,7 @@ const TEAM=[["Hans","Administrator, Marketing"],["Bernhard Moser","Geschäftsfü
 /* Vertriebsstufen + vorgeschlagene Wahrscheinlichkeit (SAL-02, konfigurierbare Vorschläge) */
 const STUFEN=[["Neu",5],["Erstkontakt",10],["Materialauswahl versendet",20],["Muster versendet",35],["Beratung",50],["Angebot",65],["Verhandlung",80],["Technische Klärung",90],["Mündlich bestätigt",95],["AB versendet",95],["Zahlung ausstehend",95],["Gewonnen",100],["Verschoben",null],["Verloren",0]];
 const STAGES=STUFEN.map(x=>x[0]);const AKTIV=STAGES.slice(0,11);const PROB=Object.fromEntries(STUFEN);
-const VERLUST=["Preis","Anderes Holz","Andere Fassadenart","Mitbewerber","Lieferzeit","Technik","Oberfläche","Abgesagt","Nicht erreichbar","Sonstiger Grund"];
+const VERLUST=["Preis","Anderes Holz","Andere Fassadenart","Mitbewerber","Lieferzeit","Technik","Oberfläche","Abgesagt","Sonstiger Grund"];
 const ANWENDUNG=["Fassade","Terrasse","Dach","Innenbereich","Sonstiges"];
 const PRODUKTE=["Karbonisierte Fichte","Karbonisierte Lärche","Karbonisiertes Kebony Character","Karbonisiertes Kebony Clear","Karbonisiertes Accoya","Veredelte Fichte (Sunburned, Summer Grey …)","Veredelte Lärche (Sunburned, Summer Grey …)","ENNOFLOOR"];
 /* Produktwelten je Marke – Grundlage für die Auswahl „Anwendungsbereich → Produktwelt → Produkt“ */
@@ -224,7 +225,7 @@ const overdue=d=>d.next_date&&d.next_date<today();
 const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&["Gewonnen","Mündlich bestätigt","AB versendet","Zahlung ausstehend"].includes(d.stage));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
 let q="",filt="",atab="job",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
@@ -290,7 +291,7 @@ projekte(){const list=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauhe
 
 verkauf(){const act=V.deals.filter(d=>AKTIV.includes(d.stage)),won=V.deals.filter(d=>d.stage=="Gewonnen");
  const card=d=>{const p=d.projekt&&projekt(d.projekt);const alt=d.projekt&&V.deals.filter(x=>x.projekt==d.projekt&&AKTIV.includes(x.stage)).length>1;
-  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="float:right;margin:-2px 0 0 6px;min-height:0;padding:4px 8px">📞</button><b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>${empfName(d)?`<div class="note">★ Empfehlung von ${esc(empfName(d))}</div>`:""}
+  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="float:right;margin:-2px 0 0 6px;min-height:0;padding:4px 8px">📞</button>${prioTag(d)?`<div>${prioTag(d)}</div>`:""}<b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>${empfName(d)?`<div class="note">★ Empfehlung von ${esc(empfName(d))}</div>`:""}
   <div style="display:flex;justify-content:space-between;gap:6px;margin-top:4px"><span class="num" style="text-align:left">${eur(d.wert)}</span><span class="note">${d.m2?num(d.m2)+" m² · ":""}${prob(d)}%</span></div>
   ${d.next_action?`<div class="note" style="margin-top:4px;${overdue(d)?"color:var(--pink);font-weight:600":""}">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`:""}${alt?'<div class="note" title="Mehrere Anfragen zum selben Bauvorhaben – zählt im Forecast nur einmal">⇄ alternative Anfrage</div>':""}</div>`};
  const vlist=st=>{const ds=V.deals.filter(d=>d.stage==st);return ds.length?`<ul class="list">${ds.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}</span><span class="who">${st=="Verloren"?esc(d.verlust||""):"neuer Termin "+fdate(d.next_date)}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'};
@@ -299,8 +300,8 @@ verkauf(){const act=V.deals.filter(d=>AKTIV.includes(d.stage)),won=V.deals.filte
  <div class="kpi"><div class="v">${eur(forecast(act))}</div><div class="l">gewichteter Forecast · Alternativen 1×</div></div>
  <div class="kpi"><div class="v">${num(act.reduce((a,d)=>a+(d.m2||0),0))} m²</div><div class="l">Fläche in offenen Chancen</div></div>
  <div class="kpi"><div class="v">${act.filter(overdue).length}</div><div class="l">überfällige nächste Aktionen</div></div></div>
- <div class="board" style="grid-template-columns:repeat(${AKTIV.length+1},minmax(220px,1fr))">${[...AKTIV,"Gewonnen"].map(s=>{const ds=V.deals.filter(d=>d.stage==s);return `<div class="col" data-stage="${s}"><h3><span>${s}</span><span class="note">${ds.length?eur(ds.reduce((a,d)=>a+d.wert,0)):""}</span></h3>${ds.map(card).join("")||'<p class="note" style="padding:6px">leer</p>'}</div>`}).join("")}</div>
- <div class="grid2" style="margin-top:18px"><div class="card"><h2>Verschoben (${V.deals.filter(d=>d.stage=="Verschoben").length})</h2>${vlist("Verschoben")}</div><div class="card"><h2>Verloren (${V.deals.filter(d=>d.stage=="Verloren").length})</h2>${vlist("Verloren")}</div></div>`},
+ <div class="board" style="grid-template-columns:repeat(${AKTIV.length+1},minmax(220px,1fr))">${[...AKTIV,"Gewonnen"].map(s=>{const ds=V.deals.filter(d=>d.stage==s).sort((a,b)=>(prioTage(a)??999)-(prioTage(b)??999));return `<div class="col" data-stage="${s}"><h3><span>${s}</span><span class="note">${ds.length?eur(ds.reduce((a,d)=>a+d.wert,0)):""}</span></h3>${ds.map(card).join("")||'<p class="note" style="padding:6px">leer</p>'}</div>`}).join("")}</div>
+ <div class="grid2" style="margin-top:18px"><div class="card"><h2>Verschoben (${V.deals.filter(d=>d.stage=="Verschoben").length})</h2>${vlist("Verschoben")}</div><div class="card"><h2>Verloren (${V.deals.filter(d=>d.stage=="Verloren").length}) <a class="note" href="#auswertung" style="font-weight:400">Auswertung →</a></h2>${vlist("Verloren")}</div></div>`},
 
 auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfolgen, später an sevDesk übergeben",'<button class="btn p" data-new="auftrag">+ Neues Angebot</button>')+`<div class="card"><table class="stack"><thead><tr><th>Nummer</th><th>Kunde</th><th>Datum</th><th>Status</th><th class="num">Netto</th></tr></thead><tbody>${V.auftraege.map(o=>`<tr class="c" data-edit="auftrag" data-id="${o.id}"><td><b>${esc(o.nr)}</b></td><td>${esc(kn(o.kunde))}</td><td>${fdate(o.datum)}</td><td><span class="tag ${["Angenommen","In Produktion","Ausgeliefert"].includes(o.status)?"ok":o.status=="Abgelehnt"?"pink":""}">${esc(o.status)}</span></td><td class="num">${eur(sum(o))}</td></tr>`).join("")}</tbody></table></div><p class="note">Die Übergabe an sevDesk ist noch nicht verbunden – das kommt im Schritt mit der API.</p>`},
 
@@ -389,7 +390,7 @@ const REGELN=[["mindest_db","Mindest-Deckungsbeitrag 20 €/m²","Angebot kann n
  ["ueber_500","Über 500 m² Faktor durch die GF","Bei Warnung wird vorläufig mit Faktor 1,75 gerechnet."],
  ["next_action","Verkaufschance braucht nächste Aktion mit Datum",""],
  ["verlust_grund","„Verloren“ nur mit Verlustgrund",""]];
-const REGEL_DEF={mindest_db:"sperre",min_25:"warnung",ueber_500:"warnung",next_action:"warnung",verlust_grund:"warnung"};
+const REGEL_DEF={mindest_db:"sperre",min_25:"warnung",ueber_500:"warnung",next_action:"sperre",verlust_grund:"sperre"};
 const regelSperrt=k=>((S.regeln||{})[k]||REGEL_DEF[k])=="sperre";
 const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
@@ -429,19 +430,54 @@ R.einstellungen=function(){
  return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
   `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln","zuordnung","produktion"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
 
+/* ---- Priorität (Lieferwunsch in ≤ 12 Wochen), Entscheidungs-Erinnerung, GF-Übersicht ---- */
+const PRIO_TAGE=84,NICHT_GRENZE=3;
+const dealProj=d=>d.projekt?D.projekte.find(p=>p.id==d.projekt):null;
+const prioTage=d=>{const p=dealProj(d);if(!p||!p.lieferwunsch||!AKTIV.includes(d.stage))return null;const n=Math.round((new Date(p.lieferwunsch)-new Date(today()))/864e5);return n<=PRIO_TAGE?n:null};
+const prioTag=d=>{const n=prioTage(d);return n==null?"":`<span class="tag pink" title="Lieferwunsch ${fdate(dealProj(d).lieferwunsch)}">⚑ Priorität${n>=0?" · "+Math.ceil(n/7)+" Wo.":" · Termin vorbei"}</span> `};
+const entschFaellig=d=>{const p=dealProj(d);if(!p||!p.entscheidung||p.entscheidung>today()||!AKTIV.includes(d.stage))return false;return !D.verlauf.some(v=>v.deal==d.id&&v.datum>=p.entscheidung)};
+const istGF=()=>isGF()||rolesOf(meName()).includes("Geschäftsführung");
+function gfCard(){const offen=V.deals.filter(d=>AKTIV.includes(d.stage));
+ const info=V.aufgaben.filter(a=>a.typ=="Info"&&!a.done);
+ const prio=offen.filter(d=>prioTage(d)!=null).sort((a,b)=>prioTage(a)-prioTage(b));
+ const oft=offen.filter(d=>nichtErledigtZahl(d)>=NICHT_GRENZE).sort((a,b)=>nichtErledigtZahl(b)-nichtErledigtZahl(a));
+ const ueber=offen.filter(d=>d.next_date&&d.next_date<addDays(today(),-14));
+ if(!info.length&&!prio.length&&!oft.length&&!ueber.length)return "";
+ const li=(d,extra)=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.titel)}</b><div class="note">${esc(kn(d.kunde))} · ${esc(d.betreuer||"–")} · nächste Aktion: ${esc(d.next_action||"–")} ${d.next_date?fdate(d.next_date):""}</div></span><span class="who">${extra}</span></li>`;
+ return `<div class="card" style="border-left:6px solid var(--navy,#0b2440)"><h2>Für die Geschäftsführung</h2>
+ ${info.length?`<div class="note" style="margin-top:4px">Verloren geschlossen – zur Kenntnis</div><ul class="list">${info.map(a=>`<li><input type="checkbox" data-task="${a.id}" aria-label="gesehen"><span><b>${esc(a.t)}</b> <span class="note">· von ${esc(a.von||"–")}</span>${taskLinks(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul>`:""}
+ ${prio.length?`<div class="note" style="margin-top:10px">Lieferwunsch in 12 Wochen oder weniger – Chance noch offen</div><ul class="list">${prio.map(d=>li(d,fdate(dealProj(d).lieferwunsch))).join("")}</ul>`:""}
+ ${oft.length?`<div class="note" style="margin-top:10px">Mehrfach nicht erledigt (ab ${NICHT_GRENZE}×)</div><ul class="list">${oft.map(d=>li(d,`<span class="tag pink">${nichtErledigtZahl(d)}×</span>`)).join("")}</ul>`:""}
+ ${ueber.length?`<div class="note" style="margin-top:10px">Nächste Aktion seit über 14 Tagen überfällig</div><ul class="list">${ueber.map(d=>li(d,`<span class="tag pink">seit ${fdate(d.next_date)}</span>`)).join("")}</ul>`:""}</div>`}
+let awVon="",awBis="",awProd="",awFb="",awAlle=false;
+R.auswertung=function(){const src=awAlle?D.deals:V.deals;const lost=src.filter(d=>d.stage=="Verloren"&&(!awVon||(d.geschlossen_am||"")>=awVon)&&(!awBis||(d.geschlossen_am||"9999")<=awBis)&&(!awProd||(d.produkt||"").includes(awProd))&&(!awFb||d.betreuer==awFb));
+ const won=src.filter(d=>d.stage=="Gewonnen"&&(!awVon||(d.geschlossen_am||"")>=awVon)&&(!awBis||(d.geschlossen_am||"9999")<=awBis)&&(!awProd||(d.produkt||"").includes(awProd))&&(!awFb||d.betreuer==awFb));
+ const g={};for(const d of lost){const k=d.verlust||"ohne Grund";g[k]=g[k]||{n:0,m2:0,wert:0};g[k].n++;g[k].m2+=d.m2||0;g[k].wert+=d.wert||0}
+ const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n);const max=Math.max(1,...rows.map(r=>r[1].n));
+ const prods=[...new Set(src.map(d=>d.produkt).filter(Boolean))].sort();const fbs=[...new Set(src.map(d=>d.betreuer).filter(Boolean))].sort();
+ return head("Auswertung Verluste","Warum Chancen verloren gehen – nach Grund, Fläche und Wert")+
+ `<div class="card"><div class="tools" style="margin:0"><label>von<input type="date" id="awVon" value="${awVon}"></label><label>bis<input type="date" id="awBis" value="${awBis}"></label>
+  <select id="awProd"><option value="">Alle Produkte</option>${prods.map(p=>`<option ${p==awProd?"selected":""}>${esc(p)}</option>`).join("")}</select>
+  <select id="awFb"><option value="">Alle Fachberater</option>${fbs.map(p=>`<option ${p==awFb?"selected":""}>${esc(p)}</option>`).join("")}</select>
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="awAlle" ${awAlle?"checked":""} style="width:20px;min-height:20px"> alle Firmen</label></div></div>
+ <div class="kpis"><div class="kpi"><div class="v">${lost.length}</div><div class="l">verloren</div></div><div class="kpi"><div class="v">${won.length}</div><div class="l">gewonnen</div></div>
+  <div class="kpi"><div class="v">${lost.length+won.length?num(won.length/(lost.length+won.length)*100):"–"} %</div><div class="l">Abschlussquote</div></div><div class="kpi"><div class="v">${num(lost.reduce((a,d)=>a+(d.m2||0),0))} m²</div><div class="l">verlorene Fläche · ${eur(lost.reduce((a,d)=>a+(d.wert||0),0))}</div></div></div>
+ <div class="card"><h2>Verlustgründe</h2>${rows.length?`<table class="stack"><thead><tr><th>Grund</th><th style="width:35%">Anteil</th><th class="num">Anzahl</th><th class="num">m²</th><th class="num">Wert</th></tr></thead><tbody>${rows.map(([k,x])=>`<tr><td><b>${esc(k)}</b></td><td><div style="height:12px;border-radius:6px;background:var(--line)"><div style="height:12px;border-radius:6px;width:${x.n/max*100}%;background:var(--pink)"></div></div><span class="note">${num(x.n/lost.length*100)} %</span></td><td class="num">${x.n}</td><td class="num">${num(x.m2)}</td><td class="num">${eur(x.wert)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine verlorenen Chancen im gewählten Zeitraum.</p>'}</div>
+ <div class="card"><h2>Verlorene Chancen (${lost.length})</h2>${lost.length?`<ul class="list">${lost.sort((a,b)=>(b.geschlossen_am||"").localeCompare(a.geschlossen_am||"")).map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}<div class="note">${esc(d.verlust||"ohne Grund")}${d.verlust_notiz?" – "+esc(d.verlust_notiz):""} · ${esc(d.produkt||"")}</div></span><span class="who">${esc(d.betreuer||"")} · ${fdate(d.geschlossen_am)}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'}</div>`};
 R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName():w;const t=today();const in7=addDays(t,7);
  const offen=V.aufgaben.filter(a=>!a.done);
  const abt=alle?ABTEILUNGEN.map(([a])=>a):abtVon(me);const fuerMich=a=>alle||a.wer==me||abt.includes(a.wer);
  const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a));
- const abtEin=job.filter(a=>isAbt(a.wer));const ueb=job.filter(a=>a.typ=="Übergabe"&&!isAbt(a.wer));const rest=job.filter(a=>a.typ!="Übergabe"&&!isAbt(a.wer));
+ const abtEin=job.filter(a=>isAbt(a.wer)&&a.typ!="Info");const ueb=job.filter(a=>a.typ=="Übergabe"&&!isAbt(a.wer));const rest=job.filter(a=>a.typ!="Übergabe"&&!isAbt(a.wer));
  const ueber=rest.filter(a=>a.bis&&a.bis<t),heute=rest.filter(a=>a.bis==t),bald=rest.filter(a=>a.bis>t&&a.bis<=in7);
- const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&(alle||d.betreuer==me));const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>a.next_date.localeCompare(b.next_date));
+ const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&(alle||d.betreuer==me));const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>(prioTage(a)!=null?0:1)-(prioTage(b)!=null?0:1)||a.next_date.localeCompare(b.next_date));
+ const entsch=deals.filter(entschFaellig);const prio=deals.filter(d=>prioTage(d)!=null&&!(d.next_date&&d.next_date<=t)).sort((a,b)=>prioTage(a)-prioTage(b));
  const deleg=offen.filter(a=>a.typ=="Delegiert"&&(alle||a.von==me));
  const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
  const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${themaTag(a.thema)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
  const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list">${arr.map(a=>tl(a)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
  const hint=SERVER&&!mePerson()&&!ANSICHT?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
- return head("Mein Arbeitsplatz",alle?"Alle offenen Aufgaben des Teams":me==meName()?`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`:`Ansicht von ${esc(me)}`,ansichtSel())+hint+
+ return head("Mein Arbeitsplatz",alle?"Alle offenen Aufgaben des Teams":me==meName()?`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`:`Ansicht von ${esc(me)}`,ansichtSel())+hint+(istGF()&&(alle||me==meName())?gfCard():"")+
  `<div class="tools"><button class="btn p" data-pitch>⚡ 40-Sek-Pitch</button><a class="btn" href="#aufgaben">+ Aufgabe</a><button class="btn" data-new="todo">+ Internes To-do</button><a class="btn" href="#kunden">Kontakte</a><a class="btn" href="#auftraege">Angebote</a><a class="btn" href="#muster">Muster</a></div>
  ${abtEin.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>${alle?"Abteilungs-Eingang":me==meName()?"In deiner Abteilung":"In der Abteilung von "+esc(me.split(" ")[0])} – bitte übernehmen oder zuweisen <span class="tag pink">${abtEin.length}</span></h2><ul class="list">${abtEin.map(a=>`<li><span>${themaTag(a.thema)}<span class="tag">🏢 ${esc(a.wer)}</span> <b>${esc(a.t)}</b>${a.von?` <span class="note">· von ${esc(a.von)}</span>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul></div>`:""}
  ${ueb.length?block("Neu an dich übergeben",ueb,"","pink"):""}
@@ -450,8 +486,10 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  ${block("Heute",heute,"Für heute nichts geplant.")}
  ${block("Nächste 7 Tage",bald,"Nichts in den nächsten 7 Tagen.")}
  </div><div>
- <div class="card"><h2>Rückrufe & nächste Aktionen fällig${ruck.length?` <span class="tag pink">${ruck.length}</span>`:""}</h2>${ruck.length?`<ul class="list">${ruck.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.next_action||"Nachfassen")}</b> · ${esc(d.titel)}<div class="note">${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</div></span><span class="who">${d.next_date<t?'<span class="tag pink">überfällig</span> ':""}${fdate(d.next_date)} <button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px">📞</button></span></li>`).join("")}</ul>`:'<p class="empty">Keine fälligen Rückrufe.</p>'}
+ <div class="card"><h2>Rückrufe & nächste Aktionen fällig${ruck.length?` <span class="tag pink">${ruck.length}</span>`:""}</h2>${ruck.length?`<ul class="list">${ruck.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.next_action||"Nachfassen")}</b> · ${esc(d.titel)}<div class="note">${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</div></span><span class="who">${d.next_date<t?'<span class="tag pink">überfällig</span> ':""}${fdate(d.next_date)} <button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px" title="Anruf erfassen">📞</button> <button type="button" class="btn s" data-akq="erledigt" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Erledigt">✓</button> <button type="button" class="btn s" data-akq="nicht" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Nicht erledigt">✗</button></span></li>`).join("")}</ul>`:'<p class="empty">Keine fälligen Rückrufe.</p>'}
   <p class="note" style="margin:8px 0 0">${deals.length} aktive Chancen in deiner Verantwortung · <a href="#verkauf">alle ansehen →</a></p></div>
+ ${entsch.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>Entscheidung fällig <span class="tag pink">${entsch.length}</span></h2><ul class="list">${entsch.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b><div class="note">${esc(kn(d.kunde))} · Entscheidung war für ${fdate(dealProj(d).entscheidung)} erwartet – nachfragen</div></span><span class="who"><button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px">📞</button></span></li>`).join("")}</ul></div>`:""}
+ ${prio.length?`<div class="card"><h2>Priorität – Lieferwunsch in 12 Wochen oder weniger</h2><ul class="list">${prio.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.titel)}</b><div class="note">${esc(kn(d.kunde))} · nächste Aktion: ${esc(d.next_action||"–")} ${fdate(d.next_date)}</div></span><span class="who">Lieferung ${fdate(dealProj(d).lieferwunsch)}</span></li>`).join("")}</ul></div>`:""}
  ${deleg.length?block("Von dir delegiert – noch offen",deleg,""):""}
  ${block("Interne To-dos",intern,"Keine offenen To-dos.")}
  </div></div>`};
@@ -740,6 +778,7 @@ document.addEventListener("change",e=>{const t=e.target;
  if(t.dataset&&t.dataset.k){const k=t.dataset.k;if(k=="bxs"){const[b,s]=t.value.split("×");kIn.breite=+b;kIn.staerke=+s}else if(k=="skonto")kIn.skonto=t.checked;
   else kIn[k]=["laenge"].includes(k)?+t.value:t.value;if(k=="familie"){kIn.profil="";kIn.breite=0}kSchedule();if(["familie","seite","profil","modus"].includes(k)){kFix();render()}}
  else if(t.id=="pHolz"){pHolz=t.value;render()}
+ else if(["awVon","awBis","awProd","awFb"].includes(t.id)){({awVon:v=>awVon=v,awBis:v=>awBis=v,awProd:v=>awProd=v,awFb:v=>awFb=v})[t.id](t.value);render()}else if(t.id=="awAlle"){awAlle=t.checked;render()}
  else if(t.id=="vkG"){vkG=t.value;render()}else if(t.id=="vkProv"){vkProv=Math.max(0,+t.value||0);render()}else if(t.id=="vkSk"){vkSk=t.checked;render()}
  else if(t.id=="pFile"&&t.files[0]){t.files[0].text().then(importCsv)}});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.k&&t.type=="number"){kIn[t.dataset.k]=t.value;kSchedule()}});
@@ -879,6 +918,7 @@ document.addEventListener("click",e=>{const k=e.target.closest&&e.target.closest
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-famedit]");if(!b)return;e.stopImmediatePropagation();editFam(+b.dataset.famedit)},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-zuw]");if(b)zuweisen(+b.dataset.zuw,b.dataset.an)});
 document.addEventListener("change",e=>{const c=e.target;if(c.dataset&&c.dataset.zusel&&c.value)zuweisen(+c.dataset.zusel,c.value)});
+document.addEventListener("click",e=>{const q=e.target.closest&&e.target.closest("[data-akq]");if(!q)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==q.dataset.d);if(d)aktionDlg(d,q.dataset.akq)},true);
 document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();
  const d=D.deals.find(x=>x.id==+qc.dataset.quickcall);if(d)callDlg(d,"Anruf")},true);
 document.addEventListener("click",async e=>{const t=e.target;
@@ -926,23 +966,49 @@ function verlaufHtml(d){const vs=D.verlauf.filter(v=>v.deal==d.id).slice().rever
  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>Gesprächsverlauf</b>
  <span class="tools" style="margin:0"><button type="button" class="btn s p" data-call="Anruf">📞 Anruf erfassen</button><button type="button" class="btn s" data-call="Notiz">📝 Notiz</button><button type="button" class="btn s" data-call="uebergabe">➜ An Fachberater übergeben</button><button type="button" class="btn s" data-call="delegieren">↘ An Innendienst delegieren</button></span></div>
  ${vs.length?`<ul class="list" style="margin-top:8px">${vs.slice(0,8).map(v=>`<li><span>${VICON[v.art]||""} <b>${esc(v.ergebnis||v.art)}</b>${v.notiz?`<div class="note">${esc(v.notiz)}</div>`:""}</span><span class="who">${fdate(v.datum)} · ${esc((v.wer||"").split(" ")[0])}</span></li>`).join("")}</ul>${vs.length>8?`<p class="note">… und ${vs.length-8} ältere Einträge</p>`:""}`:'<p class="note">Noch keine Gespräche erfasst.</p>'}</div>`}
+/** Nächste Aktion abschließen (erledigt / nicht erledigt) – Aktion und Datum sind sonst gesperrt. Server schreibt den Verlauf. */
+const NICHT_ERG=["Nicht erreicht","Keine Zeit – Rückruf"];
+async function aktionSave(d,upd,ak){const u={...d,...upd};
+ if(SERVER){await saveRec("deals",{...u,_aktion:ak});return}
+ const fm=x=>x?x.slice(8,10)+"."+x.slice(5,7)+".":"";const st=ak.status=="nicht"?"nicht erledigt":"erledigt";const had=d.next_action||d.next_date;const txt=[];
+ if(had)txt.push(`Aktion „${d.next_action||"–"}“${d.next_date?" (fällig "+fm(d.next_date)+")":""}: ${st}${ak.grund?" – "+ak.grund:""}`);if(ak.notiz)txt.push(ak.notiz);
+ if(!["Gewonnen","Verloren"].includes(u.stage))txt.push("Nächste Aktion: "+u.next_action+" am "+fdate(u.next_date));
+ await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art:ak.art||"Aktion",ergebnis:ak.ergebnis||(st=="erledigt"?"Erledigt":"Nicht erledigt"),notiz:txt.join("\n"),wer:meName(),datum:today(),aktion:had?st:""});
+ await saveRec("deals",u);save()}
+const aktionGesperrt=d=>!!(d&&(d.next_action||d.next_date));
+const nichtErledigtZahl=d=>D.verlauf.filter(v=>v.deal==d.id&&v.aktion=="nicht erledigt").length;
+function aktionDlg(d,status){const nicht=status=="nicht";
+ openDlg(`<h2>${nicht?"✗ Nicht erledigt":"✓ Erledigt"}</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))}</p>
+ <div class="card" style="background:var(--bg);margin:0 0 10px"><b>${esc(d.next_action||"–")}</b> <span class="note">fällig ${fdate(d.next_date)}</span></div><div class="f">
+ ${nicht?`<label class="w">Warum nicht erledigt? (Pflicht)<input name="grund" required placeholder="z. B. Kunde nicht erreicht, Unterlagen fehlen noch"></label>`:`<label class="w">Was ist passiert? (optional)<textarea name="notiz" rows="2" placeholder="z. B. Muster sind angekommen, Kunde entscheidet im Jänner"></textarea></label>`}
+ <div class="w note">Nächste Aktion (Pflicht)</div><div class="w tools" style="margin:0">${["Rückruf","Nachfassen","Muster nachfassen","Angebot nachfassen","Beratungstermin"].map(a=>`<button type="button" class="btn s" data-na="${a}">${a}</button>`).join("")}</div>
+ <label class="w">Nächste Aktion<input name="na" required placeholder="Was ist als Nächstes zu tun?"></label><label>Datum<input name="nd" type="date" required value="${addDays(today(),nicht?2:7)}"></label>
+ <label>Wer<select name="wer">${teamOpts(d.betreuer)}</select></label></div>
+ <p class="note">Aktion und Datum sind danach wieder fest. Alles wird im Gesprächsverlauf festgehalten.</p>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
+  try{await aktionSave(d,{next_action:val(f,"na"),next_date:f.elements.nd.value,betreuer:f.elements.wer.value},{status:nicht?"nicht":"erledigt",grund:nicht?val(f,"grund"):"",notiz:nicht?"":val(f,"notiz")});
+   if(SERVER)await reload();render();toast("Gespeichert · nächste Aktion "+fdate(f.elements.nd.value))}catch(e){if(e.message!="login")toast("⚠ "+e.message);if(SERVER){await reload();render()}}});
+ const f=dlg.querySelector("form");f.querySelectorAll("[data-na]").forEach(b=>b.onclick=()=>{f.elements.na.value=b.dataset.na;f.elements.na.focus()})}
 function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
  openDlg(`<h2>${call?"📞 Anruf erfassen":"📝 Notiz"}</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</p>
  ${call?`<div class="note" style="margin-bottom:6px">Wie ist es gelaufen?</div><input type="hidden" name="erg"><div class="tools" data-erg>${ERGEBNISSE.map(([e])=>`<button type="button" class="btn s" data-e="${esc(e)}">${esc(e)}</button>`).join("")}</div>`:""}
  <div class="f"><label class="w">${call?"Gesprächsnotiz":"Notiz"}<textarea name="notiz" rows="3" ${call?"":"required"} placeholder="Was wurde besprochen?"></textarea></label>
- <label class="w" data-nx>Nächster Kontakt<input name="next_action" value="${esc(d.next_action||"")}"></label><label data-nx><span data-nxl>Datum</span><input name="next_date" type="date" value="${esc(d.next_date||addDays(today(),2))}"></label>
+ ${call?"":"<!--"}<label class="w" data-nx>Nächster Kontakt<input name="next_action" value=""></label><label data-nx><span data-nxl>Datum</span><input name="next_date" type="date" value="${addDays(today(),2)}"></label>${call?"":"-->"}
  <div class="w" data-must style="display:none">${musterHint(d.projekt,d.kunde)}</div><label class="w" data-must style="display:none">Welche Muster? (wird im Musterversand angelegt)<input name="muster" value="${esc(d.produkt||"")}" placeholder="z. B. Musterset Fichte Summer Grey + Great Black"></label>
  <p class="w note" data-kein style="display:none;color:var(--pink)">Die Chance wird auf „Verloren“ gesetzt (Grund: Abgesagt). Bitte in der Notiz kurz festhalten, warum.</p></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
   const erg=call?f.elements.erg.value:"";if(call&&!erg){toast("⚠ Bitte ein Ergebnis wählen");return}
   const kein=erg=="Kein Interesse";
   try{
-   await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art,ergebnis:erg,notiz:val(f,"notiz"),wer:ME?ME.name:"",datum:today()});
+   if(!call){await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art,ergebnis:"",notiz:val(f,"notiz"),wer:meName(),datum:today()});if(SERVER)await reload();else save();render();toast("Notiz gespeichert");return}
    if(erg=="Muster gewünscht")await saveRec("muster",{firma:d.firma||FIRMA,kunde:d.kunde,artikel:val(f,"muster")||"Musterset",projekt:d.projekt||0,datum:today(),status:"Offen"});
-   const u={...d};
-   if(kein){u.stage="Verloren";u.verlust="Abgesagt";u.verlust_notiz=val(f,"notiz")||"Kein Interesse (Anruf)"}
-   else{u.next_action=val(f,"next_action");u.next_date=f.elements.next_date.value;if(erg=="Verschoben")u.stage="Verschoben";else if(u.stage=="Verschoben")u.stage="Erstkontakt"}
-   await store("deals",u,(call?"Anruf":"Notiz")+" gespeichert"+(erg=="Muster gewünscht"?" – Musterversand angelegt":"")+(kein?" – Chance auf Verloren":u.next_date?" · nächster Kontakt "+fdate(u.next_date):""))
+   const upd={};
+   if(kein){upd.stage="Verloren";upd.verlust="Abgesagt";upd.verlust_notiz=val(f,"notiz")||"Kein Interesse (Anruf)"}
+   else{upd.next_action=val(f,"next_action");upd.next_date=f.elements.next_date.value;if(!upd.next_action||!upd.next_date){toast("⚠ Bitte den nächsten Kontakt mit Datum angeben");return}
+    if(erg=="Verschoben")upd.stage="Verschoben";else if(d.stage=="Verschoben")upd.stage="Erstkontakt"}
+   const nicht=NICHT_ERG.includes(erg);
+   await aktionSave(d,upd,{status:nicht?"nicht":"erledigt",grund:nicht?erg:"",art:"Anruf",ergebnis:erg,notiz:val(f,"notiz")});
+   if(SERVER)await reload();render();toast("Anruf gespeichert"+(erg=="Muster gewünscht"?" – Musterversand angelegt":"")+(kein?" – Chance auf Verloren":" · nächster Kontakt "+fdate(upd.next_date)));
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
  const f=dlg.querySelector("form");const box=f.querySelector("[data-erg]");if(!box)return;
  box.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const[e,a,days]=ERGEBNISSE.find(x=>x[0]==b.dataset.e);f.elements.erg.value=e;
@@ -1012,8 +1078,8 @@ function handoffDlg(d){const fbs=byRole("Fachberater");
   const fb=f.elements.fb.value,bis=f.elements.bis.value,n=val(f,"notiz");
   try{
    await saveRec("aufgaben",{firma:d.firma||FIRMA,t:"Übergabe: "+d.titel+" ("+kn(d.kunde)+")"+(n?" – "+n:""),wer:fb,von:meName(),bis,done:false,deal:d.id,typ:"Übergabe",ergebnis:""});
-   await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art:"Notiz",ergebnis:"Übergeben an "+fb,notiz:n,wer:meName(),datum:today()});
-   await store("deals",{...d,betreuer:fb,next_action:"Erstberatung (Übergabe von "+meName().split(" ")[0]+")",next_date:bis},"An "+fb+" übergeben")
+   await aktionSave(d,{betreuer:fb,next_action:"Erstberatung (Übergabe von "+meName().split(" ")[0]+")",next_date:bis},{status:"erledigt",art:"Notiz",ergebnis:"Übergeben an "+fb,notiz:n});
+   if(SERVER)await reload();render();toast("An "+fb+" übergeben")
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}})}
 function delegDlg(d){const ids=byRole("Innendienst");
  openDlg(`<h2>↘ An Innendienst delegieren</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))} – du bleibst verantwortlich</p><div class="f">
@@ -1036,8 +1102,7 @@ function doneDelegDlg(a){const d=D.deals.find(x=>x.id==a.deal);const fb=a.von||d
   const erg=val(f,"erg"),na=val(f,"na"),nd=f.elements.nd.value;
   try{
    await saveRec("aufgaben",{...a,done:true,ergebnis:erg});
-   if(d){await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art:"Notiz",ergebnis:"Erledigt: "+a.t.split(" – ")[0],notiz:erg,wer:a.wer,datum:today()});
-    await saveRec("deals",{...d,next_action:na,next_date:nd})}
+   if(d)await aktionSave(d,{next_action:na,next_date:nd},{status:"erledigt",art:"Notiz",ergebnis:"Erledigt: "+a.t.split(" – ")[0],notiz:erg});
    if(fb)await saveRec("aufgaben",{firma:a.firma||FIRMA,t:na+" – "+(d?d.titel:a.t)+" (Ergebnis: "+erg+")",wer:fb,von:a.wer,bis:nd,done:false,deal:a.deal||0,typ:"",ergebnis:""});
    if(!SERVER)save();await reload();render();toast("Erledigt ✓ – Wiedervorlage für "+(fb||"Fachberater")+" am "+fdate(nd))
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}})}
@@ -1049,6 +1114,16 @@ const posRow=p=>`<div class="pos"><input name="pt" placeholder="Leistung / Artik
 function addPos(e){e.preventDefault();e.target.insertAdjacentHTML("beforebegin",posRow({t:"",m:1,p:""}))}
 const delBtn=x=>x?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':"";
 
+/* ---- Daten aus der Anfrage schützen: ausgefüllte Felder mit Schloss, Änderungen werden protokolliert ---- */
+function lockFields(f,rec,names){if(!rec)return;for(const n of names){const el=f.elements[n];if(!el||!el.closest)continue;const v=rec[n];if(v==null||v===""||v===0)continue;
+ if(el.tagName=="SELECT")el.disabled=true;else el.readOnly=true;el.classList.add("locked");const lab=el.closest("label");if(!lab)continue;
+ const b=document.createElement("button");b.type="button";b.className="lockbtn";b.textContent="🔒";b.title="Feld ist bereits ausgefüllt – zum Ändern klicken (wird protokolliert)";
+ b.onclick=e=>{e.preventDefault();if(el.tagName=="SELECT")el.disabled=false;else el.readOnly=false;el.classList.remove("locked");b.textContent="🔓";b.title="entsperrt – Änderung wird protokolliert";el.focus()};
+ lab.style.position="relative";lab.appendChild(b)}}
+function aendHtml(t,id){const xs=(D.aenderungen||[]).filter(a=>a.t==t&&a.id==id);if(!xs.length)return "";
+ return `<details style="margin-top:12px"><summary class="note">Änderungsprotokoll (${xs.length})</summary><ul class="list">${xs.map(a=>`<li><span><b>${esc(a.feld)}</b>: <s class="note">${esc(a.alt||"–")}</s> → ${esc(a.neu||"–")}</span><span class="who">${esc((a.wer||"").split(" ")[0])} · ${fdate((a.am||"").slice(0,10))}</span></li>`).join("")}</ul></details>`}
+const DEAL_LOCK=["titel","kunde","projekt","produkt","m2","wert","quelle","quelle_detail"];
+const PROJ_LOCK=["name","adresse","plz","ort","bauherr","architekt","anwendung","flaeche","produkt","profil","masse","entscheidung","lieferwunsch","notiz"];
 const FORMS={
 kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ:"Interessent",betreuer:ME?ME.name:TEAM[1][0],newsletter:false})};
  const others=rel&&canSeeAll()?D.kf.filter(r=>r.kunde==rel.kunde&&r.firma!=FIRMA).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.name).filter(Boolean):[];
@@ -1084,12 +1159,16 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
  <label class="w">Produkt / Holz<input name="produkt" list="prodlist" value="${esc(x.produkt)}"><datalist id="prodlist">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
  <label>Fläche (m² Brettmaß)<input name="m2" type="number" min="0" step="any" value="${esc(x.m2)}"></label><label>Wert netto (€)<input name="wert" type="number" min="0" step="any" value="${esc(x.wert)}"></label>
  <label>Stufe<select name="stage">${STAGES.map(s=>`<option ${s==x.stage?"selected":""}>${s}</option>`).join("")}</select></label><label>Wahrscheinlichkeit %<input name="wahrsch" type="number" min="0" max="100" value="${esc(prob(x))}"></label>
+${d&&aktionGesperrt(d)?`<div class="w" data-need><div class="note" style="margin-bottom:4px">Nächste Aktion 🔒 <span class="note">– fest, weiter nur über erledigt / nicht erledigt</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><span style="flex:1;min-width:160px"><b>${esc(d.next_action||"–")}</b> · <span ${d.next_date&&d.next_date<today()?'style="color:var(--pink);font-weight:600"':""}>${fdate(d.next_date)}</span>${nichtErledigtZahl(d)?` <span class="tag ${nichtErledigtZahl(d)>=3?"pink":""}">${nichtErledigtZahl(d)}× nicht erledigt</span>`:""}</span>
+  <button type="button" class="btn s p" data-ak="erledigt">✓ Erledigt</button><button type="button" class="btn s" data-ak="nicht">✗ Nicht erledigt</button></div>
+  <input type="hidden" name="next_action" value="${esc(d.next_action||"")}"><input type="hidden" name="next_date" value="${esc(d.next_date||"")}"><span data-dlabel hidden></span></div>`:`
  <label class="w" data-need>Nächste Aktion<input name="next_action" value="${esc(x.next_action)}" placeholder="z. B. Muster nachfassen, Beratungstermin"></label>
- <label data-need><span data-dlabel>Datum</span><input name="next_date" type="date" value="${esc(x.next_date)}"></label><label>Fachberater<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
+ <label data-need><span data-dlabel>Datum</span><input name="next_date" type="date" value="${esc(x.next_date)}"></label>`}<label>Fachberater<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
  <label data-lost>Verlustgrund<select name="verlust"><option value="">– bitte wählen –</option>${VERLUST.map(v=>`<option ${v==x.verlust?"selected":""}>${v}</option>`).join("")}</select></label>
- <label data-lost>Notiz zum Verlust<input name="verlust_notiz" value="${esc(x.verlust_notiz)}" placeholder="z. B. Mitbewerber, Details"></label>
+ <label data-lost>Weitere Angaben <span class="note">(Pflicht bei „Sonstiger Grund“)</span><input name="verlust_notiz" value="${esc(x.verlust_notiz)}" placeholder="z. B. welcher Mitbewerber, welche Fassade"></label>
  ${srcHtml(x)}</div>
- ${d?verlaufHtml(d):""}
+ ${d?verlaufHtml(d)+aendHtml("deals",d.id):""}
  <p class="note" id="stagehint"></p>
  <div class="act">${delBtn(d)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
   if(del){destroy("deals",d.id,"Chance gelöscht");return}
@@ -1102,7 +1181,7 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
   if(o.stage=="Verloren"&&(!o.verlust||(o.verlust=="Sonstiger Grund"&&!o.verlust_notiz))){if(regelSperrt("verlust_grund")){toast(o.verlust?"⚠ Bitte den sonstigen Grund beschreiben":"⚠ Bitte einen Verlustgrund wählen");return}warn=" – ⚠ ohne Verlustgrund"}
   try{const src=await srcRead(f);delete src._todo;Object.assign(o,src)}catch(e){if(e.message!="login")toast("⚠ "+e.message);return}
   store("deals",d?{...o,id:d.id}:o,"Chance gespeichert"+warn)});
- const f=dlg.querySelector("form");srcWire(f);f.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{dlg.close();const c=b.dataset.call;c=="uebergabe"?handoffDlg(d):c=="delegieren"?delegDlg(d):callDlg(d,c)});const sync=()=>{const st=f.elements.stage.value;
+ const f=dlg.querySelector("form");srcWire(f);if(d){lockFields(f,d,DEAL_LOCK);f.querySelectorAll("[data-ak]").forEach(b=>b.onclick=()=>{dlg.close();aktionDlg(d,b.dataset.ak)})}f.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{dlg.close();const c=b.dataset.call;c=="uebergabe"?handoffDlg(d):c=="delegieren"?delegDlg(d):callDlg(d,c)});const sync=()=>{const st=f.elements.stage.value;
   f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=st=="Verloren"||st=="Gewonnen"?"none":"");
   f.querySelector("[data-dlabel]").textContent=st=="Verschoben"?"Neuer Termin":"Datum";
   f.querySelector("#stagehint").textContent=st=="Verschoben"?"Verschoben: bitte den neuen Termin für die nächste Aktion setzen.":st=="Verloren"?"Verloren: Grund ist Pflicht. Die Chance kann später wieder geöffnet werden.":""};
@@ -1117,15 +1196,16 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
  <label class="w">Gewähltes Produkt<input name="produkt" list="prodlist3" value="${esc(x.produkt||"")}" placeholder="z. B. Karbonisierte Lärche 3S"><datalist id="prodlist3">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
  <label>Profil<input name="profil" value="${esc(x.profil||"")}" placeholder="z. B. UTS – Stülpschalung"></label><label>Breite × Stärke (mm)<input name="masse" value="${esc(x.masse||"")}" placeholder="z. B. 140 × 21"></label>
  <label>Fläche ca. (m²)<input name="flaeche" type="number" min="0" step="any" value="${esc(x.flaeche)}"></label><label>Fachberater<select name="fachberater">${teamOpts(x.fachberater)}</select></label>
- <label>Entscheidung erwartet<input name="entscheidung" type="date" value="${esc(x.entscheidung)}"></label><label>Lieferwunsch<input name="lieferwunsch" type="date" value="${esc(x.lieferwunsch)}"></label>
+ <label>Entscheidung erwartet<input name="entscheidung" type="date" value="${esc(x.entscheidung)}"></label><label>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date" value="${esc(x.lieferwunsch)}"></label>
  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
  ${p?`<div class="note" style="margin:14px 0 6px">Anfragen / Verkaufschancen (${ds.length})</div>${ds.map(d=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(kn(d.kunde))}</b> · ${esc(d.titel)}</span><span class="note">${esc(d.stage)} · ${esc((d.betreuer||"").split(" ")[0])}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}
  <div class="note" style="margin:14px 0 6px">Muster (${ms.length})</div>${ms.map(m=>`<div style="padding:4px 0">${esc(m.artikel)} <span class="note">an ${esc(kn(m.kunde))} · ${fdate(m.datum)} · ${esc(m.status)}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}<div id="files"></div>`:""}
+ ${p?aendHtml("projekte",p.id):""}
  <div class="act">${p&&!ds.length&&!ms.length?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
   if(del){destroy("projekte",p.id,"Bauvorhaben gelöscht");return}
   const o={name:val(f,"name"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:"AT",bauherr:val(f,"bauherr"),architekt:val(f,"architekt"),phase:f.elements.phase.value,
    anwendung:f.elements.anwendung.value,flaeche:+f.elements.flaeche.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.fachberater.value,notiz:val(f,"notiz"),produkt:val(f,"produkt"),profil:val(f,"profil"),masse:val(f,"masse")};
-  store("projekte",p?{...o,id:p.id,land:p.land||"AT"}:o,"Bauvorhaben gespeichert")});if(p)filesBlock("projekte",p.id)},
+  store("projekte",p?{...o,id:p.id,land:p.land||"AT"}:o,"Bauvorhaben gespeichert")});if(p){lockFields(dlg.querySelector("form"),p,PROJ_LOCK);filesBlock("projekte",p.id)}},
 auftrag(a){const yr=today().slice(0,4);const x=a||{nr:"AN-"+(firmaObj()?.praefix||"X")+"-"+yr+"-"+String(V.auftraege.length+1).padStart(3,"0"),datum:today(),status:"Entwurf",pos:[{t:"",m:1,p:""}]};openDlg(`<h2>${a?"Angebot / Auftrag":"Neues Angebot"}</h2><div class="f">
  <label>Nummer<input name="nr" required value="${esc(x.nr)}"></label><label>Datum<input name="datum" type="date" value="${esc(x.datum)}"></label>
  <label>Kunde<select name="kunde">${kundOpts(x.kunde)}</select></label><label>Status<select name="status">${OSTAT.map(s=>`<option ${s==x.status?"selected":""}>${s}</option>`).join("")}</select></label>
@@ -1217,7 +1297,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <input type="hidden" name="anwendung"><div class="w"><div class="tools" style="margin:0" data-anw>${ANWENDUNG.map(a=>`<button type="button" class="btn ${a=="Sonstiges"?"s":""}" data-a="${a}">${{Fassade:"🏠 ",Terrasse:"🪵 ",Dach:"🏚️ ",Innenbereich:"🛋️ ",Sonstiges:""}[a]||""}${a}</button>`).join("")}</div></div>
  <div class="w" data-welt></div><div class="w" data-prods></div>
  <label class="w">Produkt / Holz<input name="produkt" list="prodlist2" placeholder="wird durch Auswahl gesetzt – oder frei eingeben"><datalist id="prodlist2">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
- <label>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label>Lieferwunsch<input name="lieferwunsch" type="date"></label></div>
+ <label>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date"></label><label>Entscheidung erwartet<input name="entscheidung" type="date"></label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
  <label class="w">Notiz<textarea name="notiz" rows="2"></textarea></label>
  ${srcHtml({})}<label>Fachberater<select name="betreuer">${teamOpts(TEAM[1][0])}</select></label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="uebergabe" style="width:22px;min-height:22px"> Direkt an Fachberater übergeben</label>
@@ -1229,7 +1309,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(SERVER)await reload();
    if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});
    let proj=pid;const hasP=g("pname")||g("padresse")||g("pplz");
-   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:"AT",bauherr:g("pbauherr"),architekt:g("parchitekt"),phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:"",lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:"",produkt:g("produkt"),profil:"",masse:""});
+   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:"AT",bauherr:g("pbauherr"),architekt:g("parchitekt"),phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:"",produkt:g("produkt"),profil:"",masse:""});
    const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
    const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name,kanal:f.elements.kanal.value});
