@@ -60,6 +60,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'file') {
         send_file((int)($_GET['id'] ?? 0));
     }
+    if ($a === 'chat_users') {
+        out(chat_users());
+    }
+    if ($a === 'chat_status') {
+        out(['me' => $uid, 'kanaele' => chat_status($uid)]);
+    }
+    if ($a === 'chat') {
+        try {
+            out(chat_lesen((string)($_GET['k'] ?? ''), $uid, (int)($_GET['since'] ?? 0)));
+        } catch (InputError $e) {
+            out(['error' => $e->getMessage()], 403);
+        }
+    }
     out(['error' => 'Unbekannte Aktion.'], 404);
 }
 
@@ -154,6 +167,10 @@ try {
             out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid, (string)($_POST['art'] ?? '')));
+        case 'chat_send':
+            out(chat_senden(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
+        case 'geocode':
+            out(geocode_projekt((int)($_GET['id'] ?? 0)));
         case 'datei_art':
             $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
             if (!in_array($in['art'] ?? '', DATEI_ARTEN, true)) {

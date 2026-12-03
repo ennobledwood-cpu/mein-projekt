@@ -20,7 +20,30 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotes
 nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overscroll-behavior:contain}nav>*{flex-shrink:0}
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
-nav a:hover{background:#ffffff14}nav a.on{background:var(--sky);color:var(--sea);font-weight:600}
+nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
+.karte{position:relative;height:420px;overflow:hidden;background:#dfe7ec;touch-action:none;user-select:none;cursor:grab}.karte:active{cursor:grabbing}.k-tiles img{position:absolute;width:256px;height:256px;max-width:none}
+.k-pin{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0006;padding:0;cursor:pointer;font-size:13px;line-height:12px;text-indent:6px;white-space:nowrap}
+.k-pin.lauf,.bvdot.lauf{background:#2f7fd8}.k-pin.won,.bvdot.won{background:#22a35a}.k-pin.aus,.bvdot.aus{background:#8a5a2b}.k-pin.zu,.bvdot.zu{background:#a9b4bd}.k-pin:hover{transform:scale(1.25);z-index:3}
+.bvdot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px}
+.k-pop{position:absolute;z-index:5;transform:translate(-50%,calc(-100% - 16px));background:var(--card);color:var(--ink);border-radius:10px;box-shadow:0 4px 16px #0004;padding:10px 30px 10px 12px;min-width:200px;max-width:280px;cursor:auto;font-size:14px}
+.k-x{position:absolute;top:4px;right:4px;border:0;background:none;cursor:pointer;font-size:14px;color:var(--mut)}
+.k-zoom{position:absolute;top:10px;right:10px;display:grid;gap:4px;z-index:4}.k-zoom button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.k-attr{position:absolute;right:0;bottom:0;font-size:11px;background:#ffffffcc;color:#333;padding:1px 6px;z-index:4}.k-attr a{color:#333}.k-info{position:absolute;left:10px;bottom:10px;background:var(--card);padding:4px 10px;border-radius:8px;font-size:13px;z-index:4}
+@media(max-width:600px){.karte{height:300px}}
+.chat-wrap{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}.chat-nav{padding:10px;max-height:calc(100vh - 170px);overflow:auto}.chat-main{padding:0;overflow:hidden}
+.chat-h{margin:12px 6px 4px;text-transform:uppercase;letter-spacing:.04em;font-size:12px}.chat-k{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:9px 10px;cursor:pointer;color:var(--ink);font:inherit}
+.chat-k span:first-child{min-width:0;display:grid}.chat-k .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat-k:hover{background:var(--bg,#f3f6f9)}.chat-k.on{background:var(--sky)}.chat-k .n{background:var(--pink);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.chat-kopf{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}.chat-zurueck{display:none}
+.chat{display:flex;flex-direction:column}.chat-list{height:min(60vh,560px);overflow:auto;padding:14px 16px;background:light-dark(#eef3f7,#0f2233);display:flex;flex-direction:column;gap:6px}
+#mchat .chat-list{height:min(46vh,420px);border-radius:10px}
+.chat-m{max-width:78%;align-self:flex-start;background:var(--card);border-radius:12px 12px 12px 4px;padding:7px 11px;box-shadow:0 1px 1px #0001;overflow-wrap:anywhere}.chat-m.ich{align-self:flex-end;background:light-dark(#d9f0ff,#123a55);border-radius:12px 12px 4px 12px}
+.chat-von{font-size:12px;font-weight:700;color:var(--pink);margin-bottom:2px}.chat-zeit{font-size:11px;color:var(--mut);text-align:right;margin-top:2px}.chat-tag{align-self:center;font-size:12px;color:var(--mut);background:var(--card);border-radius:999px;padding:2px 10px;margin:6px 0}
+.chat-at{color:var(--sea)}.chat-ich{background:#ffe2ec;color:#8a0f3a;border-radius:4px;padding:0 3px}.chat-img{max-width:240px;max-height:200px;border-radius:8px;display:block;margin-top:4px}
+.chat-card{display:grid;margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:light-dark(#fff,#0a2540);text-decoration:none;color:var(--ink);font-weight:600}
+.chat-in{display:flex;gap:6px;align-items:flex-end;padding:10px;border-top:1px solid var(--line)}.chat-in textarea{flex:1;resize:none;min-height:42px;font-size:16px}.chat-link{padding:6px 12px;border-top:1px solid var(--line);font-size:14px}
+.v-chat .fab{display:none!important}.card.chat-main{padding:0!important}
+@media(max-width:800px){.chat-wrap{grid-template-columns:1fr}.chat-in textarea::placeholder{font-size:14px}.chat-wrap.offen .chat-nav{display:none}.chat-wrap:not(.offen) .chat-main{display:none}.chat-zurueck{display:inline-flex}.chat-list{height:calc(100dvh - 330px)}.chat-m{max-width:88%}}
+.subnav{display:flex;gap:6px;margin:0 0 16px;overflow-x:auto;padding-bottom:2px;position:static;height:auto;background:none;flex-direction:row}.subnav a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--card);font-size:14px;min-height:0}.subnav a.on{background:var(--sea);color:#fff;border-color:var(--sea);font-weight:600}.subnav a:hover{background:var(--sky)}.subnav a.on:hover{background:var(--sea)}nav a.on{background:var(--sky);color:var(--sea);font-weight:600}
 nav .n{font-size:13px;background:#ffffff22;border-radius:20px;padding:1px 8px}nav a.on .n{background:#0a254022}
 nav .foot{margin-top:auto;font-size:13px;color:#8aa6bf;padding:10px}
 main{padding:clamp(18px,3vw,40px);max-width:1240px;width:100%}
@@ -248,8 +271,21 @@ const overdue=d=>d.next_date&&d.next_date<today();
 /* SAL-05: spätestens 12 Wochen vor Lieferwunsch ohne gewonnenen Auftrag -> Anruf fällig */
 const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&(WON.includes(d.stage)||d.stage=="Kurz vor Abschluss"));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
-let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Meine Projekte",interessenten:"Interessenten",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+let frolle="",filtFirma="",nlOnly=false,rgrp="";
+/* Kontakte schnell filtern: Gruppe → Rollen (Partner-Status zählt bei Empfehler mit) */
+const RGRUPPEN=[["","Alle"],["privat","👤 Privatkunden",["Privatkunde"]],["hw","🔨 Handwerker",["Holzbaumeister / Zimmerer","Tischler","Handwerker","Montagepartner"]],["arch","📐 Architekten",["Architekt"]],["empf","⭐ Empfehler & Partner",["Empfehlungspartner","Showroompartner","Montagepartner"]],["firma","🏢 Firmen & Händler",["Händler","Bauträger","Generalunternehmer","Gewerbekunde"]],["lief","📦 Lieferanten",["Lieferant"]]];
+const inRgrp=(k,r)=>{if(!rgrp)return true;const g=RGRUPPEN.find(x=>x[0]==rgrp);return g[2].includes(k.rolle)||(rgrp=="empf"&&r&&r.typ=="Partner")||(rgrp=="empf"&&D.deals.some(d=>d.empfehler==k.id))};
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte"};
+/* Menü: wenige Hauptpunkte, darunter Reiter (alte Links bleiben gültig) */
+const GRUPPEN=[["arbeitsplatz","🏠","Mein Arbeitsplatz",["arbeitsplatz","aufgaben"]],["verkauf","📋","Laufende Projekte",["verkauf"]],["projekte","🗺️","Bauvorhaben",["projekte","mappe"]],
+ ["kunden","👥","Kontakte",["kunden","interessenten","empfehler","kontakte"]],["auftraege","📄","Angebote & Aufträge",["auftraege","kalkulator","angebot"]],["muster","📦","Musterversand",["muster"]],
+ ["produkte","🪵","Produkte",["produkte","preise","topprodukte"]],["chat","💬","Teamchat",["chat"]],["uebersicht","📊","Auswertung",["uebersicht","auswertung","produktion"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
+const TABNAME={arbeitsplatz:"Übersicht",aufgaben:"Alle Aufgaben",kunden:"Kontakte",interessenten:"Interessenten",empfehler:"Empfehler",kontakte:"Alle Firmen",auftraege:"Angebote & Aufträge",kalkulator:"Kalkulator",produkte:"Sortiment",preise:"Preisliste & Margen",topprodukte:"Top-Produkte",uebersicht:"Übersicht",auswertung:"Verlustgründe",produktion:"Produktion & Auslastung",einstellungen:"Einstellungen",team:"Team & Rollen"};
+const darfPreise=()=>isGF()||istGF()||rolesOf(meName()).includes("Buchhaltung");
+const tabOk=k=>!["angebot","mappe"].includes(k)&&!(k=="kontakte"&&!canSeeAll())&&!(["preise","topprodukte"].includes(k)&&!darfPreise())&&!(k=="preise"&&!SERVER);
+const gruppeVon=v=>GRUPPEN.find(g=>g[3].includes(v));
+function subnav(v){const g=gruppeVon(v);if(!g||["angebot","mappe"].includes(v))return "";const ts=g[3].filter(tabOk);if(ts.length<2)return "";
+ return `<nav class="subnav" aria-label="${esc(g[2])}">${ts.map(k=>`<a href="#${k}" class="${k==v?"on":""}">${esc(TABNAME[k]||VIEWS[k])}</a>`).join("")}</nav>`}
 let q="",filt="",atab="mine",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
@@ -260,9 +296,10 @@ function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.fir
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
-function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.filter(d=>!ZU.includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
- const fo=FIRMA&&firmaObj();
- document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>k!="angebot"&&k!="mappe"&&(k!="kontakte"||canSeeAll())&&(k!="preise"||SERVER)&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur||(cur=="angebot"&&k=="auftraege")||(cur=="mappe"&&k=="projekte")?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+function nav(){const cur=view();const cnt={verkauf:V.deals.filter(d=>!ZU.includes(d.stage)).length,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()).length,chat:CHAT_UNREAD||null};
+ const fo=FIRMA&&firmaObj();const g0=gruppeVon(cur);
+ const items=fo?GRUPPEN.filter(g=>g[0]!="uebersicht"||istGF()):[["firmen","🏢","Firmenübersicht",["firmen"]],["kontakte","👥","Alle Kontakte",["kontakte"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
+ document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+items.map(([k,ic,l,vs])=>`<a href="#${k}" class="${vs.includes(cur)||(!g0&&k==cur)?"on":""}${k=="einstellungen"?" nend":""}"><span>${ic} ${l}</span>${cnt[k]?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"arbeitsplatz";
@@ -285,13 +322,13 @@ uebersicht(){const open=V.deals.filter(d=>AKTIV.includes(d.stage));const won=V.d
  <div class="card"><h2>Pipeline</h2>${(()=>{const vals=AKTIV.map(s=>[s,V.deals.filter(d=>d.stage==s)]).filter(([,ds])=>ds.length);const mx=Math.max(1,...vals.map(([,ds])=>ds.reduce((a,d)=>a+d.wert,0)));
   return vals.map(([s,ds])=>{const v=ds.reduce((a,d)=>a+d.wert,0);return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:14px;gap:8px"><span>${s} <span class="note">(${ds.length})</span></span><span class="num">${eur(v)}</span></div><div style="height:8px;border-radius:4px;background:var(--line)"><div style="height:100%;width:${v/mx*100}%;background:var(--pink);border-radius:4px"></div></div></div>`}).join("")||'<p class="empty">Keine offenen Chancen.</p>'})()}<a href="#verkauf" class="note">Zum Board →</a></div></div>`},
 
-kunden(){const rows=V.kf.map(r=>({r,k:kunde(r.kunde)})).filter(x=>x.k&&(!filt||x.r.typ==filt)&&(!frolle||x.k.rolle==frolle)&&
+kunden(){const rows=V.kf.map(r=>({r,k:kunde(r.kunde)})).filter(x=>x.k&&(!filt||x.r.typ==filt)&&(!frolle||x.k.rolle==frolle)&&inRgrp(x.k,x.r)&&
   [x.k.firma,x.k.kontakt,x.k.ort,x.k.mail,x.r.kundennr].join(" ").toLowerCase().includes(q.toLowerCase())).sort((a,b)=>a.k.firma.localeCompare(b.k.firma));
  const fo=firmaObj();
- return head("Kunden",`Kundenliste von ${esc(fo?fo.name:"")}`,'<button class="btn p" data-new="kunde">+ Neuer Kunde</button>')+`<div class="tools"><input id="q" placeholder="Suchen nach Name, Person, Ort, Kundennummer …" value="${esc(q)}">
+ return head("Kontakte",`Alle Kontakte von ${esc(fo?fo.name:"")} – Kunden, Interessenten, Partner, Lieferanten`,'<button class="btn p" data-new="kunde">+ Neuer Kontakt</button>')+`<div class="tools" style="margin-bottom:8px">${RGRUPPEN.map(([k,l])=>`<button type="button" class="btn s ${k==rgrp?"p":""}" data-rgrp="${k}">${l}</button>`).join("")}</div><div class="tools"><input id="q" placeholder="Suchen nach Name, Person, Ort, Kundennummer …" value="${esc(q)}">
  <select id="filt"><option value="">Alle Status</option>${["Kunde","Interessent","Partner"].map(t=>`<option ${t==filt?"selected":""}>${t}</option>`).join("")}</select>
  <select id="frolle"><option value="">Alle Rollen</option>${ROLLEN.filter(Boolean).map(t=>`<option ${t==frolle?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
- <div class="card">${rows.length?`<table class="stack"><thead><tr><th>Kunde</th><th>Rolle</th><th>Ort</th><th>Status</th><th>Betreuer</th><th>Kunden-Nr.</th></tr></thead><tbody>${rows.map(({r,k})=>`<tr class="c" data-edit="kunde" data-id="${r.id}"><td><b>${esc(k.firma)}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"–")}</td><td>${esc(k.ort)}</td><td><span class="tag ${r.typ=="Kunde"?"ok":r.typ=="Interessent"?"pink":""}">${esc(r.typ)}</span></td><td>${esc(r.betreuer)}</td><td class="num" style="text-align:left">${esc(r.kundennr)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine Kunden in dieser Firma'+(q||filt||frolle?" für diese Suche":"")+'.</p>'}</div>
+ <div class="card">${rows.length?`<table class="stack"><thead><tr><th>Kontakt</th><th>Rolle</th><th>Ort</th><th>Status</th><th>Betreuer</th><th>Kunden-Nr.</th></tr></thead><tbody>${rows.map(({r,k})=>`<tr class="c" data-edit="kunde" data-id="${r.id}"><td><b>${esc(k.firma)}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"–")}</td><td>${esc(k.ort)}</td><td><span class="tag ${r.typ=="Kunde"?"ok":r.typ=="Interessent"?"pink":""}">${esc(r.typ)}</span></td><td>${esc(r.betreuer)}</td><td class="num" style="text-align:left">${esc(r.kundennr)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine Kontakte in dieser Firma'+(q||filt||frolle||rgrp?" für diese Suche":"")+'.</p>'}</div>
  <p class="note">Jede Firma hat ihre eigene Kundenliste mit eigener Kundennummer, Rechnungsadresse und Newsletter-Einwilligung. Die Kontaktdaten selbst (Name, Telefon, E-Mail) gibt es nur einmal${canSeeAll()?' – siehe <a href="#kontakte">Alle Kontakte</a>':""}.</p>`},
 
 kontakte(){if(!canSeeAll())return head("Alle Kontakte","Keine Berechtigung");
@@ -308,10 +345,21 @@ kontakte(){if(!canSeeAll())return head("Alle Kontakte","Keine Berechtigung");
  <div class="card"><h2>${rows.length} Kontakte · ${mails.length} E-Mail-Adressen mit Einwilligung</h2><p class="note">Für einen Newsletter nur Kontakte mit Einwilligung der <b>absendenden</b> Firma verwenden – deshalb oben „Kunde bei“ wählen und „nur mit Newsletter-Einwilligung“ anhaken. ✉ = Einwilligung liegt vor.</p>
  <button class="btn" id="copyMails" ${mails.length?"":"disabled"}>E-Mail-Adressen kopieren (${mails.length})</button></div>`},
 
-projekte(){const list=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauherr,p.architekt].join(" ").toLowerCase().includes(q.toLowerCase()));
- return head("Bauvorhaben","Projekte getrennt von Kontakt und Anfrage – mehrere Anfragen können zum selben Bauvorhaben gehören",'<button class="btn" data-pitch>⚡ 40-Sek-Pitch</button> <button class="btn p" data-new="projekt">+ Bauvorhaben</button>')+`<div class="tools"><input id="q" placeholder="Suchen nach Name, Ort, PLZ, Bauherr, Architekt …" value="${esc(q)}"></div>
- <div class="card">${list.length?`<table class="stack"><thead><tr><th>Bauvorhaben</th><th>Bauherr / Architekt</th><th>Anwendung</th><th class="num">Fläche</th><th>Lieferwunsch</th><th>Anfragen</th><th>Muster</th></tr></thead><tbody>${list.map(p=>{const ds=V.deals.filter(d=>d.projekt==p.id);const ms=V.muster.filter(m=>m.projekt==p.id);
-  return `<tr class="c" data-proj="${p.id}"><td><b>${esc(p.name)}</b><div class="note">${esc([p.plz,p.ort].filter(Boolean).join(" "))}${p.phase?" · "+esc(p.phase):""}</div></td><td>${esc(p.bauherr||"–")}${p.architekt?`<div class="note">${esc(p.architekt)}</div>`:""}${p.handwerker_id?`<div class="note">🔧 ${esc(kn(p.handwerker_id))}</div>`:p.kein_handwerker?'<div><span class="tag pink">🔧 Handwerker fehlt</span></div>':""}</td><td>${esc(p.anwendung||"")}</td><td class="num">${p.flaeche?num(p.flaeche)+" m²":""}</td><td>${fdate(p.lieferwunsch)}${callDue(p)?' <span class="tag pink">Anruf fällig</span>':""}</td><td>${ds.length}</td><td>${ms.length}</td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Bauvorhaben.</p>'}</div>`},
+projekte(){const alle=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauherr,p.architekt].join(" ").toLowerCase().includes(q.toLowerCase()));
+ const foto=BVF.has("foto");const sicht=p=>foto?fotoOffen(p):BVF.has(pStatus(p));const list=alle.filter(sicht);
+ const n=k=>alle.filter(p=>k=="foto"?fotoOffen(p):pStatus(p)==k).length;const zu=alle.filter(p=>pStatus(p)=="zu"&&!BVF.has("zu"));
+ const ohneGeo=list.filter(p=>p.geo=="nf");
+ const zeile=p=>{const ds=V.deals.filter(d=>d.projekt==p.id);const st=pStatus(p),cs=CHAT_ST["p:"+p.id];
+  return `<tr class="c" data-proj="${p.id}"><td><span class="bvdot ${st}"></span> <b>${esc(p.name)}</b>${st=="aus"?" "+fotoFahne(p):""}<div class="note">${esc([p.plz,p.ort].filter(Boolean).join(" "))}${p.phase?" · "+esc(p.phase):""}</div></td><td>${esc(p.bauherr||"–")}${p.architekt?`<div class="note">${esc(p.architekt)}</div>`:""}${p.handwerker_id?`<div class="note">🔧 ${esc(kn(p.handwerker_id))}</div>`:p.kein_handwerker?'<div><span class="tag pink">🔧 Handwerker fehlt</span></div>':""}</td><td>${esc(p.anwendung||"")}</td><td class="num">${p.flaeche?num(p.flaeche)+" m²":""}</td><td>${fdate(p.lieferwunsch)}${callDue(p)?' <span class="tag pink">Anruf fällig</span>':""}</td><td>${BVS[st][1]}${ds.length>1?` <span class="note">(${ds.length} Anfragen)</span>`:""}</td><td>${cs&&cs.neu?`<span class="tag pink">💬 ${cs.neu}</span>`:cs?"💬":""}</td></tr>`};
+ const tab=xs=>`<table class="stack"><thead><tr><th>Bauvorhaben</th><th>Bauherr / Architekt</th><th>Anwendung</th><th class="num">Fläche</th><th>Lieferwunsch</th><th>Stand</th><th></th></tr></thead><tbody>${xs.map(zeile).join("")}</tbody></table>`;
+ return head("Bauvorhaben","Alle Bauvorhaben auf der Karte – laufend, gewonnen, ausgeliefert",'<button class="btn" data-pitch>⚡ 40-Sek-Pitch</button> <button class="btn p" data-new="projekt">+ Bauvorhaben</button>')+
+ `<div class="tools" style="margin-bottom:8px">${["lauf","won","aus","zu"].map(k=>`<button type="button" class="btn s ${BVF.has(k)&&!foto?"p":""}" data-bvf="${k}"><span class="bvdot ${k}"></span> ${BVS[k][0]} (${n(k)})</button>`).join("")}<button type="button" class="btn s ${foto?"p":""}" data-bvf="foto">📷 Für den Fotografen (${n("foto")})</button></div>
+ ${foto?'<p class="note" style="margin:-2px 0 10px">Ausgelieferte Bauvorhaben, die noch nicht fotografiert sind (🚩). Lädt jemand ein Bild in die Projektmappe hoch, wird automatisch ✅ gesetzt. Vor dem Fotografieren die Foto-Erlaubnis des Bauherrn prüfen.</p>':""}
+ <div class="card" style="padding:0;overflow:hidden"><div id="bvkarte" class="karte"></div></div>
+ <div class="tools"><input id="q" placeholder="Suchen nach Name, Ort, PLZ, Bauherr, Architekt …" value="${esc(q)}"></div>
+ <div class="card">${list.length?tab(list):'<p class="empty">Keine Bauvorhaben für diese Auswahl.</p>'}
+ ${ohneGeo.length?`<p class="note">📍 Adresse nicht gefunden – nicht auf der Karte: ${ohneGeo.map(p=>esc(p.name)).join(", ")}. Adresse in der Projektmappe prüfen.</p>`:""}</div>
+ ${zu.length&&!foto?`<details class="card"><summary><b>Geschlossene Bauvorhaben (${zu.length})</b> <span class="note">– verloren oder über andere Anfrage; bleiben gespeichert</span></summary>${tab(zu)}</details>`:""}`},
 
 verkauf(){const w=ansichtWer(),alle=w=="*";const mine=d=>alle||d.betreuer==w;
  const ds=V.deals.filter(mine),act=ds.filter(d=>AKTIV.includes(d.stage)),kva=ds.filter(d=>d.stage=="Kurz vor Abschluss"),lauf=ds.filter(d=>WON.slice(0,3).includes(d.stage));
@@ -329,7 +377,7 @@ verkauf(){const w=ansichtWer(),alle=w=="*";const mine=d=>alle||d.betreuer==w;
    return `<div class="agrp"><button type="button" class="agh" data-phgrp="${esc(s)}"><span class="${s=="Kurz vor Abschluss"?"red":""}">${PH.indexOf(s)+1} · ${esc(s)}</span><span class="cnt">${xs.length} <span class="chev">${on?"▾":"▸"}</span></span></button>${on?`<div style="display:grid;gap:8px;padding-bottom:10px">${xs.map(card).join("")}</div>`:""}</div>`}).join("")||'<p class="empty">Keine laufenden Projekte.</p>'}</div>`
   :`<div class="board phasen" style="grid-template-columns:repeat(${PH.length},minmax(200px,1fr))">${PH.map((s,i)=>{const xs=sortPh(s,ds.filter(d=>d.stage==s));
    return `<div class="col ${s=="Kurz vor Abschluss"?"kva":""} ${i==4?"auftrag":""}" data-stage="${s}"><h3><span>${i+1} · ${s}</span><span class="note">${xs.length?eur(xs.reduce((a,d)=>a+(d.wert||0),0)):""}</span></h3><div class="note" style="margin:-4px 0 6px">${PHASE_INFO[s]||""}</div>${xs.map(card).join("")||'<p class="note" style="padding:6px">leer</p>'}</div>`}).join("")}</div>`;
- return head("Meine Projekte",innerWidth<=700?"":"Verkauf (1–4) von Hand schieben, Auftrag (5–8) folgt den Belegen",
+ return head("Laufende Projekte",innerWidth<=700?"":"Verkauf (1–4) von Hand schieben, Auftrag (5–8) folgt den Belegen",
   `<span class="tools" style="margin:0">${ansichtSel()}<button class="btn nomob" data-pitch>⚡ Pitch</button></span>`)+`<div class="kpis">
  <div class="kpi"><div class="v">${eur(act.reduce((a,d)=>a+(d.wert||0),0))}</div><div class="l">im Verkauf (${act.length})</div></div>
  <div class="kpi"><div class="v">${eur(kva.reduce((a,d)=>a+(d.wert||0),0))}</div><div class="l">kurz vor Abschluss (${kva.length})</div></div>
@@ -571,7 +619,7 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  ${abtEin.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>${alle?"Abteilungs-Eingang":me==meName()?"In deiner Abteilung":"In der Abteilung von "+esc(me.split(" ")[0])} – bitte übernehmen oder zuweisen <span class="tag pink">${abtEin.length}</span></h2><ul class="list">${abtEin.map(a=>`<li><span>${themaTag(a.thema)}<span class="tag">🏢 ${esc(a.wer)}</span> <b>${esc(a.t)}</b>${a.von?` <span class="note">· von ${esc(a.von)}</span>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul></div>`:""}
  ${ueb.length?block("Neu an dich übergeben",ueb,"","pink"):""}
  <div class="grid2"><div>
- <div class="card"><h2>Deine Aufgaben <a class="note" href="#aufgaben" style="font-weight:400;float:right">Alle Aufgaben${spaeterN?" ("+spaeterN+" später)":""} →</a></h2>${ueber.length+heute.length+morgen.length?[["Überfällig",ueber,1],["Heute",heute],["Morgen",morgen]].filter(x=>x[1].length).map(([l,arr,red])=>`<div class="note" style="margin:10px 0 2px;${red?"color:var(--pink);font-weight:600":"font-weight:600;color:var(--ink)"}">${l} · ${arr.length}</div><ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`).join(""):'<p class="empty">Für heute und morgen nichts offen.</p>'}</div>
+ <div class="card"><h2>Deine Aufgaben <a class="btn s" href="#aufgaben" style="float:right;font-weight:600">📋 Alle Aufgaben öffnen${spaeterN?" ("+spaeterN+" später)":""}</a></h2>${ueber.length+heute.length+morgen.length?[["Überfällig",ueber,1],["Heute",heute],["Morgen",morgen]].filter(x=>x[1].length).map(([l,arr,red])=>`<div class="note" style="margin:10px 0 2px;${red?"color:var(--pink);font-weight:600":"font-weight:600;color:var(--ink)"}">${l} · ${arr.length}</div><ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`).join(""):'<p class="empty">Für heute und morgen nichts offen.</p>'}</div>
  </div><div>
  <div class="card"><h2>Rückrufe & nächste Aktionen fällig${ruck.length?` <span class="tag pink">${ruck.length}</span>`:""}</h2>${ruck.length?`<ul class="list">${ruck.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.next_action||"Nachfassen")}</b> · ${esc(d.titel)}<div class="note">${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</div></span><span class="who">${d.next_date<t?'<span class="tag pink">überfällig</span> ':""}${fdate(d.next_date)} <button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px" title="Anruf erfassen">📞</button> <button type="button" class="btn s" data-akq="erledigt" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Erledigt">✓</button> <button type="button" class="btn s" data-akq="nicht" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Nicht erledigt">✗</button></span></li>`).join("")}</ul>`:'<p class="empty">Keine fälligen Rückrufe.</p>'}
   <p class="note" style="margin:8px 0 0">${deals.length} aktive Chancen in deiner Verantwortung · <a href="#verkauf">alle ansehen →</a></p></div>
@@ -618,12 +666,13 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
   `<span class="tools" style="margin:0"><a class="btn" href="#projekte">← Liste</a><button class="btn p" data-pedit="${p.id}">Bearbeiten</button></span>`)+
  (aus>=2?`<div class="card" style="border-left:6px solid var(--pink)"><b>Ausschreibung läuft vermutlich:</b> ${aus} Handwerker haben in den letzten 45 Tagen angefragt. Keine zusätzlichen Muster nötig – Angebot auf Basis der Projektdaten erstellen.</div>`:"")+
  (ms.length?`<div class="card">${musterHint(p.id,0)}</div>`:"")+
- `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
+ `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Stand",BVS[pStatus(p)][1])}${pStatus(p)=="aus"?row("Referenzfoto",fotoFahne(p)+` <button type="button" class="btn s" data-foto="${p.id}" data-an="${p.foto_status=="fotografiert"?0:1}">${p.foto_status=="fotografiert"?"zurücksetzen":"✅ fotografiert"}</button>`):""}${row("Foto-Erlaubnis",esc((FOTO_ERL.find(x=>x[0]==(p.foto_erlaubnis||""))||[])[1]))}${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
   ${row("Gewähltes Produkt",esc(p.produkt||""))}${row("Profil",esc(p.profil||""))}${row("Breite × Stärke",p.masse?esc(p.masse)+" mm":"")}${row("Fläche",p.flaeche?num(p.flaeche)+" m²":"")}${schaetzHtml(p)}
   ${row("Entscheidung erwartet",p.entscheidung?fdate(p.entscheidung):"")}${row("Lieferwunsch",p.lieferwunsch?fdate(p.lieferwunsch):"")}${row("Fachberater",esc(p.fachberater||""))}
   ${p.notiz?`<p style="white-space:pre-wrap;margin-top:10px">${esc(p.notiz)}</p>`:""}
   ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
  <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
+ <div class="card"><h2>💬 Projekt-Chat <span class="note" style="font-weight:400">– alle im Team können hier schreiben</span></h2><div id="mchat"></div></div>
  <div class="card"><h2>Aufgabenverlauf</h2><div id="mtverl"></div></div>
  <div class="card"><h2>Beteiligte & Anfragen (${ds.length})</h2>${ds.length?`<table class="stack"><thead><tr><th>Wer</th><th>Rolle</th><th>Kontakt</th><th>Anfrage</th><th>Stand</th><th>Fachberater</th><th></th></tr></thead><tbody>${ds.map(d=>{const k=kunde(d.kunde)||{};return `<tr class="c" data-edit="deal" data-id="${d.id}"><td><b>${esc(kn(d.kunde))}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"")}</td><td class="note">${esc([k.tel,k.mail].filter(Boolean).join(" · "))}</td><td>${fdate((d.created||"").slice(0,10))}${empfName(d)?`<div class="note">★ über ${esc(empfName(d))}</div>`:""}</td><td><span class="tag">${esc(d.stage)}</span></td><td>${esc((d.betreuer||"").split(" ")[0])}</td><td><button type="button" class="btn s" data-quickcall="${d.id}">📞</button></td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Anfragen.</p>'}</div>
  <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
@@ -702,6 +751,11 @@ function editTeam(n){const t=S.team[n]||(S.team[n]={roles:[],marken:[]});openDlg
  t.login=val(f,"login");t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if(b){atab=b.dataset.atab;render();return}
+ const rg=e.target.closest("[data-rgrp]");if(rg){rgrp=rg.dataset.rgrp;render();return}
+ const tz=e.target.closest("[data-topz]");if(tz){TOPZ=tz.dataset.topz;render();return}
+ const ck=e.target.closest("[data-ck]");if(ck){CHAT_K=ck.dataset.ck;render();return}
+ const bv=e.target.closest("[data-bvf]");if(bv){const k=bv.dataset.bvf;if(k=="foto"){BVF=BVF.has("foto")?new Set(["lauf","won","aus"]):new Set(["foto"])}else{BVF.delete("foto");BVF.has(k)?BVF.delete(k):BVF.add(k);if(!BVF.size)BVF.add(k)}render();return}
+ const ff=e.target.closest("[data-foto]");if(ff){const P=projekt(+ff.dataset.foto);const an=ff.dataset.an=="1";store("projekte",{...P,foto_status:an?"fotografiert":"",foto_am:an?today():""},an?"Als fotografiert markiert ✅":"Foto-Fahne zurückgesetzt 🚩");return}
  const zp=e.target.closest("[data-zuprojekt]");if(zp){const ta=D.aufgaben.find(a=>a.id==+zp.dataset.zuauf);pitchMitKontakt(+zp.dataset.zuprojekt,"projekt",ta?ta.notiz:"");return}
  if(e.target.closest("[data-pitchint]")){pitchMitKontakt(0,"interesse");return}
  const ph=e.target.closest("[data-phgrp]");if(ph){const k="ph_"+ph.dataset.phgrp,o=aOffen();const on=o.has(k)||(!o.has("x_"+k)&&["Kurz vor Abschluss","Neue Anfrage"].includes(ph.dataset.phgrp));
@@ -834,6 +888,7 @@ async function plLoad(force){if(!SERVER)return;try{
 }catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 const plKey=r=>`${r.holz} · ${r.ausfuehrung} · ${r.seite} ${r.profil} · ${r.breite}×${r.staerke}`;
 R.preise=function(){
+ if(!darfPreise())return head("Preisliste & Margen","Nur für Geschäftsführung und Buchhaltung.");
  if(!SERVER)return head("Preisliste","Nur in der Online-Version mit Anmeldung.");
  if(!KAT){loadKat().then(render);return head("Preisliste","Lade …")}
  const gf=isGF()&&KAT.gf;if(!gf)ptab="vk";
@@ -938,6 +993,19 @@ async function saveOffer(msg,quiet){if(!OFFER)return false;if(!OFFER.kunde){oSta
  catch(e){oState="";if(e.message!="login")toast("⚠ "+e.message);render();return false}}
 const oAuto=()=>{clearTimeout(oTimer);oState="Änderungen …";oTimer=setTimeout(()=>saveOffer(),700)};
 
+/* ---- Top-Produkte: was wird angefragt, was gewonnen, was bringt Umsatz (nur GF/Buchhaltung) ---- */
+let TOPZ="jahr";
+R.topprodukte=function(){if(!darfPreise())return head("Top-Produkte","Nur für Geschäftsführung und Buchhaltung.");
+ const jahr=today().slice(0,4),ab=TOPZ=="jahr"?jahr+"-01-01":TOPZ=="12m"?addDays(today(),-365):"";
+ const ds=V.deals.filter(d=>(d.produkt||"").trim()&&(!ab||(d.created||d.geschlossen_am||"9999")>=ab));const M={};
+ for(const d of ds){const ps=[...new Set(d.produkt.split(/\s*,\s*/).filter(Boolean))];const won=WON.includes(d.stage),lost=["Verloren","Über andere Anfrage"].includes(d.stage);
+  for(const p of ps){const x=M[p]||(M[p]={p,anf:0,won:0,lost:0,m2:0,umsatz:0});x.anf++;if(won){x.won++;x.m2+=(+d.m2||0)/ps.length;x.umsatz+=(+d.wert||0)/ps.length}if(lost)x.lost++}}
+ const rows=Object.values(M).sort((a,b)=>b.umsatz-a.umsatz||b.won-a.won||b.anf-a.anf);const ges=rows.reduce((a,x)=>a+x.umsatz,0);
+ const quote=x=>x.won+x.lost?Math.round(100*x.won/(x.won+x.lost))+" %":"–";
+ return head("Top-Produkte","Welche Produkte werden angefragt, gewonnen und bringen Umsatz")+`<div class="tools">${[["jahr","Dieses Jahr"],["12m","Letzte 12 Monate"],["alle","Gesamt"]].map(([k,l])=>`<button type="button" class="btn s ${k==TOPZ?"p":""}" data-topz="${k}">${l}</button>`).join("")}</div>
+ <div class="card">${rows.length?`<table class="stack"><thead><tr><th>#</th><th>Produkt</th><th class="num">Anfragen</th><th class="num">gewonnen</th><th class="num">Abschlussquote</th><th class="num">m² gewonnen</th><th class="num">Umsatz</th><th class="num">Ø €/m²</th><th class="num">Anteil</th></tr></thead><tbody>
+  ${rows.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.p)}</b></td><td class="num">${x.anf}</td><td class="num">${x.won}</td><td class="num">${quote(x)}</td><td class="num">${Math.round(x.m2).toLocaleString("de-AT")}</td><td class="num"><b>${eur(x.umsatz)}</b></td><td class="num">${x.m2?eur2(x.umsatz/x.m2):"–"}</td><td class="num">${ges?Math.round(100*x.umsatz/ges)+" %":"–"}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Noch keine Anfragen mit Produkt in diesem Zeitraum.</p>'}</div>
+ <p class="note">Grundlage: Anfragen in „Laufende Projekte“. Gewonnen = ab Phase „AB gesendet“. Hat eine Anfrage mehrere Produkte, werden m² und Umsatz zu gleichen Teilen aufgeteilt. Deckungsbeitrag je Produkt kommt mit der sevDesk-Anbindung (tatsächliche Rechnungen).</p>`};
 R.auftraege=function(){const list=V.auftraege.slice().sort((a,b)=>(b.datum||"").localeCompare(a.datum||"")||b.id-a.id);
  return head("Angebote & Aufträge","Angebote mit Kalkulation, Alternativen und 30 Tagen Gültigkeit",'<button class="btn p" data-onew>+ Neues Angebot</button>')+`<div class="card">${list.length?`<table class="stack"><thead><tr><th>Nummer</th><th>Kunde</th><th>Bauvorhaben</th><th>Datum</th><th>Gültig bis</th><th>Status</th><th class="num">Netto</th></tr></thead><tbody>${list.map(o=>{const st=oExpired(o)?"Abgelaufen":o.status;const lock=o.pos.some(p=>p.gesperrt);
   return `<tr class="c" data-oopen="${o.id}"><td><b>${esc(o.nr)}</b></td><td>${esc(kn(o.kunde))}</td><td>${o.projekt&&projekt(o.projekt)?esc(projekt(o.projekt).name):"–"}</td><td>${fdate(o.datum)}</td><td>${fdate(o.gueltig_bis)}${oSoon(o)?' <span class="tag pink">läuft bald ab</span>':""}</td>
@@ -1082,13 +1150,127 @@ function toOffer(){const drafts=V.auftraege.filter(a=>a.status=="Entwurf");
 
 function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","kontakte","einstellungen"].includes(v))v="firmen";scope();
  const ae=document.activeElement,key=ae&&ae.closest&&ae.closest("main")?(ae.dataset.k?`[data-k="${ae.dataset.k}"]`:ae.id?"#"+ae.id:null):null;let pos=null;try{pos=ae.selectionStart}catch(e){}
- document.body.classList.toggle("nofirma",!FIRMA);document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
+ document.body.classList.toggle("nofirma",!FIRMA);document.body.classList.toggle("v-chat",v=="chat");document.getElementById("main").innerHTML=subnav(v)+R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
  if(v=="angebot"&&OFFER){const ok=document.getElementById("okp");const ed=oEditable(OFFER);
   if(ok)kpWire(ok,{name:"okunde",label:"Kunde",fix:!ed,proj:'[data-o="projekt"]',onPick:id=>{if(OFFER.kunde==id)return;OFFER.kunde=id;if(!OFFER.id){const n=newOffer(id);OFFER.gruppe=n.gruppe}oAuto();render()}})}
  if(v=="aufgaben"){const q=document.getElementById("aq");if(q){q.oninput=()=>{AT.q=q.value;const pos=q.selectionStart;render();const n=document.getElementById("aq");n.focus();n.setSelectionRange(pos,pos)}}
   const tm=document.getElementById("ateam");if(tm)tm.onchange=()=>{AT.team=tm.value;render()}}
- if(v=="mappe"&&MAPPE){const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
+ if(v=="projekte")bvKarte();
+ CHAT_BOX=null;if(v=="chat"){chatListe();const cb=document.getElementById("chatbox");if(cb&&CHAT_K)chatBox(CHAT_K,cb)}
+ if(v=="mappe"&&MAPPE){const mc=document.getElementById("mchat");if(mc)chatBox("p:"+MAPPE,mc);const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
+
+
+/* ===================== Teamchat: Direktnachrichten + Projekt-Chat (wie eine WhatsApp-Gruppe je Bauvorhaben) ===================== */
+let CHAT_UNREAD=0,CHAT_ST={},CHAT_ME=0,CHAT_USERS=null,CHAT_K="",CHAT_LINK=null;const CHATM={};let CHAT_BOX=null;
+const dmKanal=uid=>"dm:"+Math.min(uid,CHAT_ME)+"-"+Math.max(uid,CHAT_ME);
+const kanalName=k=>{if(k.startsWith("p:")){const pr=projekt(+k.slice(2));return pr?"🏠 "+pr.name:"🏠 Bauvorhaben"}
+ const [a,b]=k.slice(3).split("-").map(Number);const o=a==CHAT_ME?b:a;return "👤 "+((CHAT_USERS||[]).find(u=>u.id==o)?.name||"Kollege")};
+async function chatPoll(){if(!SERVER||document.hidden)return;try{const r=await api("chat_status");CHAT_ME=r.me;const alt=CHAT_ST;CHAT_ST=r.kanaele||{};
+ CHAT_UNREAD=Object.values(CHAT_ST).reduce((a,x)=>a+x.neu,0);nav();
+ if(CHAT_BOX&&CHAT_ST[CHAT_BOX.k]&&CHAT_ST[CHAT_BOX.k].last_id>((CHATM[CHAT_BOX.k]||[]).at(-1)?.id||0))chatLaden(CHAT_BOX.k).then(()=>{chatZeichnen();if(view()=="chat")chatListe()});
+ else if(view()=="chat"&&JSON.stringify(alt)!=JSON.stringify(CHAT_ST))chatListe()}catch(e){}}
+async function chatLaden(k){const alt=CHATM[k]||[];const neu=await api("chat&k="+encodeURIComponent(k)+"&since="+(alt.at(-1)?.id||0));CHATM[k]=[...alt,...neu];
+ if(CHAT_ST[k]){CHAT_ST[k].neu=0;CHAT_UNREAD=Object.values(CHAT_ST).reduce((a,x)=>a+x.neu,0);nav()}}
+const chatText=t=>esc(t).replace(/(^|\s)(@[\wÄÖÜäöüß.-]+(?: [A-ZÄÖÜ][\wäöüß-]+)?)/g,(m,a,b)=>{const n=b.slice(1).toLowerCase();const ich=(ME?.name||"").toLowerCase();
+ return `${a}<b class="${ich&&(ich.startsWith(n)||n.startsWith(ich.split(" ")[0]))?"chat-ich":"chat-at"}">${b}</b>`}).replace(/\n/g,"<br>");
+function chatLinkHtml(m){if(!m.link_ent)return "";const id=m.link_id;
+ if(m.link_ent=="projekte"){const x=projekt(id);return `<a href="#" class="chat-card" data-proj="${id}">🏠 ${esc(x?x.name:"Bauvorhaben")}${x?`<span class="note">${esc([x.plz,x.ort].filter(Boolean).join(" "))}</span>`:""}</a>`}
+ if(m.link_ent=="kunden")return `<a href="#" class="chat-card" data-kontakt="${id}">👤 ${esc(kn(id)||"Kontakt")}</a>`;
+ if(m.link_ent=="auftraege"){const o=D.auftraege.find(x=>x.id==id);return `<a href="#" class="chat-card" data-oopen="${id}">📄 ${esc(o?o.nr+" · "+kn(o.kunde):"Angebot")}</a>`}
+ if(m.link_ent=="deals"){const d=D.deals.find(x=>x.id==id);return `<a href="#" class="chat-card" data-edit="deal" data-id="${id}">📋 ${esc(d?d.titel:"Anfrage")}</a>`}return ""}
+function chatMsgHtml(m,prev){const ich=m.uid==CHAT_ME;const tag=(m.am||"").slice(0,10),ptag=(prev?.am||"").slice(0,10);
+ const f=m.datei;const fh=f?(f.mime.startsWith("image/")&&!/hei[cf]/.test(f.mime)?`<a href="api.php?a=file&id=${f.id}" target="_blank" rel="noopener"><img class="chat-img" src="api.php?a=file&id=${f.id}" alt="${esc(f.name)}" loading="lazy"></a>`:`<a href="api.php?a=file&id=${f.id}&dl=1">📎 ${esc(f.name)}</a>`):"";
+ return `${tag!=ptag?`<div class="chat-tag">${fdate(tag)}</div>`:""}<div class="chat-m ${ich?"ich":""}">${!ich&&(prev?.uid!=m.uid||tag!=ptag)?`<div class="chat-von">${esc(m.von)}</div>`:""}${m.text?`<div>${chatText(m.text)}</div>`:""}${fh}${chatLinkHtml(m)}<div class="chat-zeit">${fdt(m.am).slice(-5)}</div></div>`}
+/** Chat-Fenster in ein Element setzen (Teamchat-Seite oder Projektmappe) */
+function chatBox(k,el,o){o=o||{};if(!SERVER){el.innerHTML='<p class="note">Der Chat funktioniert nur in der Online-Version mit Anmeldung.</p>';return}
+ CHAT_BOX={k,el,o};const proj=k.startsWith("p:");
+ el.innerHTML=`<div class="chat"><div class="chat-list" data-clist><p class="note">Lade …</p></div>
+  <div class="chat-link" data-clink style="display:none"></div>
+  <div class="chat-in"><textarea rows="1" data-ctext placeholder="Nachricht … (@Name)"></textarea>
+  <button type="button" class="btn s" data-cl title="Projekt, Kontakt oder Angebot verlinken">🔗</button>${proj?`<label class="btn s" title="Foto oder Datei anhängen" style="margin:0">📎<input type="file" data-cfile hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.dwg"></label>`:""}<button type="button" class="btn p" data-csend>Senden</button></div></div>`;
+ const ta=el.querySelector("[data-ctext]");CHAT_LINK=null;
+ const senden=async(extra)=>{const text=ta.value.trim();if(!text&&!CHAT_LINK&&!extra)return;const b={k,text,...(CHAT_LINK||{}),...(extra||{})};
+  try{await api("chat_send",b);ta.value="";ta.style.height="";CHAT_LINK=null;el.querySelector("[data-clink]").style.display="none";await chatLaden(k);chatZeichnen();ta.focus()}catch(e){toast("⚠ "+e.message)}};
+ ta.addEventListener("keydown",e=>{if(e.key=="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();senden()}});
+ ta.addEventListener("input",()=>{ta.style.height="";ta.style.height=Math.min(140,ta.scrollHeight)+"px"});
+ el.querySelector("[data-csend]").onclick=()=>senden();
+ el.querySelector("[data-cl]").onclick=()=>chatLinkWahl(l=>{CHAT_LINK=l;const c=el.querySelector("[data-clink]");c.style.display="";c.innerHTML=`🔗 ${esc(l.label)} <button type="button" class="btn s" data-clx>✕</button>`;c.querySelector("[data-clx]").onclick=()=>{CHAT_LINK=null;c.style.display="none"};ta.focus()});
+ const fi=el.querySelector("[data-cfile]");if(fi)fi.onchange=async()=>{const file=fi.files[0];if(!file)return;toast("Lade hoch …");
+  try{await hochladen("projekte",+k.slice(2),file);const d=D.dateien.at(-1);await senden({datei_id:d.id});render()}catch(e){toast("⚠ "+e.message)}fi.value=""};
+ chatZeichnen();chatLaden(k).then(chatZeichnen).catch(e=>{el.querySelector("[data-clist]").innerHTML=`<p class="note">⚠ ${esc(e.message)}</p>`})}
+function chatZeichnen(){if(!CHAT_BOX||!document.body.contains(CHAT_BOX.el))return;const l=CHAT_BOX.el.querySelector("[data-clist]");if(!l)return;const ms=CHATM[CHAT_BOX.k];if(!ms)return;
+ const unten=l.scrollHeight-l.scrollTop-l.clientHeight<60||!l.dataset.n;
+ l.innerHTML=ms.length?ms.map((m,i)=>chatMsgHtml(m,ms[i-1])).join(""):`<p class="note" style="text-align:center;margin:30px 0">${CHAT_BOX.k.startsWith("p:")?"Noch keine Nachrichten zu diesem Bauvorhaben. Alles, was hier geschrieben wird, bleibt in der Projektmappe sichtbar.":"Noch keine Nachrichten. Schreib die erste!"}</p>`;
+ l.dataset.n=ms.length;if(unten)l.scrollTop=l.scrollHeight}
+/** Auswahl: was soll verlinkt werden? */
+function chatLinkWahl(cb){const opts=[...V.projekte.map(x=>["projekte",x.id,"🏠 "+x.name+(x.ort?" ("+x.ort+")":"")]),...V.kf.map(r=>kunde(r.kunde)).filter(Boolean).map(k=>["kunden",k.id,"👤 "+k.firma]),
+  ...V.auftraege.map(o=>["auftraege",o.id,"📄 "+o.nr+" · "+kn(o.kunde)])];
+ openDlg(`<h2>🔗 Verlinken</h2><p class="note" style="margin-top:-8px">Bauvorhaben, Kontakt oder Angebot suchen – im Chat erscheint ein anklickbares Kärtchen.</p><input data-lq placeholder="Name, Ort oder Nummer …" autocomplete="off" style="width:100%"><div data-lres style="max-height:50vh;overflow:auto;margin-top:8px"></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button></div>`,()=>{});
+ const f=dlg.querySelector("form"),qi=f.querySelector("[data-lq]"),res=f.querySelector("[data-lres]");
+ const zeig=()=>{const t=qi.value.toLowerCase();const xs=opts.filter(o=>o[2].toLowerCase().includes(t)).slice(0,40);
+  res.innerHTML=xs.length?xs.map(o=>`<button type="button" class="btn" data-lp="${o[0]}:${o[1]}" style="display:block;width:100%;text-align:left;margin:4px 0">${esc(o[2])}</button>`).join(""):'<p class="note">Nichts gefunden.</p>'};
+ res.onclick=e=>{const b=e.target.closest("[data-lp]");if(!b)return;const [ent,id]=b.dataset.lp.split(":");const o=opts.find(x=>x[0]==ent&&x[1]==+id);dlg.close();cb({link_ent:ent,link_id:+id,label:o[2]})};
+ qi.oninput=zeig;zeig();qi.focus()}
+function chatListe(){const el=document.getElementById("chatnav");if(!el)return;const us=(CHAT_USERS||[]).filter(u=>u.id!=CHAT_ME);
+ const zeile=(k,titel)=>{const st=CHAT_ST[k];return `<button type="button" class="chat-k ${k==CHAT_K?"on":""}" data-ck="${esc(k)}"><span><b>${esc(titel)}</b>${st?`<span class="note">${esc(st.von?st.von.split(" ")[0]+": ":"")}${esc(st.text||"📎")}</span>`:""}</span>${st&&st.neu?`<span class="n">${st.neu}</span>`:""}</button>`};
+ const ps=Object.keys(CHAT_ST).filter(k=>k.startsWith("p:")&&projekt(+k.slice(2))).sort((a,b)=>(CHAT_ST[b].neu>0)-(CHAT_ST[a].neu>0)||CHAT_ST[b].last_id-CHAT_ST[a].last_id);
+ el.innerHTML=`<div class="note chat-h">Direktnachrichten</div>${us.length?us.map(u=>zeile(dmKanal(u.id),u.name)).join(""):'<p class="note">Noch keine weiteren Benutzer mit Login.</p>'}
+  <div class="note chat-h">Projekt-Chats</div>${ps.length?ps.map(k=>zeile(k,kanalName(k).slice(3))).join(""):'<p class="note">Noch keine. Einen Projekt-Chat startest du in der Projektmappe eines Bauvorhabens.</p>'}`}
+R.chat=function(){if(!SERVER)return head("Teamchat","Nur in der Online-Version mit Anmeldung.");
+ if(!CHAT_USERS){Promise.all([api("chat_users"),chatPoll()]).then(([u])=>{CHAT_USERS=u;render()}).catch(()=>{});return head("Teamchat","Lade …")}
+ return head("Teamchat","Direktnachrichten im Team · Projekt-Chats bleiben in der Projektmappe")+`<div class="chat-wrap ${CHAT_K?"offen":""}"><div class="card chat-nav" id="chatnav"></div>
+  <div class="card chat-main">${CHAT_K?`<div class="chat-kopf"><button type="button" class="btn s chat-zurueck" data-ck="">←</button><b>${esc(kanalName(CHAT_K))}</b>${CHAT_K.startsWith("p:")?`<a href="#" class="note" data-proj="${CHAT_K.slice(2)}" style="margin-left:auto">Projektmappe öffnen →</a>`:""}</div><div id="chatbox"></div>`:'<p class="empty">Links eine Person oder einen Projekt-Chat wählen.</p>'}</div></div>`};
+
+
+/* ===================== Bauvorhaben: Status, Foto-Fahne, Karte (OpenStreetMap) ===================== */
+const BVS={lauf:["Laufende Anfragen","🔵 Laufend"],won:["Gewonnen","🟢 Gewonnen"],aus:["Ausgeliefert","🟤 Ausgeliefert"],zu:["Geschlossen","⚪ Geschlossen"]};
+const FOTO_ERL=[["","– offen –"],["ja","✓ Ja, erlaubt"],["angefragt","Angefragt"],["nein","✗ Nein"]];
+let BVF=new Set(["lauf","won","aus"]);
+function pStatus(p){const ds=V.deals.filter(d=>d.projekt==p.id);
+ if(ds.some(d=>["In Auslieferung","Abgeschlossen"].includes(d.stage)))return "aus";if(ds.some(d=>["AB gesendet","In Produktion"].includes(d.stage)))return "won";
+ if(!ds.length||ds.some(d=>AKTIV.includes(d.stage)||d.stage=="Verschoben"))return "lauf";return "zu"}
+const fotoOffen=p=>pStatus(p)=="aus"&&p.foto_status!="fotografiert";
+const fotoFahne=p=>p.foto_status=="fotografiert"?`<span class="tag ok" title="fotografiert ${fdate(p.foto_am)}">✅ fotografiert</span>`:'<span class="tag pink">🚩 noch nicht fotografiert</span>';
+/* Kleine eigene Karte (Web-Mercator, Kacheln von OpenStreetMap): ziehen, Mausrad/± zoomen, Zwei-Finger-Zoom, Punkte mit Kärtchen */
+const T=256,lon2x=(l,z)=>(l+180)/360*T*2**z,lat2y=(b,z)=>{const r=b*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*T*2**z};
+const x2lon=(x,z)=>x/(T*2**z)*360-180,y2lat=(y,z)=>{const n=Math.PI-2*Math.PI*y/(T*2**z);return 180/Math.PI*Math.atan(.5*(Math.exp(n)-Math.exp(-n)))};
+function karte(el,punkte){if(!el)return;el.innerHTML=`<div class="k-tiles"></div><div class="k-pins"></div><div class="k-pop" hidden></div><div class="k-zoom"><button type="button" data-kz="1" aria-label="Hineinzoomen">+</button><button type="button" data-kz="-1" aria-label="Herauszoomen">−</button></div><div class="k-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>`;
+ const tl=el.querySelector(".k-tiles"),pl=el.querySelector(".k-pins"),pop=el.querySelector(".k-pop");const W=()=>el.clientWidth,H=()=>el.clientHeight;
+ let z=7,cx=lon2x(13.6,7),cy=lat2y(47.6,7);const mit=punkte.filter(p=>p.lat!=null);
+ if(mit.length){const la=mit.map(p=>p.lat),lo=mit.map(p=>p.lng);for(z=14;z>4;z--){const w=lon2x(Math.max(...lo),z)-lon2x(Math.min(...lo),z),h=lat2y(Math.min(...la),z)-lat2y(Math.max(...la),z);if(w<W()-80&&h<H()-80)break}
+  cx=(lon2x(Math.max(...lo),z)+lon2x(Math.min(...lo),z))/2;cy=(lat2y(Math.min(...la),z)+lat2y(Math.max(...la),z))/2}
+ const zeichne=()=>{const w=W(),h=H(),x0=cx-w/2,y0=cy-h/2,n=2**z;let html="";
+  for(let tx=Math.floor(x0/T);tx<=Math.floor((x0+w)/T);tx++)for(let ty=Math.floor(y0/T);ty<=Math.floor((y0+h)/T);ty++){if(ty<0||ty>=n)continue;const wx=((tx%n)+n)%n;
+   html+=`<img src="https://tile.openstreetmap.org/${z}/${wx}/${ty}.png" referrerpolicy="strict-origin-when-cross-origin" alt="" draggable="false" onerror="this.style.visibility='hidden'" style="left:${Math.round(tx*T-x0)}px;top:${Math.round(ty*T-y0)}px">`}
+  tl.innerHTML=html;pl.innerHTML=mit.map((p,i)=>`<button type="button" class="k-pin ${p.farbe}" data-ki="${i}" title="${esc(p.titel)}" style="left:${Math.round(lon2x(p.lng,z)-x0)}px;top:${Math.round(lat2y(p.lat,z)-y0)}px">${p.flag||""}</button>`).join("");
+  if(pop.dataset.i!=null&&!pop.hidden){const p=mit[+pop.dataset.i];pop.style.left=Math.round(lon2x(p.lng,z)-x0)+"px";pop.style.top=Math.round(lat2y(p.lat,z)-y0)+"px"}};
+ const zoom=(d,mx,my)=>{const nz=Math.max(3,Math.min(18,z+d));if(nz==z)return;mx??=W()/2;my??=H()/2;const wx=cx-W()/2+mx,wy=cy-H()/2+my,f=2**(nz-z);cx=wx*f-mx+W()/2;cy=wy*f-my+H()/2;z=nz;zeichne()};
+ el.querySelector(".k-zoom").onclick=e=>{const b=e.target.closest("[data-kz]");if(b)zoom(+b.dataset.kz)};
+ el.addEventListener("wheel",e=>{e.preventDefault();const r=el.getBoundingClientRect();zoom(e.deltaY<0?1:-1,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+ const ptr=new Map();let pinch=0,moved=false;
+ el.addEventListener("pointerdown",e=>{if(e.target.closest(".k-zoom,.k-pop,.k-attr"))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=false;if(ptr.size==2){const [a,b]=[...ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+ el.addEventListener("pointermove",e=>{if(!ptr.has(e.pointerId))return;const [ox,oy]=ptr.get(e.pointerId);
+  if(ptr.size==1){const dx=e.clientX-ox,dy=e.clientY-oy;if(Math.abs(dx)+Math.abs(dy)>3){moved=true;el.setPointerCapture?.(e.pointerId)}if(moved){cx-=dx;cy-=dy;ptr.set(e.pointerId,[e.clientX,e.clientY]);zeichne()}}
+  else{ptr.set(e.pointerId,[e.clientX,e.clientY]);const [a,b]=[...ptr.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch&&Math.abs(d/pinch-1)>.35){const r=el.getBoundingClientRect();zoom(d>pinch?1:-1,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pinch=d}moved=true}});
+ const ende=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=0};el.addEventListener("pointerup",ende);el.addEventListener("pointercancel",ende);
+ el.addEventListener("dblclick",e=>{if(e.target.closest(".k-pop,.k-zoom"))return;const r=el.getBoundingClientRect();zoom(1,e.clientX-r.left,e.clientY-r.top)});
+ el.addEventListener("click",e=>{if(moved){moved=false;return}const b=e.target.closest("[data-ki]");if(b){const p=mit[+b.dataset.ki];pop.dataset.i=b.dataset.ki;pop.innerHTML=p.html+'<button type="button" class="k-x" aria-label="Schließen">✕</button>';pop.hidden=false;zeichne();return}
+  if(e.target.closest(".k-x")||!e.target.closest(".k-pop"))pop.hidden=true});
+ zeichne();el._neu=zeichne}
+function bvKarte(){const el=document.getElementById("bvkarte");if(!el)return;const foto=BVF.has("foto");
+ const xs=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauherr,p.architekt].join(" ").toLowerCase().includes(q.toLowerCase())).filter(p=>foto?fotoOffen(p):BVF.has(pStatus(p)));
+ karte(el,xs.map(p=>{const st=pStatus(p),ds=V.deals.filter(d=>d.projekt==p.id);const prod=[...new Set([p.produkt,...ds.map(d=>d.produkt)].filter(Boolean))].join(", ");
+  return {lat:p.lat,lng:p.lng,farbe:st,titel:p.name,flag:st=="aus"&&p.foto_status!="fotografiert"?"🚩":"",
+   html:`<b>${esc(p.name)}</b><div class="note">${esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "))}</div><div style="margin:4px 0">${BVS[st][1]}${st=="aus"?" · "+fotoFahne(p):""}</div>${prod?`<div class="note">${esc(prod)}</div>`:""}${p.flaeche?`<div class="note">${num(p.flaeche)} m²</div>`:""}${st=="aus"?`<div class="note">Foto-Erlaubnis: ${esc((FOTO_ERL.find(x=>x[0]==(p.foto_erlaubnis||""))||[])[1])}</div>`:""}<button type="button" class="btn s p" data-proj="${p.id}" style="margin-top:6px">Mappe öffnen</button>`}}));
+ const ohne=xs.filter(p=>p.lat==null&&p.geo!="nf"&&(p.adresse||p.plz||p.ort)).length;if(ohne)el.insertAdjacentHTML("beforeend",`<div class="k-info">📍 ${ohne} Adresse${ohne>1?"n":""} werden gesucht …</div>`);
+ geoSuchen()}
+let GEO_LAEUFT=false;
+async function geoSuchen(){if(!SERVER||GEO_LAEUFT)return;GEO_LAEUFT=true;let neu=0;
+ try{for(let i=0;i<25;i++){const p=V.projekte.find(p=>p.lat==null&&!p.geo&&(p.adresse||p.plz||p.ort));if(!p)break;
+  const r=await api("geocode&id="+p.id,{});const P=D.projekte.find(x=>x.id==p.id);if(r.geo=="offline"){P.geo="offline";break}Object.assign(P,{lat:r.lat??null,lng:r.lng??null,geo:r.geo});scope();neu++}}catch(e){}
+ GEO_LAEUFT=false;if(neu&&view()=="projekte")bvKarte();const ki=document.querySelector("#bvkarte .k-info");if(ki&&!neu&&D.projekte.some(p=>p.geo=="offline"))ki.textContent="📍 Adressen können gerade nicht gesucht werden – beim nächsten Öffnen erneut."}
 
 /* ---- Gesprächsverlauf & Ergebnis nach dem Anruf ---- */
 const ERGEBNISSE=[["Beratung durchgeführt","Nachfassen",7],["Nicht erreicht","Erneut anrufen",1],["Keine Zeit – Rückruf","Rückruf",2],["Termin vereinbart","Termin",null],
@@ -1441,6 +1623,7 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
  <label>Profil<input name="profil" value="${esc(x.profil||"")}" placeholder="z. B. UTS – Stülpschalung"></label><label>Breite × Stärke (mm)<input name="masse" value="${esc(x.masse||"")}" placeholder="z. B. 140 × 21"></label>
  <label>Fläche ca. (m²)<input name="flaeche" type="number" min="0" step="any" value="${esc(x.flaeche)}"></label><label>Fachberater<select name="fachberater">${teamOpts(x.fachberater)}</select></label>
  <label>Entscheidung erwartet<input name="entscheidung" type="date" value="${esc(x.entscheidung)}"></label><label>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date" value="${esc(x.lieferwunsch)}"></label>
+ <label>Foto-Erlaubnis Bauherr <span class="note">(für Referenzfotos)</span><select name="foto_erlaubnis">${FOTO_ERL.map(([v,l])=>`<option value="${v}" ${v==(x.foto_erlaubnis||"")?"selected":""}>${l}</option>`).join("")}</select></label>
  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
  ${p?`<div class="note" style="margin:14px 0 6px">Anfragen / Verkaufschancen (${ds.length})</div>${ds.map(d=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(kn(d.kunde))}</b> · ${esc(d.titel)}</span><span class="note">${esc(d.stage)} · ${esc((d.betreuer||"").split(" ")[0])}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}
  <div class="note" style="margin:14px 0 6px">Muster (${ms.length})</div>${ms.map(m=>`<div style="padding:4px 0">${esc(m.artikel)} <span class="note">an ${esc(kn(m.kunde))} · ${fdate(m.datum)} · ${esc(m.status)}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}<div id="files"></div>`:""}
@@ -1449,7 +1632,7 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
   if(del){destroy("projekte",p.id,"Bauvorhaben gelöscht");return}
   const bh=+f.elements.bauherr_id.value||0,ar=+f.elements.architekt_id.value||0,hw=+f.elements.handwerker_id.value||0;
   const o={name:val(f,"name"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,bauherr:bh?kn(bh):(x.bauherr||""),architekt:ar?kn(ar):(x.architekt||""),bauherr_id:bh,architekt_id:ar,handwerker_id:hw,kein_handwerker:!hw&&f.elements.kein_handwerker.checked,phase:f.elements.phase.value,
-   anwendung:f.elements.anwendung.value,flaeche:+f.elements.flaeche.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.fachberater.value,notiz:val(f,"notiz"),produkt:val(f,"produkt"),profil:val(f,"profil"),masse:val(f,"masse")};
+   anwendung:f.elements.anwendung.value,flaeche:+f.elements.flaeche.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.fachberater.value,notiz:val(f,"notiz"),produkt:val(f,"produkt"),profil:val(f,"profil"),masse:val(f,"masse"),foto_erlaubnis:f.elements.foto_erlaubnis.value,foto_status:x.foto_status||"",foto_am:x.foto_am||""};
   store("projekte",p?{...o,id:p.id}:o,"Bauvorhaben gespeichert")});
  {const f=dlg.querySelector("form");for(const[n,l,r]of[["bauherr_id","Bauherr","Privatkunde"],["architekt_id","Architekt","Architekt"],["handwerker_id","Handwerker","Holzbaumeister / Zimmerer"]])kpWire(f,{name:n,label:l,rolle:r,lock:!!(p&&p[n]),land:()=>f.elements.land.value,web:x=>[l=="Bauherr"?"":l=="Handwerker"?"Zimmerei":l,x,val(f,"plz")||val(f,"ort")].filter(Boolean).join(" ")});
   plzWire(f,"plz","ort","land");
@@ -1859,9 +2042,10 @@ document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&dr
   if(n){openDlg(`<h2>Auftrag gewonnen?</h2><p>„${esc(d.titel)}“ geht in die Phase <b>${esc(st)}</b>. Zum selben Bauvorhaben gibt es noch <b>${n} offene Anfrage${n>1?"n":""}</b>. Anfragen anderer Handwerker werden als „verloren – anderer Handwerker“ geschlossen, alle anderen (Bauherr, Architekt …) als „über andere Anfrage“. Die Geschäftsführung bekommt eine Info.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Ja, weiter</button></div>`,nach);return}}
  nach()}});
 document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".col.over").forEach(x=>x.classList.remove("over"))});
-addEventListener("hashchange",()=>{q="";filt="";frolle="";filtFirma="";nlOnly=false;render();scrollTo(0,0)});
+addEventListener("hashchange",()=>{q="";filt="";frolle="";rgrp="";filtFirma="";nlOnly=false;render();scrollTo(0,0)});
 render();
 if(SERVER)reload().then(render).catch(e=>{if(e.message!="login")toast("⚠ "+e.message)});
+if(SERVER){setTimeout(chatPoll,1500);setInterval(chatPoll,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chatPoll()})}
 }
 </script>
 </body>

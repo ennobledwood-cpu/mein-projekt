@@ -78,6 +78,8 @@ function schema(): array
             'produkt' => ['produkt', 's', false, 500], 'profil' => ['profil', 's', false, 100], 'masse' => ['masse', 's', false, 60],
             'bauherr_id' => ['bauherr_id', 'o', false, 'kunden'], 'architekt_id' => ['architekt_id', 'o', false, 'kunden'],
             'handwerker_id' => ['handwerker_id', 'o', false, 'kunden'], 'kein_handwerker' => ['kein_handwerker', 'b', false, null],
+            'foto_status' => ['foto_status', 'e', false, ['', 'fotografiert']], 'foto_am' => ['foto_am', 'd', false, null],
+            'foto_erlaubnis' => ['foto_erlaubnis', 'e', false, ['', 'ja', 'angefragt', 'nein']],
         ],
         'auftraege' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -199,6 +201,10 @@ function ensure_schema(): void
         migrate_v21($pdo);
         $v = 21;
     }
+    if ($v === 21) {
+        migrate_v22($pdo);
+        $v = 22;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -241,6 +247,32 @@ function ensure_schema(): void
     migrate_v19($pdo);
     migrate_v20($pdo);
     migrate_v21($pdo);
+    migrate_v22($pdo);
+}
+
+/** v22: Teamchat (Direktnachrichten, Projekt-Chats) + Bauvorhaben mit Karte (Koordinaten) und Foto-Status */
+function migrate_v22(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS chat (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kanal TEXT NOT NULL,              -- 'dm:<kleinere user_id>-<größere user_id>' oder 'p:<projekt_id>'
+        user_id INTEGER NOT NULL,
+        text TEXT NOT NULL DEFAULT '',
+        link_ent TEXT, link_id INTEGER,   -- verlinktes Projekt/Kontakt/Angebot
+        datei_id INTEGER,                 -- Anhang (liegt in dateien beim Projekt)
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS chat_kanal ON chat (kanal, id)');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS chat_gelesen (user_id INTEGER NOT NULL, kanal TEXT NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, kanal))');
+    $cols = array_column($pdo->query('PRAGMA table_info(projekte)')->fetchAll(), 'name');
+    foreach ([['lat', 'REAL'], ['lng', 'REAL'], ['geo_status', "TEXT NOT NULL DEFAULT ''"], ['foto_status', "TEXT NOT NULL DEFAULT ''"],
+              ['foto_am', 'TEXT'], ['foto_erlaubnis', "TEXT NOT NULL DEFAULT ''"]] as [$c, $t]) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE projekte ADD COLUMN $c $t");
+        }
+    }
+    $pdo->exec('PRAGMA user_version = 22');
+    $pdo->commit();
 }
 
 /** v21: 11 Verkaufsstufen → 8 Projektphasen; Produktinteressen am Kontakt (Interessenten ohne Projekt) */
@@ -806,6 +838,8 @@ function load_all(bool $gf = false): array
         'produkt' => $r['produkt'] ?? '', 'profil' => $r['profil'] ?? '', 'masse' => $r['masse'] ?? '',
         'bauherr_id' => (int)($r['bauherr_id'] ?? 0), 'architekt_id' => (int)($r['architekt_id'] ?? 0), 'handwerker_id' => (int)($r['handwerker_id'] ?? 0),
         'kein_handwerker' => (bool)($r['kein_handwerker'] ?? 0),
+        'lat' => $r['lat'] === null ? null : (float)$r['lat'], 'lng' => $r['lng'] === null ? null : (float)$r['lng'], 'geo' => $r['geo_status'] ?? '',
+        'foto_status' => $r['foto_status'] ?? '', 'foto_am' => $r['foto_am'] ?? null, 'foto_erlaubnis' => $r['foto_erlaubnis'] ?? '',
     ], $q('SELECT * FROM projekte WHERE deleted_at IS NULL ORDER BY id DESC'));
     $pos = [];
     foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
@@ -1067,6 +1101,14 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             $set = implode(', ', array_map(fn($c) => "$c = ?", array_keys($row)));
             $pdo->prepare("UPDATE $table SET $set, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
                 ->execute([...array_values($row), $uid, $id]);
+            if ($table === 'projekte' && $alt) {
+                foreach (['adresse', 'plz', 'ort', 'land'] as $c) {
+                    if ((string)($alt[$c] ?? '') !== (string)($row[$c] ?? '')) {
+                        $pdo->prepare("UPDATE projekte SET lat = NULL, lng = NULL, geo_status = '' WHERE id = ?")->execute([$id]);
+                        break;
+                    }
+                }
+            }
             if ($table === 'aufgaben') {
                 $pdo->prepare("UPDATE aufgaben SET erledigt_am = CASE WHEN erledigt = 1 THEN COALESCE(erledigt_am, datetime('now')) ELSE NULL END WHERE id = ?")->execute([$id]);
             }
@@ -1204,6 +1246,12 @@ function store_upload(string $entity, int $entityId, array $file, int $uid, stri
         ->execute([$entity, $entityId, $name, $mime, (int)$file['size'], $stored, $uid, $art]);
     $id = (int)db()->lastInsertId();
     audit($uid, 'upload', "$entity:$entityId:$id");
+    if ($entity === 'projekte' && $art === 'Bild') {
+        // Referenzfoto: ausgeliefertes Bauvorhaben gilt damit als fotografiert (Fahne ✅)
+        db()->prepare("UPDATE projekte SET foto_status = 'fotografiert', foto_am = COALESCE(foto_am, date('now')) WHERE id = ? AND foto_status = ''
+            AND EXISTS (SELECT 1 FROM deals d WHERE d.projekt_id = projekte.id AND d.deleted_at IS NULL AND d.stage IN ('In Auslieferung', 'Abgeschlossen'))")
+            ->execute([$entityId]);
+    }
     return ['id' => $id, 'entity' => $entity, 'entity_id' => $entityId, 'name' => $name, 'mime' => $mime, 'size' => (int)$file['size'], 'art' => $art,
         'am' => gmdate('Y-m-d H:i:s'), 'von' => user_name(db(), $uid)];
 }
@@ -1343,4 +1391,143 @@ function save_settings(string $raw, int $uid): void
         ON CONFLICT(key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at, updated_by = excluded.updated_by")
         ->execute([json_encode($in, JSON_UNESCAPED_UNICODE), $uid]);
     audit($uid, 'settings_saved');
+}
+
+
+/* ===================== Teamchat ===================== */
+/** Prüft den Kanal: Direktnachricht nur für die beiden Beteiligten, Projekt-Chat für alle im Team */
+function chat_kanal_ok(string $k, int $uid): bool
+{
+    if (preg_match('/^dm:(\d+)-(\d+)$/', $k, $m)) {
+        return (int)$m[1] < (int)$m[2] && in_array($uid, [(int)$m[1], (int)$m[2]], true);
+    }
+    if (preg_match('/^p:(\d+)$/', $k, $m)) {
+        $st = db()->prepare('SELECT COUNT(*) FROM projekte WHERE id = ? AND deleted_at IS NULL');
+        $st->execute([(int)$m[1]]);
+        return (int)$st->fetchColumn() > 0;
+    }
+    return false;
+}
+
+function chat_users(): array
+{
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name']],
+        db()->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll());
+}
+
+/** Nachrichten eines Kanals (ab since), markiert sie als gelesen */
+function chat_lesen(string $k, int $uid, int $since): array
+{
+    if (!chat_kanal_ok($k, $uid)) {
+        throw new InputError('Kein Zugriff auf diesen Chat.');
+    }
+    $st = db()->prepare('SELECT c.*, u.name AS von, f.name AS datei_name, f.mime AS datei_mime FROM chat c LEFT JOIN users u ON u.id = c.user_id
+        LEFT JOIN dateien f ON f.id = c.datei_id AND f.deleted_at IS NULL WHERE c.kanal = ? AND c.id > ? ORDER BY c.id DESC LIMIT 300');
+    $st->execute([$k, $since]);
+    $rows = array_reverse($st->fetchAll());
+    if ($rows) {
+        db()->prepare('INSERT INTO chat_gelesen (user_id, kanal, last_id) VALUES (?, ?, ?) ON CONFLICT(user_id, kanal) DO UPDATE SET last_id = MAX(last_id, excluded.last_id)')
+            ->execute([$uid, $k, (int)end($rows)['id']]);
+    }
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'uid' => (int)$r['user_id'], 'von' => $r['von'] ?? '?', 'text' => $r['text'], 'am' => $r['created_at'],
+        'link_ent' => $r['link_ent'], 'link_id' => (int)($r['link_id'] ?? 0), 'datei' => $r['datei_id'] && $r['datei_name'] !== null
+            ? ['id' => (int)$r['datei_id'], 'name' => $r['datei_name'], 'mime' => $r['datei_mime']] : null], $rows);
+}
+
+function chat_senden(array $in, int $uid): array
+{
+    $k = (string)($in['k'] ?? '');
+    if (!chat_kanal_ok($k, $uid)) {
+        throw new InputError('Kein Zugriff auf diesen Chat.');
+    }
+    $text = trim(mb_substr((string)($in['text'] ?? ''), 0, 4000));
+    $ent = in_array($in['link_ent'] ?? '', ['projekte', 'kunden', 'auftraege', 'deals'], true) ? $in['link_ent'] : null;
+    $lid = $ent ? (int)($in['link_id'] ?? 0) : null;
+    $did = (int)($in['datei_id'] ?? 0) ?: null;
+    if ($text === '' && !$ent && !$did) {
+        throw new InputError('Leere Nachricht.');
+    }
+    db()->prepare('INSERT INTO chat (kanal, user_id, text, link_ent, link_id, datei_id) VALUES (?, ?, ?, ?, ?, ?)')->execute([$k, $uid, $text, $ent, $lid, $did]);
+    $id = (int)db()->lastInsertId();
+    db()->prepare('INSERT INTO chat_gelesen (user_id, kanal, last_id) VALUES (?, ?, ?) ON CONFLICT(user_id, kanal) DO UPDATE SET last_id = MAX(last_id, excluded.last_id)')
+        ->execute([$uid, $k, $id]);
+    return ['id' => $id];
+}
+
+/** Übersicht: je Kanal letzte Nachricht und Zahl ungelesener Nachrichten anderer */
+function chat_status(int $uid): array
+{
+    $st = db()->prepare("SELECT c.kanal, MAX(c.id) AS last_id, SUM(CASE WHEN c.user_id <> :u AND c.id > COALESCE(g.last_id, 0) THEN 1 ELSE 0 END) AS neu
+        FROM chat c LEFT JOIN chat_gelesen g ON g.kanal = c.kanal AND g.user_id = :u
+        WHERE c.kanal LIKE 'p:%' OR c.kanal LIKE 'dm:' || :u || '-%' OR c.kanal LIKE 'dm:%-' || :u GROUP BY c.kanal");
+    $st->execute([':u' => $uid]);
+    $out = [];
+    $last = db()->prepare('SELECT c.text, c.created_at, c.link_ent, c.datei_id, u.name FROM chat c LEFT JOIN users u ON u.id = c.user_id WHERE c.id = ?');
+    foreach ($st->fetchAll() as $r) {
+        if (!chat_kanal_ok($r['kanal'], $uid)) {
+            continue;
+        }
+        $last->execute([(int)$r['last_id']]);
+        $l = $last->fetch() ?: [];
+        $out[$r['kanal']] = ['neu' => (int)$r['neu'], 'last_id' => (int)$r['last_id'], 'text' => mb_substr((string)($l['text'] ?? '') !== '' ? (string)$l['text'] : (!empty($l['datei_id']) ? '📎 Datei' : '🔗 Verlinkung'), 0, 120),
+            'von' => $l['name'] ?? '', 'am' => $l['created_at'] ?? ''];
+    }
+    return $out;
+}
+
+/* ===================== Karte: Adresse → Koordinaten (OpenStreetMap Nominatim) ===================== */
+/** Ermittelt die Koordinaten eines Bauvorhabens. Höchstens 1 Anfrage pro Sekunde (Nutzungsregeln Nominatim). */
+function geocode_projekt(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM projekte WHERE id = ? AND deleted_at IS NULL');
+    $st->execute([$id]);
+    $p = $st->fetch();
+    if (!$p) {
+        throw new InputError('Bauvorhaben nicht gefunden.');
+    }
+    if ($p['lat'] !== null) {
+        return ['lat' => (float)$p['lat'], 'lng' => (float)$p['lng'], 'geo' => 'ok'];
+    }
+    $land = strtoupper((string)($p['land'] ?: 'AT'));
+    $versuche = array_values(array_unique(array_filter([
+        trim(implode(', ', array_filter([$p['adresse'], trim($p['plz'] . ' ' . $p['ort'])]))),
+        trim($p['plz'] . ' ' . $p['ort']),
+    ])));
+    if (!$versuche) {
+        db()->prepare("UPDATE projekte SET geo_status = 'nf' WHERE id = ?")->execute([$id]);
+        return ['geo' => 'nf'];
+    }
+    $sperre = data_dir() . '/geocode.lock';
+    $fh = fopen($sperre, 'c');
+    flock($fh, LOCK_EX);
+    $res = null;
+    foreach ($versuche as $q) {
+        $wait = 1.1 - (microtime(true) - (float)@file_get_contents($sperre . '.t'));
+        if ($wait > 0) {
+            usleep((int)($wait * 1e6));
+        }
+        $url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=' . rawurlencode(strtolower($land)) . '&q=' . rawurlencode($q);
+        $ctx = stream_context_create(['http' => ['timeout' => 8, 'header' => "User-Agent: BRM-ERP/1.0 (ENNOBLED interne Projektkarte)\r\nAccept-Language: de\r\n"]]);
+        $json = @file_get_contents($url, false, $ctx);
+        file_put_contents($sperre . '.t', (string)microtime(true));
+        $arr = $json ? json_decode($json, true) : null;
+        if ($json === false) {
+            break; // keine Verbindung – später erneut versuchen
+        }
+        if (is_array($arr) && isset($arr[0]['lat'])) {
+            $res = [(float)$arr[0]['lat'], (float)$arr[0]['lon']];
+            break;
+        }
+    }
+    flock($fh, LOCK_UN);
+    fclose($fh);
+    if ($res) {
+        db()->prepare("UPDATE projekte SET lat = ?, lng = ?, geo_status = 'ok' WHERE id = ?")->execute([$res[0], $res[1], $id]);
+        return ['lat' => $res[0], 'lng' => $res[1], 'geo' => 'ok'];
+    }
+    if ($json !== false) {
+        db()->prepare("UPDATE projekte SET geo_status = 'nf' WHERE id = ?")->execute([$id]);
+        return ['geo' => 'nf'];
+    }
+    return ['geo' => 'offline'];
 }
