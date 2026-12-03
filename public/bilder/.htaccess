@@ -1,0 +1,4 @@
+# Produktbilder duerfen geladen werden (keine vertraulichen Daten)
+<FilesMatch "^[A-Z0-9-]+\.jpg$">
+  Require all granted
+</FilesMatch>
