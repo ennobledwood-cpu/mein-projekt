@@ -126,3 +126,8 @@ body.druck { max-width: 800px; margin: 2rem auto; padding: 0 1.5rem; }
   body.druck { margin: 0; }
   th { background: none; }
 }
+
+/* Anmeldung */
+.abmelden { margin: 0 0 0 auto; display: flex; gap: 1rem; align-items: center; color: var(--leise); }
+.anmeldebox { max-width: 380px; margin: 3rem auto; }
+.anmeldebox code { background: #fff; padding: .1rem .3rem; border-radius: 4px; }

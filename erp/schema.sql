@@ -45,3 +45,10 @@ CREATE TABLE IF NOT EXISTS rechnungsposition (
     einzelpreis_cent INTEGER NOT NULL,
     mwst_satz        INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS benutzer (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    benutzername  TEXT    NOT NULL UNIQUE,
+    passwort_hash TEXT    NOT NULL,
+    erstellt_am   TEXT    NOT NULL DEFAULT (datetime('now'))
+);

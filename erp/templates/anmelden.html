@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titel %}Anmelden{% endblock %}
+{% block inhalt %}
+<div class="anmeldebox">
+  <h1>Anmelden</h1>
+  {% if keine_benutzer %}
+    <div class="meldung hinweis">
+      Es gibt noch keinen Benutzer. Lege zuerst einen an, im Terminal mit:<br>
+      <code>flask --app erp benutzer-anlegen DEINNAME</code>
+    </div>
+  {% endif %}
+  <form method="post" class="formular">
+    {{ csrf_feld() }}
+    <label>Benutzername
+      <input name="benutzername" autocomplete="username" required autofocus>
+    </label>
+    <label>Passwort
+      <input type="password" name="passwort" autocomplete="current-password" required>
+    </label>
+    <div class="knoepfe">
+      <button type="submit" class="knopf">Anmelden</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

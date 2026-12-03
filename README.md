@@ -7,6 +7,7 @@ gebraucht, alle Daten liegen in einer Datei (`instance/erp.sqlite`).
 
 ## Funktionen
 
+- **Anmeldung** mit Benutzername und Passwort; alle Seiten sind geschützt
 - **Übersicht**: Anzahl Kunden/Artikel/Rechnungen, Summe und Liste der offenen Rechnungen
 - **Kunden**: anlegen, bearbeiten, suchen, löschen (Kunden mit Rechnungen sind vor dem Löschen geschützt)
 - **Artikel**: Artikelnummer, Bezeichnung, Einheit, Nettopreis, MwSt.-Satz (19 %, 7 % oder 0 %),
@@ -31,14 +32,23 @@ python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-# 2. Optional: Beispieldaten einfügen
+# 2. Benutzer für die Anmeldung anlegen (fragt nach dem Passwort, mind. 8 Zeichen)
+flask --app erp benutzer-anlegen DEINNAME
+
+# 3. Optional: Beispieldaten einfügen
 flask --app erp demo-daten
 
-# 3. App starten
+# 4. App starten
 flask --app erp run --debug
 ```
 
-Dann im Browser <http://127.0.0.1:5000> öffnen.
+Dann im Browser <http://127.0.0.1:5000> öffnen und anmelden.
+
+Passwort vergessen? `flask --app erp passwort-aendern DEINNAME`
+
+## Im Internet veröffentlichen
+
+Schritt-für-Schritt-Anleitung für PythonAnywhere: [VEROEFFENTLICHEN.md](VEROEFFENTLICHEN.md)
 
 ## Tests
 
@@ -53,6 +63,7 @@ python -m pytest
 erp/
   __init__.py      App-Start und Übersichtsseite
   db.py            Datenbankverbindung, Befehle init-db und demo-daten
+  anmeldung.py     Anmeldung, Benutzer-Befehle, Schutz gegen gefälschte Formulare (CSRF)
   schema.sql       Tabellen
   hilfen.py        Geldbeträge (in Cent) und Rechnungssummen
   kunden.py        Kundenverwaltung
@@ -66,8 +77,10 @@ tests/
 
 ## Hinweise
 
-- Das ist ein Grundgerüst für den Einstieg. Es gibt noch **keine Benutzeranmeldung**: Die App
-  sollte nur lokal oder in einem geschützten Netz laufen.
+- Das ist ein Grundgerüst für den Einstieg. Alle Benutzer haben die gleichen Rechte; es gibt
+  noch keine Rollen (z. B. „nur lesen“).
 - Für Rechnungen an echte Kunden fehlen noch die eigenen Firmendaten (Name, Adresse, Steuernummer
   bzw. USt-IdNr., Bankverbindung) und das Leistungsdatum. Das ist ein naheliegender nächster Schritt.
-- Für den Echtbetrieb eine eigene geheime Zeichenkette in der Umgebungsvariable `ERP_SECRET_KEY` setzen.
+- Der geheime Schlüssel für die Anmelde-Cookies wird beim ersten Start automatisch in
+  `instance/secret_key` erzeugt (alternativ über die Umgebungsvariable `ERP_SECRET_KEY`).
+- Läuft die App über HTTPS, die Umgebungsvariable `ERP_HTTPS=1` setzen.

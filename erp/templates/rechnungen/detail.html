@@ -14,7 +14,8 @@
         <input type="hidden" name="status" value="offen">
         <button class="knopf zweitrangig" type="submit">Wieder öffnen</button>
       {% endif %}
-    </form>
+      {{ csrf_feld() }}
+</form>
   </div>
 </div>
 
@@ -44,6 +45,7 @@
     <input type="number" name="menge" value="1" min="1" step="1" required>
   </label>
   <button class="knopf" type="submit">Hinzufügen</button>
+  {{ csrf_feld() }}
 </form>
 {% else %}
 <p class="leer">Es gibt noch keine Artikel. <a href="{{ url_for('artikel.neu') }}">Artikel anlegen</a></p>
@@ -52,6 +54,7 @@
 <form method="post" action="{{ url_for('rechnungen.loeschen', rechnung_id=rechnung.id) }}"
       onsubmit="return confirm('Rechnung wirklich löschen?')" class="abstand">
   <button class="link gefahr" type="submit">Rechnung löschen</button>
+  {{ csrf_feld() }}
 </form>
 {% else %}
 <p class="hinweis-text">Diese Rechnung ist bezahlt und kann nicht mehr geändert werden. Zum Ändern zuerst „Wieder öffnen“ klicken.</p>

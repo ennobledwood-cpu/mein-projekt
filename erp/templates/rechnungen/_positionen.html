@@ -18,7 +18,8 @@
       <td class="aktionen">
         <form method="post" action="{{ url_for('rechnungen.position_loeschen', rechnung_id=rechnung.id, position_id=p.id) }}">
           <button class="link gefahr" type="submit" title="Position entfernen">Entfernen</button>
-        </form>
+          {{ csrf_feld() }}
+</form>
       </td>
       {% endif %}
     </tr>

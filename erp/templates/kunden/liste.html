@@ -26,7 +26,8 @@
         <form method="post" action="{{ url_for('kunden.loeschen', kunde_id=k.id) }}"
               onsubmit="return confirm('Kunden wirklich löschen?')">
           <button class="link gefahr" type="submit">Löschen</button>
-        </form>
+          {{ csrf_feld() }}
+</form>
       </td>
     </tr>
   {% endfor %}

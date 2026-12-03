@@ -9,6 +9,7 @@
 <body>
   <header class="kopf">
     <a class="logo" href="{{ url_for('start') }}">ERP</a>
+    {% if g.benutzer %}
     <nav>
       {% set ep = request.endpoint or '' %}
       <a href="{{ url_for('start') }}" class="{{ 'aktiv' if ep == 'start' }}">Übersicht</a>
@@ -16,6 +17,12 @@
       <a href="{{ url_for('artikel.liste') }}" class="{{ 'aktiv' if ep.startswith('artikel.') }}">Artikel</a>
       <a href="{{ url_for('rechnungen.liste') }}" class="{{ 'aktiv' if ep.startswith('rechnungen.') }}">Rechnungen</a>
     </nav>
+    <form class="abmelden" method="post" action="{{ url_for('anmeldung.abmelden') }}">
+      <span>{{ g.benutzer.benutzername }}</span>
+      {{ csrf_feld() }}
+      <button class="link" type="submit">Abmelden</button>
+    </form>
+    {% endif %}
   </header>
   <main>
     {% with meldungen = get_flashed_messages(with_categories=true) %}

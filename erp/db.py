@@ -4,6 +4,7 @@ import sqlite3
 
 import click
 from flask import current_app, g
+from flask.cli import with_appcontext
 
 
 def get_db():
@@ -29,6 +30,7 @@ def init_db():
 
 
 @click.command("init-db")
+@with_appcontext
 def init_db_command():
     """Datenbank anlegen."""
     init_db()
@@ -36,6 +38,7 @@ def init_db_command():
 
 
 @click.command("demo-daten")
+@with_appcontext
 def demo_daten_command():
     """Beispieldaten einfügen (nur in eine leere Datenbank)."""
     init_db()

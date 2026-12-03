@@ -27,5 +27,6 @@
     <button type="submit" class="knopf">Speichern</button>
     <a href="{{ url_for('kunden.liste') }}">Abbrechen</a>
   </div>
+  {{ csrf_feld() }}
 </form>
 {% endblock %}

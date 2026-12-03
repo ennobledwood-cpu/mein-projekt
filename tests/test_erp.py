@@ -1,18 +1,49 @@
 import pytest
+from werkzeug.security import generate_password_hash
 
 from erp import create_app
 from erp.db import get_db
 from erp.hilfen import cent_als_euro, euro_in_cent, summen
 
+CSRF = "test-token"
+
 
 @pytest.fixture
 def app(tmp_path):
-    return create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.sqlite")})
+    app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "test.sqlite"),
+                      "SECRET_KEY": "test"})
+    with app.app_context():
+        db = get_db()
+        db.execute("INSERT INTO benutzer (benutzername, passwort_hash) VALUES (?, ?)",
+                   ("chef", generate_password_hash("geheim123")))
+        db.commit()
+    return app
+
+
+class AngemeldeterClient:
+    """Test-Client, der angemeldet ist und bei POST automatisch das CSRF-Token mitsendet."""
+
+    def __init__(self, client):
+        self._client = client
+        with client.session_transaction() as sitzung:
+            sitzung["benutzer_id"] = 1
+            sitzung["csrf"] = CSRF
+
+    def get(self, *args, **kwargs):
+        return self._client.get(*args, **kwargs)
+
+    def post(self, url, data=None, **kwargs):
+        return self._client.post(url, data={**(data or {}), "csrf": CSRF}, **kwargs)
+
+
+@pytest.fixture
+def anonym(app):
+    return app.test_client()
 
 
 @pytest.fixture
 def client(app):
-    return app.test_client()
+    return AngemeldeterClient(app.test_client())
 
 
 def abfrage(app, sql, params=()):
@@ -167,3 +198,68 @@ def test_dienstleistung_ohne_lagerbestand(client, app):
     client.post(f"/rechnungen/{rid}/position", data={"artikel_id": artikel["id"], "menge": "4"})
     assert abfrage(app, "SELECT bestand FROM artikel")[0]["bestand"] == 0
     assert "–" in client.get("/artikel/").get_data(as_text=True)
+
+
+# --- Anmeldung und Sicherheit -----------------------------------------------
+
+def test_ohne_anmeldung_umleitung(anonym):
+    for url in ("/", "/kunden/", "/rechnungen/1", "/rechnungen/1/druck"):
+        r = anonym.get(url)
+        assert r.status_code == 302 and "/anmelden" in r.headers["Location"], url
+
+
+def _csrf_von_anmeldeseite(anonym):
+    anonym.get("/anmelden")
+    with anonym.session_transaction() as sitzung:
+        return sitzung["csrf"]
+
+
+def test_anmelden_und_abmelden(anonym):
+    token = _csrf_von_anmeldeseite(anonym)
+    r = anonym.post("/anmelden?weiter=/kunden/",
+                    data={"benutzername": "chef", "passwort": "geheim123", "csrf": token})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/kunden/")
+    assert anonym.get("/kunden/").status_code == 200
+
+    with anonym.session_transaction() as sitzung:
+        token = sitzung["csrf"]
+    anonym.post("/abmelden", data={"csrf": token})
+    assert anonym.get("/kunden/").status_code == 302
+
+
+def test_falsches_passwort(anonym):
+    token = _csrf_von_anmeldeseite(anonym)
+    r = anonym.post("/anmelden", data={"benutzername": "chef", "passwort": "falsch!!", "csrf": token})
+    assert "Benutzername oder Passwort ist falsch" in r.get_data(as_text=True)
+    assert anonym.get("/").status_code == 302
+
+
+def test_keine_weiterleitung_nach_aussen(anonym):
+    token = _csrf_von_anmeldeseite(anonym)
+    r = anonym.post("/anmelden?weiter=//boese.example/",
+                    data={"benutzername": "chef", "passwort": "geheim123", "csrf": token})
+    assert r.headers["Location"] == "/"
+
+
+def test_post_ohne_csrf_wird_abgelehnt(app):
+    c = app.test_client()
+    with c.session_transaction() as sitzung:
+        sitzung["benutzer_id"] = 1
+        sitzung["csrf"] = CSRF
+    r = c.post("/kunden/neu", data={"name": "Angreifer"})
+    assert r.status_code == 400
+    r = c.post("/kunden/neu", data={"name": "Angreifer", "csrf": "falsch"})
+    assert r.status_code == 400
+    assert abfrage(app, "SELECT * FROM kunde") == []
+
+
+def test_benutzer_anlegen_per_kommandozeile(app):
+    runner = app.test_cli_runner()
+    r = runner.invoke(args=["benutzer-anlegen", "anna"], input="kurz\nkurz\n")
+    assert r.exit_code != 0
+    r = runner.invoke(args=["benutzer-anlegen", "anna"], input="sicheres-pw\nsicheres-pw\n")
+    assert r.exit_code == 0, r.output
+    r = runner.invoke(args=["benutzer-anlegen", "anna"], input="sicheres-pw\nsicheres-pw\n")
+    assert "gibt es schon" in r.output
+    r = runner.invoke(args=["passwort-aendern", "anna"], input="neues-pw-123\nneues-pw-123\n")
+    assert r.exit_code == 0, r.output
