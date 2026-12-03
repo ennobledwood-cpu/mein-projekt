@@ -980,12 +980,20 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  const f=dlg.querySelector("form");dupWatch();srcWire(f);
  const pm=f.querySelector("#pmatch");
  const run=()=>{if(+f.elements.pid.value)return;const v={name:val(f,"pname"),adresse:val(f,"padresse"),plz:val(f,"pplz"),bauherr:val(f,"pbauherr"),architekt:val(f,"parchitekt"),flaeche:+f.elements.m2.value||0};
-  const hits=projectMatches(v);
-  pm.innerHTML=hits.length?`<div class="msg" style="background:light-dark(#e3f2fd,#16406a);padding:10px 12px;border-radius:9px"><b>Mögliches bestehendes Bauvorhaben:</b>${hits.map(({p,why})=>{const ds=V.deals.filter(d=>d.projekt==p.id);const ms=V.muster.filter(m=>m.projekt==p.id);
-   return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #0a254022"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span><b>${esc(p.name)}</b> <span class="note">${esc([p.plz,p.ort].filter(Boolean).join(" "))}</span><br><span class="note">Treffer: ${why.join(", ")}</span></span><button type="button" class="btn s" data-link="${p.id}">Verknüpfen</button></div>
-   ${ds.length?`<div class="note">Anfragen: ${ds.map(d=>esc(kn(d.kunde))+" ("+esc(d.stage)+", "+esc((d.betreuer||"").split(" ")[0])+")").join("; ")}</div>`:""}
+  const hits=projectMatches(v);const hitIds=new Set(hits.map(h=>h.p.id));
+  const laufend=p=>{const ds=V.deals.filter(d=>d.projekt==p.id);return !ds.length||ds.some(d=>AKTIV.includes(d.stage)||d.stage=="Verschoben")};
+  const plzP=v.plz&&v.plz.length>=4?V.projekte.filter(p=>p.plz==v.plz&&!hitIds.has(p.id)&&laufend(p)):[];
+  const card=(p,why)=>{const ds=V.deals.filter(d=>d.projekt==p.id);const ms=V.muster.filter(m=>m.projekt==p.id);
+   const bet=[...new Map(ds.map(d=>[d.kunde,d])).values()];
+   return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #0a254022"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span><b>${esc(p.name)}</b><br><span class="note">${esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")}</span>${why?`<br><span class="note">Treffer: ${why.join(", ")}</span>`:""}</span><button type="button" class="btn s ${why?"p":""}" data-link="${p.id}">Auswählen</button></div>
+   <div class="note" style="color:var(--ink)">Bauherr: <b>${esc(p.bauherr||"–")}</b> · Architekt: <b>${esc(p.architekt||"–")}</b>${p.fachberater?" · zuständig: "+esc(p.fachberater):""}</div>
+   ${bet.length?`<div class="note">Beteiligte / Anfragen: ${bet.map(d=>{const k=kunde(d.kunde)||{};return "<b>"+esc(kn(d.kunde))+"</b>"+(k.rolle?" ("+esc(k.rolle)+")":"")+" – "+esc(d.stage)+(d.betreuer?", "+esc(d.betreuer.split(" ")[0]):"")}).join("; ")}</div>`:'<div class="note">Noch keine Anfragen erfasst.</div>'}
    ${ms.length?`<div class="note" style="color:var(--pink)">Muster bereits erhalten: ${ms.map(m=>esc(m.artikel)+" an "+esc(kn(m.kunde))+" am "+fdate(m.datum)).join("; ")}</div>`:""}
-   ${p.flaeche||p.lieferwunsch?`<div class="note">${p.flaeche?num(p.flaeche)+" m²":""}${p.lieferwunsch?" · Lieferwunsch "+fdate(p.lieferwunsch):""}${p.fachberater?" · zuständig "+esc(p.fachberater):""}</div>`:""}</div>`}).join("")}<div class="note" style="margin-top:6px">Nicht dasselbe Projekt? Einfach weiter ausfüllen – es wird ein neues Bauvorhaben angelegt.</div></div>`:"";
+   ${p.flaeche||p.lieferwunsch?`<div class="note">${p.flaeche?num(p.flaeche)+" m²":""}${p.lieferwunsch?" · Lieferwunsch "+fdate(p.lieferwunsch):""}</div>`:""}</div>`};
+  pm.innerHTML=(hits.length||plzP.length)?`<div class="msg" style="background:light-dark(#e3f2fd,#16406a);padding:10px 12px;border-radius:9px">
+   ${hits.length?`<b>Wahrscheinlich dasselbe Bauvorhaben:</b>${hits.map(({p,why})=>card(p,why)).join("")}`:""}
+   ${plzP.length?`<div style="${hits.length?"margin-top:12px":""}"><b>Laufende Bauvorhaben in PLZ ${esc(v.plz)} (${plzP.length}):</b>${plzP.map(p=>card(p,null)).join("")}</div>`:""}
+   <div class="note" style="margin-top:6px">Gehört die Anfrage dazu? „Auswählen“ – sonst einfach weiter ausfüllen, dann wird ein neues Bauvorhaben angelegt.</div></div>`:"";
   pm.querySelectorAll("[data-link]").forEach(b=>b.onclick=()=>{const p=projekt(+b.dataset.link);f.elements.pid.value=p.id;
    for(const[n,k]of[["pname","name"],["padresse","adresse"],["pplz","plz"],["port","ort"],["pbauherr","bauherr"],["parchitekt","architekt"]])f.elements[n].value=p[k]||"";
    pm.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Mit <b>${esc(p.name)}</b> verknüpft – die neue Anfrage wird diesem Bauvorhaben zugeordnet und zählt im Forecast nicht doppelt. <button type="button" class="btn s" id="unlink">Aufheben</button></div>`;
