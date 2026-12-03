@@ -104,15 +104,16 @@ const VERLUST=["Preis","Anderes Holz","Andere Fassadenart","Mitbewerber","Liefer
 const ANWENDUNG=["Fassade","Terrasse","Dach","Innenbereich","Sonstiges"];
 const PRODUKTE=["Karbonisierte Fichte","Karbonisierte Lärche","Karbonisiertes Kebony Character","Karbonisiertes Kebony Clear","Karbonisiertes Accoya","Veredelte Fichte (Sunburned, Summer Grey …)","Veredelte Lärche (Sunburned, Summer Grey …)","ENNOFLOOR"];
 /* Produktwelten je Marke – Grundlage für die Auswahl „Anwendungsbereich → Produktwelt → Produkt“ */
-const FARBEN=[["SB","Sunburned"],["SG","Summer Grey"],["WG","Winter Grey"],["MB","Modern Brown"],["GB","Great Black"]];
+const FARBEN=[["SB","Sunburned"],["SG","Summer Grey"],["WG","Winter Grey"],["MB","Modern Brown"],["FB","Fresh Brown"],["GB","Great Black"]];
 const WELTEN=[
- {k:"karb",name:"Karbonisiert (Deep Charring)",marke:"ENNOBLED",produkte:[["KHFDCH","Karbonisierte Fichte"],["KHLDC","Karbonisierte heimische Lärche"],["KCHDC","Karbonisiertes Kebony Character"],["KKDC","Karbonisiertes Kebony Clear"],["KADC","Karbonisiertes Accoya"]]},
  {k:"verf",name:"Veredelte Fichte",marke:"ENNOBLED",produkte:FARBEN.map(([c,n])=>["KVF-"+c,"Veredelte Fichte "+n])},
  {k:"verl",name:"Veredelte Lärche",marke:"ENNOBLED",produkte:FARBEN.map(([c,n])=>["KVL-"+c,"Veredelte Lärche "+n])},
+ {k:"verk",name:"Veredeltes Kebony",marke:"ENNOBLED",produkte:FARBEN.map(([c,n])=>["KVK-"+c,"Veredeltes Kebony "+n])},
+ {k:"karb",name:"Karbonisiert (Deep Charring)",marke:"ENNOBLED",produkte:[["KHFDCH","Karbonisierte Fichte"],["KHLDC","Karbonisierte heimische Lärche"],["KCHDC","Karbonisiertes Kebony Character"],["KKDC","Karbonisiertes Kebony Clear"],["KADC","Karbonisiertes Accoya"],["KACDC","Karbonisiertes Accoya Character"]]},
  {k:"floor",name:"ENNOFLOOR (Boden)",marke:"ENNOFLOOR",produkte:[["ENNOFLOOR","ENNOFLOOR Parkett"]]}];
 const ALLE_PROD=WELTEN.flatMap(w=>w.produkte.map(([c])=>c));
 /** Vorschlag – unter Einstellungen → Produkte je Anwendung anpassbar */
-const ZUORDNUNG_DEF={Fassade:WELTEN.filter(w=>w.k!="floor").flatMap(w=>w.produkte.map(([c])=>c)),Terrasse:[],Dach:[],Innenbereich:[...WELTEN.find(w=>w.k=="verf").produkte.map(([c])=>c),...WELTEN.find(w=>w.k=="verl").produkte.map(([c])=>c),"ENNOFLOOR"]};
+const ZUORDNUNG_DEF={Fassade:WELTEN.filter(w=>w.k!="floor").flatMap(w=>w.produkte.map(([c])=>c)),Terrasse:[],Dach:[],Innenbereich:[...["verf","verl","verk"].flatMap(k=>WELTEN.find(w=>w.k==k).produkte.map(([c])=>c)),"ENNOFLOOR"]};
 const zuordnung=a=>((S.zuordnung||{})[a])||ZUORDNUNG_DEF[a]||[];
 const prodName=c=>{for(const w of WELTEN)for(const[k,n]of w.produkte)if(k==c)return n;return c};
 const addDays=(d,n)=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
@@ -223,7 +224,7 @@ const overdue=d=>d.next_date&&d.next_date<today();
 const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&["Gewonnen","Mündlich bestätigt","AB versendet","Zahlung ausstehend"].includes(d.stage));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
 let q="",filt="",atab="job",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
@@ -394,7 +395,7 @@ const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
 
 R.einstellungen=function(){
- const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"]];
+ const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"]];
  const ro=!canAdmin();
  let body="";
  if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
@@ -406,6 +407,9 @@ R.einstellungen=function(){
   <p class="note">Marken und Labels (z. B. ENNOFLOOR, I Love Briketts) darf jede freigegebene Firma verkaufen. Die Rechnung stellt immer die Firma, in der der Vorgang angelegt ist – die Marke bestimmt nie den Verkäufer (ARCH-07).</p>`;
  if(stab=="hersteller")body=`<div class="card"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Notiz</th></tr></thead><tbody>${S.hersteller.map(h=>`<tr ${ro?"":`class="c" data-sedit="hersteller" data-id="${h.id}"`}><td><b>${esc(h.name)}</b></td><td>${esc(h.typ)}</td><td class="note">${esc(h.notiz)}</td></tr>`).join("")}</tbody></table></div>
   <p class="note">Hersteller und Lieferanten sind getrennt von Marke und Verkaufsgesellschaft (ARCH-02).</p>`;
+ if(stab=="produktion")body=`<div class="card"><div class="f"><label>Produktionskapazität (m² pro Monat)<input type="number" min="0" step="100" data-kap="m2_monat" value="${KAP().m2_monat}" ${ro?"disabled":""}></label>
+  <label>Standard-Lieferzeit Projektgeschäft (Wochen)<input type="number" min="1" max="30" data-kap="vorlauf" value="${KAP().vorlauf}" ${ro?"disabled":""}></label></div>
+  <p class="note">= ${num(proWoche())} m² pro Woche. Daraus berechnet das System unter „Produktion & Auslastung“ die freien m² je Woche und schlägt im Angebot die früheste mögliche Lieferwoche vor.</p></div>`;
  if(stab=="zuordnung"){const AW=ANWENDUNG.filter(a=>a!="Sonstiges");
   body=`<div class="card"><p class="note" style="margin-top:0">Welche Produkte passen zu welchem Anwendungsbereich? Im 40-Sek-Pitch erscheinen dann nur diese Produkte. Ist für einen Bereich nichts angehakt, wird alles angezeigt.</p><div class="scroll"><table><thead><tr><th>Produkt</th>${AW.map(a=>`<th style="text-align:center">${a}</th>`).join("")}</tr></thead><tbody>
   ${WELTEN.map(w=>`<tr><td colspan="${AW.length+1}" style="background:var(--bg);font-weight:600">${esc(w.name)} <span class="note">· ${esc(w.marke)}</span></td></tr>`+w.produkte.map(([c,n])=>`<tr><td><span style="display:flex;gap:8px;align-items:center">${bildTag(c,28,28)}${esc(n)}</span></td>${AW.map(a=>`<td style="text-align:center"><input type="checkbox" style="width:22px;height:22px;min-height:22px" data-zu="${a}|${c}" ${zuordnung(a).includes(c)?"checked":""} ${ro?"disabled":""}></td>`).join("")}</tr>`).join("")).join("")}
@@ -423,7 +427,7 @@ R.einstellungen=function(){
   <div class="card"><h2>Wer hat diese Rolle?</h2><p>${Object.entries(S.team).filter(([,t])=>t.roles.includes(srole)).map(([n])=>esc(n)).join(", ")||'<span class="note">Niemand</span>'}</p><a href="#team" class="note">Rollen pro Person im Bereich Team vergeben →</a></div>
   <p class="note">Rollen sind kombinierbar – eine Person bekommt die Summe ihrer Rollen. Im Echtbetrieb prüft der Server jede Anfrage, nicht nur die Oberfläche (SEC-04).</p>`}
  return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
-  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln","zuordnung"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
+  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln","zuordnung","produktion"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
 
 R.arbeitsplatz=function(){const me=meName();const t=today();const in7=addDays(t,7);
  const offen=V.aufgaben.filter(a=>!a.done);
@@ -481,6 +485,25 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
  <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
  <div class="card"><h2>Angebote (${os.length})</h2>${os.length?`<ul class="list">${os.map(o=>`<li class="c" data-oopen="${o.id}" style="cursor:pointer"><span><b>${esc(o.nr)}</b> · ${esc(kn(o.kunde))}</span><span class="who">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Angebote.</p>'}</div></div>
  <div class="card"><h2>Gesprächsverlauf (alle Beteiligten)</h2>${vs.length?`<ul class="list">${vs.slice(0,30).map(v=>`<li><span>${VICON[v.art]||""} <b>${esc(v.ergebnis||v.art)}</b> · ${esc(kn(v.kunde))}${v.notiz?`<div class="note">${esc(v.notiz)}</div>`:""}</span><span class="who">${fdate(v.datum)} · ${esc((v.wer||"").split(" ")[0])}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Gespräche erfasst.</p>'}</div>`};
+
+/* ---- Produktionskapazität (EN Wood): Belegung je Woche, freie m², frühester Liefertermin ---- */
+const KAP=()=>({m2_monat:10000,vorlauf:10,...(S.kapazitaet||{})});
+const proWoche=()=>Math.round(KAP().m2_monat/4);
+const kwStart=d=>{const x=new Date((d||today())+"T12:00:00");const wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x.toISOString().slice(0,10)};
+const kwNr=d=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+3-((x.getDay()+6)%7));const w1=new Date(x.getFullYear(),0,4);return 1+Math.round(((x-w1)/864e5-3+((w1.getDay()+6)%7))/7)};
+const kwLabel=d=>`KW ${kwNr(d)} · ab ${fdate(d)}`;
+function belegung(ohne){const m={};for(const o of D.auftraege){if(!o.liefer_kw||o.id==ohne)continue;const k=kwStart(o.liefer_kw);m[k]=m[k]||{fest:0,vor:0,list:[]};
+ const qm=holzM2(o);if(["Angenommen","In Produktion"].includes(o.status))m[k].fest+=qm;else if(o.status=="Versendet")m[k].vor+=qm;else continue;m[k].list.push(o)}return m}
+function wochen(n,ab){const out=[];let d=kwStart(ab||today());for(let i=0;i<n;i++){out.push(d);d=addDays(d,7)}return out}
+function fruehesteWoche(qm,ohne){const b=belegung(ohne),cap=proWoche();for(const w of wochen(60,addDays(today(),KAP().vorlauf*7))){const fest=(b[w]||{}).fest||0;if(cap-fest>=Math.min(qm,cap))return w}return null}
+R.produktion=function(){const b=belegung(),cap=proWoche(),ws=wochen(20);const t=kwStart(today());
+ const sum=k=>ws.reduce((a,w)=>a+((b[w]||{})[k]||0),0);
+ return head("Produktion & Auslastung",`Kapazität ${num(KAP().m2_monat)} m² pro Monat = ${num(cap)} m² pro Woche · Standard-Lieferzeit ${KAP().vorlauf} Wochen`,isGF()||canAdmin()?'<a class="btn" href="#einstellungen" data-stabgo="produktion">Kapazität einstellen</a>':"")+
+ `<div class="kpis"><div class="kpi"><div class="v">${num(sum("fest"))} m²</div><div class="l">fest eingeplant (20 Wochen)</div></div><div class="kpi"><div class="v">${num(sum("vor"))} m²</div><div class="l">vorgemerkt aus versendeten Angeboten</div></div><div class="kpi"><div class="v">${num(cap*20-sum("fest"))} m²</div><div class="l">noch frei (20 Wochen)</div></div><div class="kpi"><div class="v">${fruehesteWoche(1)?kwLabel(fruehesteWoche(1)):"–"}</div><div class="l">frühester freier Liefertermin</div></div></div>
+ <div class="card"><table class="stack"><thead><tr><th>Woche</th><th style="width:40%">Auslastung</th><th class="num">Fest</th><th class="num">Vorgemerkt</th><th class="num">Frei</th><th>Aufträge</th></tr></thead><tbody>${ws.map(w=>{const x=b[w]||{fest:0,vor:0,list:[]};const frei=cap-x.fest;const pf=Math.min(100,x.fest/cap*100),pv=Math.min(100-pf,x.vor/cap*100);
+  return `<tr ${w==t?'style="background:var(--bg)"':""}><td><b>KW ${kwNr(w)}</b><div class="note">${fdate(w)}</div></td><td><div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)"><div style="width:${pf}%;background:${x.fest>cap?"var(--pink)":"var(--sea)"}"></div><div style="width:${pv}%;background:var(--sky)"></div></div></td>
+  <td class="num">${num(x.fest)} m²</td><td class="num">${x.vor?num(x.vor)+" m²":"–"}</td><td class="num" style="${frei<0?"color:var(--pink);font-weight:600":frei<cap*.2?"color:var(--pink)":""}">${num(frei)} m²</td><td>${x.list.map(o=>`<a href="#" class="note" data-oopen="${o.id}">${esc(o.nr)}</a>`).join(", ")}</td></tr>`}).join("")}</tbody></table>
+ <p class="note">Fest = angenommene Aufträge und Aufträge in Produktion. Vorgemerkt = versendete Angebote mit gewünschter Woche. Gilt für alle Firmen gemeinsam (eine Produktion bei EN Wood).</p></div>`};
 
 R.firmen=function(){
  const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!["Gewonnen","Verloren"].includes(d.stage));
@@ -543,6 +566,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[dat
  else if(b.dataset.snew){editSetting(b.dataset.snew,null)}
  else if(b.hasAttribute("data-sreset")){S.rollen[srole]=structuredClone(ROLE_DEFAULTS[srole]||{});saveS("Rolle zurückgesetzt")}
  else if(b.dataset.tedit){editTeam(b.dataset.tedit)}});
+document.addEventListener("change",e=>{const c=e.target;if(!c.dataset||!c.dataset.kap)return;S.kapazitaet={...KAP(),[c.dataset.kap]:Math.max(0,+c.value||0)};saveS("Kapazität gespeichert")});
 document.addEventListener("change",e=>{const c=e.target;if(c.dataset.alle===undefined)return;S.alleRollen=c.checked;saveS(c.checked?"Alle haben vorläufig alle Rollen":"Rollen gelten jetzt je Person")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.zu)return;const[a,code]=c.dataset.zu.split("|");S.zuordnung=S.zuordnung||{};
  const cur=new Set(zuordnung(a));c.checked?cur.add(code):cur.delete(code);S.zuordnung[a]=[...cur];saveS("Zuordnung gespeichert")});
@@ -614,10 +638,32 @@ R.kalkulator=function(){
 R.produkte=function(){
  if(!SERVER)return head("Produkte","Nur in der Online-Version mit Anmeldung.");
  if(!KAT){loadKat().then(render);return head("Produkte","Lade …")}
- return head("Produkte","Produktfamilien von ENNOBLED – Varianten ergeben sich aus der EN-Wood-Preisliste")+`<div class="card"><table class="stack"><thead><tr><th>Kürzel</th><th>Produkt</th><th>Holz / Ausführung</th><th>Kategorie</th><th>Längen</th><th>Varianten</th><th>Status</th></tr></thead><tbody>${KAT.familien.map(f=>{const vs=varsFor(f);
-  return `<tr class="c" data-fam="${esc(f.code)}"><td><b>${esc(f.code)}</b></td><td><span style="display:flex;gap:10px;align-items:center">${bildTag(f.code,40,40)}${esc(f.name)}</span></td><td>${esc(f.holz)}<div class="note">${esc(f.ausfuehrung)}</div></td><td>${esc(f.kategorie||"")}</td><td class="note">${f.laengen.map(l=>l/1000).join(" / ")} m</td><td>${vs.length?vs.length:'<span class="tag pink">kein Preis</span>'}</td><td class="note">${esc(f.status)}</td></tr>`}).join("")}</tbody></table></div>
- <p class="note">SKU-Aufbau: Kürzel-Seiten-Profil-Breite-Stärke-Länge, z. B. KHLDC-3S-UTS-140-21-4000. 3S = Vorderseite und beide Längsseiten gebrannt, 4S = inklusive Rückseite. Nur Kombinationen mit gültigem Preis sind wählbar.</p>
+ const gf=KAT.gf;const fs=KAT.familien;const proj=fs.filter(f=>(f.art||"projekt")=="projekt"),onl=fs.filter(f=>f.art=="online");
+ const ver=proj.filter(f=>f.ausfuehrung!="karbonisiert"),karb=proj.filter(f=>f.ausfuehrung=="karbonisiert");
+ const byHolz=arr=>[...new Map(arr.map(f=>[f.holz.replace(/ (Clear|Character)$/,""),0])).keys()].map(h=>[h,arr.filter(f=>f.holz.replace(/ (Clear|Character)$/,"")==h)]);
+ const row=f=>{const vs=varsFor(f);return `<tr class="c" data-fam="${esc(f.code)}" ${f.aktiv?"":'style="opacity:.5"'}><td><span style="display:flex;gap:10px;align-items:center">${bildTag(f.code,40,40)||'<span style="width:40px;height:40px;border-radius:6px;background:var(--bg);flex:none"></span>'}<span><b>${esc(f.name)}</b><div class="note">${esc(f.code)}</div></span></span></td>
+  <td>${f.art=="online"?'<span class="tag ok">Online</span>':'<span class="tag">Projekt</span>'}</td><td>${esc(f.einheit||"m²")}${f.art=="online"?"":` · ab ${num(f.mindest||25)} m²`}</td><td>${esc(f.lieferzeit||"")}</td>
+  <td>${f.art=="online"?(f.bestand!=null?`<b>${num(f.bestand)}</b> ${esc(f.einheit)}`:'<span class="note">–</span>'):`${vs.length?vs.length+" Varianten":'<span class="tag pink">kein Preis</span>'}`}</td>
+  <td>${gf?`<button class="btn s" data-famedit="${f.id}">Bearbeiten</button>`:""}</td></tr>`};
+ const tbl=(title,groups,note)=>`<div class="card"><h2>${title}</h2>${note?`<p class="note" style="margin-top:-6px">${note}</p>`:""}<table class="stack"><thead><tr><th>Produkt</th><th>Art</th><th>Einheit</th><th>Lieferzeit</th><th>Lager / Varianten</th><th></th></tr></thead><tbody>
+  ${groups.map(([h,arr])=>`<tr><td colspan="6" style="background:var(--bg);font-weight:600">${esc(h)}</td></tr>`+arr.map(row).join("")).join("")}</tbody></table></div>`;
+ return head("Produkte","Projektprodukte (nach m²/lfm, ab 25 m², 10–12 Wochen) und Onlineprodukte (feste Einheiten, ab Lager)")+
+ tbl("Projektgeschäft – veredelt",byHolz(ver),"Gebürstet + Öl in den Farben Sunburned, Summer Grey, Winter Grey, Modern Brown, Fresh Brown, Great Black – getrennt nach Holzart.")+
+ tbl("Projektgeschäft – karbonisiert (Deep Charring)",byHolz(karb),"Getrennt nach Holzart.")+
+ (onl.length?tbl("Onlineprodukte",byHolz(onl),"Feste Einheiten, Lagerstand – später automatisch über die Lager-Schnittstelle."):`<div class="card"><h2>Onlineprodukte</h2><p class="note">Noch keine. Ein Produkt wird über „Bearbeiten“ → Verkaufsart „Onlineprodukt“ zum Onlineprodukt (feste Einheit, Lagerstand). Die Lager-Schnittstelle kommt später.</p></div>`)+
+ `<p class="note">Alle Holzprodukte entstehen aus denselben Rohmaterial-Dimensionen (z. B. 24 × 146 → 20 × 140) – aus Rohmaterial Fichte oder Lärche kann jedes Produkt dieser Holzart produziert werden. SKU-Aufbau: Kürzel-Seiten-Profil-Breite-Stärke-Länge.</p>
  <div class="card"><h2>Profile</h2><table class="stack"><thead><tr><th>Kürzel</th><th>Deutsch (für Kunden)</th><th>Englisch (für EN Wood)</th></tr></thead><tbody>${Object.entries(KAT.profile).map(([k,[de,en]])=>`<tr><td><b>${k}</b></td><td>${esc(de)}</td><td>${esc(en)}</td></tr>`).join("")}</tbody></table></div>`};
+function editFam(id){const f=KAT.familien.find(x=>x.id==id);if(!f)return;
+ openDlg(`<h2>${esc(f.name)}</h2><p class="note" style="margin-top:-8px">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}</p><div class="f">
+ <label class="w">Bezeichnung<input name="name" required value="${esc(f.name)}"></label>
+ <label>Verkaufsart<select name="art"><option value="projekt" ${f.art!="online"?"selected":""}>Projektprodukt (m²/lfm, Mindestmenge)</option><option value="online" ${f.art=="online"?"selected":""}>Onlineprodukt (feste Einheit, Lager)</option></select></label>
+ <label>Einheit<input name="einheit" value="${esc(f.einheit||"m²")}" placeholder="m², Paket, Palette, Stück"></label>
+ <label>Mindestmenge (m²)<input name="mindest" type="number" min="0" step="any" value="${esc(f.mindest??25)}"></label><label>Lieferzeit<input name="lieferzeit" value="${esc(f.lieferzeit||"")}" placeholder="z. B. 10–12 Wochen / 3–5 Werktage"></label>
+ <label>Lagerstand (nur Online)<input name="bestand" type="number" step="any" value="${f.bestand??""}" placeholder="bis zur Schnittstelle von Hand"></label>
+ <label style="display:flex;gap:8px;align-items:center;color:var(--ink);align-self:end"><input type="checkbox" name="aktiv" ${f.aktiv?"checked":""} style="width:22px;min-height:22px"> aktiv</label></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async fm=>{
+  try{await api("familie_save",{id:f.id,name:val(fm,"name"),art:fm.elements.art.value,einheit:val(fm,"einheit"),mindest:fm.elements.mindest.value,lieferzeit:val(fm,"lieferzeit"),bestand:fm.elements.bestand.value,aktiv:fm.elements.aktiv.checked});
+   await loadKat(true);render();toast("Produkt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
 
 function showFam(code){const f=famBy(code);const vs=varsFor(f);const gf=KAT.gf;
  openDlg(`${bildUrl(f.code)?`<img src="${bildUrl(f.code)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:""}<h2>${esc(f.name)}</h2><p class="note">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}${f.oberflaeche?" · "+esc(f.oberflaeche):""} · ${esc(f.status)}</p>
@@ -712,7 +758,10 @@ R.angebot=function(){const o=OFFER;if(!o)return head("Angebot","Kein Angebot ge�
   <label>Kundengruppe<select data-o="gruppe" ${dis}>${opts([["Privat","Privat (0 %)"],["Handwerker / Zimmerer","Handwerker / Zimmerer (7,5 %)"],["Großhandel","Großhandel (15 %)"]],o.gruppe||"Privat")}</select></label>
   <label>Fachberater<select data-o="betreuer" ${dis}>${teamOpts(o.betreuer)}</select></label>
   <label>Datum<input type="date" data-o="datum" value="${esc(o.datum)}" ${dis}></label><label>Gültig bis<input type="date" data-o="gueltig_bis" value="${esc(o.gueltig_bis)}" ${o.status=="Versendet"||ed?"":"disabled"}></label>
-  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);align-self:end"><input type="checkbox" data-o="skonto" ${o.skonto?"checked":""} ${dis} style="width:22px;min-height:22px"> 100 % Vorauszahlung, 2 % Skonto</label></div></div>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);align-self:end"><input type="checkbox" data-o="skonto" ${o.skonto?"checked":""} ${dis} style="width:22px;min-height:22px"> 100 % Vorauszahlung, 2 % Skonto</label>
+  ${(()=>{const qm=holzM2(o),b=belegung(o.id),cap=proWoche(),fw=qm?fruehesteWoche(qm,o.id):null;const ws=wochen(30,addDays(today(),KAP().vorlauf*7));const cur=o.liefer_kw?kwStart(o.liefer_kw):"";
+   return `<label class="w">Liefer-/Produktionswoche<select data-o="liefer_kw" ${["Ausgeliefert","Abgelehnt"].includes(o.status)?"disabled":""}><option value="">– noch offen –</option>${(cur&&!ws.includes(cur)?[cur,...ws]:ws).map(w=>{const frei=cap-((b[w]||{}).fest||0);return `<option value="${w}" ${w==cur?"selected":""}>${kwLabel(w)} – frei ${num(frei)} m²${qm&&frei<qm?" ⚠ zu wenig":""}</option>`}).join("")}</select>
+   <span class="note">${qm?`Dieser Auftrag: ${num(qm)} m² · frühestmöglich laut Auslastung: <b>${fw?kwLabel(fw):"–"}</b>${fw&&fw!=cur&&!["Ausgeliefert","Abgelehnt"].includes(o.status)?` <a href="#" data-kwset="${fw}">übernehmen</a>`:""}${qm>cap?" · größer als eine Wochenkapazität – über mehrere Wochen":""}`:"Noch keine Holzpositionen."}</span></label>`})()}</div></div>
  <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Positionen</h2>${ed?`<div class="tools" style="margin:0"><button class="btn s p" data-padd="holz">+ Holz aus Kalkulation</button><button class="btn s" data-padd="fracht">+ Fracht</button><button class="btn s" data-padd="frei">+ Zubehör / Text</button></div>`:""}</div>
  ${o.pos.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>Art</th><th>Beschreibung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Gesamt</th>${gf?'<th class="num">DB/m²</th>':""}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Noch keine Positionen.</p>'}
  <div style="display:grid;justify-content:end;gap:4px;margin-top:14px;text-align:right">
@@ -777,6 +826,9 @@ function printView(){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.fin
  document.getElementById("main").innerHTML=`<div class="noprint tools"><button class="btn" data-oback>← Zurück zum Angebot</button><button class="btn p" onclick="window.print()">Drucken / als PDF speichern</button></div>`+html}
 
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest('a[href="#"]');if(a)e.preventDefault()},true);
+document.addEventListener("click",e=>{const k=e.target.closest&&e.target.closest("[data-kwset]");if(k&&OFFER){OFFER.liefer_kw=k.dataset.kwset;saveOffer("Lieferwoche übernommen");return}
+ const g=e.target.closest&&e.target.closest("[data-stabgo]");if(g){stab=g.dataset.stabgo}});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-famedit]");if(!b)return;e.stopImmediatePropagation();editFam(+b.dataset.famedit)},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-zuw]");if(b)zuweisen(+b.dataset.zuw,b.dataset.an)});
 document.addEventListener("change",e=>{const c=e.target;if(c.dataset&&c.dataset.zusel&&c.value)zuweisen(+c.dataset.zusel,c.value)});
 document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();

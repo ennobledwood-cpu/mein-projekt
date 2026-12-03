@@ -41,6 +41,7 @@ function ensure_kalk_schema(): void
     $pdo = db();
     $has = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='preise'")->fetchColumn();
     if ($has) {
+        kalk_upgrade($pdo);
         return;
     }
     $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
@@ -69,6 +70,56 @@ function ensure_kalk_schema(): void
         $st->execute($f);
     }
     $pdo->commit();
+    kalk_upgrade($pdo);
+}
+
+/**
+ * Produktstamm v2: Verkaufsart (Projekt-/Onlineprodukt), Einheit, Mindestmenge, Lieferzeit, Bestand (Online, bis zur Lager-Schnittstelle),
+ * Reihenfolge; neue Familien Kebony veredelt und Farbe Fresh Brown (laut ennobled.at).
+ */
+function kalk_upgrade(PDO $pdo): void
+{
+    $cols = array_column($pdo->query('PRAGMA table_info(produktfamilien)')->fetchAll(), 'name');
+    if (in_array('art', $cols, true)) {
+        return;
+    }
+    $pdo->beginTransaction();
+    foreach ([['art', "TEXT NOT NULL DEFAULT 'projekt'"], ['einheit', "TEXT NOT NULL DEFAULT 'm²'"], ['mindest', 'REAL NOT NULL DEFAULT 25'],
+        ['lieferzeit', "TEXT NOT NULL DEFAULT '10–12 Wochen'"], ['bestand', 'REAL'], ['sort', 'INTEGER NOT NULL DEFAULT 100']] as [$c, $d]) {
+        $pdo->exec("ALTER TABLE produktfamilien ADD COLUMN $c $d");
+    }
+    $ff = '3000,4000,5000';
+    $kb = '3000,3600,4200,4800,5400';
+    $add = $pdo->prepare('INSERT OR IGNORE INTO produktfamilien (code, name, holz, ausfuehrung, oberflaeche, kategorie, laengen, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $add->execute(['KVF-FB', 'Veredelte Fichte Fresh Brown', 'Fichte', 'gebürstet + Öl', 'Fresh Brown', 'Standard', $ff, 'Kürzelvorschlag, EK-Zuordnung prüfen']);
+    $add->execute(['KVL-FB', 'Veredelte Lärche Fresh Brown', 'Lärche', 'gebürstet + Öl', 'Fresh Brown', 'Premium', $ff, 'Kürzelvorschlag, EK-Zuordnung prüfen']);
+    foreach (['SB' => 'Sunburned', 'SG' => 'Summer Grey', 'WG' => 'Winter Grey', 'MB' => 'Modern Brown', 'FB' => 'Fresh Brown', 'GB' => 'Great Black'] as $k => $n) {
+        $add->execute(["KVK-$k", "Veredeltes Kebony $n", 'Kebony Clear', 'gebürstet + Öl', $n, 'Exclusive', $kb, 'Kürzelvorschlag – Holz (Clear/Character) und EK prüfen']);
+    }
+    // Reihenfolge wie auf ennobled.at: veredelt nach Holzart, dann karbonisiert nach Holzart
+    $order = ['KVF-' => 10, 'KVL-' => 20, 'KVK-' => 30, 'KHFDCH' => 40, 'KHLDC' => 50, 'KCHDC' => 60, 'KKDC' => 70, 'KADC' => 80, 'KACDC' => 90];
+    foreach ($order as $pre => $n) {
+        $pdo->prepare('UPDATE produktfamilien SET sort = ? WHERE code LIKE ?')->execute([$n, $pre . '%']);
+    }
+    $pdo->commit();
+}
+
+/** Stammdaten einer Produktfamilie aendern (nur GF) */
+function familie_save(array $in, int $uid): void
+{
+    $id = (int)($in['id'] ?? 0);
+    $art = ($in['art'] ?? '') === 'online' ? 'online' : 'projekt';
+    $einheit = mb_substr(trim((string)($in['einheit'] ?? 'm²')), 0, 20) ?: 'm²';
+    $lz = mb_substr(trim((string)($in['lieferzeit'] ?? '')), 0, 60);
+    $min = max(0, (float)($in['mindest'] ?? 0));
+    $best = isset($in['bestand']) && $in['bestand'] !== '' && $in['bestand'] !== null ? (float)$in['bestand'] : null;
+    $name = trim((string)($in['name'] ?? ''));
+    if (!$id || $name === '' || mb_strlen($name) > 120) {
+        throw new InputError('Ungültige Produktdaten.');
+    }
+    db()->prepare('UPDATE produktfamilien SET name = ?, art = ?, einheit = ?, lieferzeit = ?, mindest = ?, bestand = ?, aktiv = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')
+        ->execute([$name, $art, $einheit, $lz, $min, $best, !empty($in['aktiv']) ? 1 : 0, $uid, $id]);
+    audit($uid, 'familie_save', (string)$id);
 }
 
 /** Gueltiger Preis (EUR/lfm) zum Datum oder null, wenn nicht verfuegbar. Leere Felder werden nie als 0 gefuehrt (PRICE-06). */
@@ -84,7 +135,7 @@ function ek_preis(string $holz, string $profil, string $seite, string $ausf, int
 /** Katalog: Familien, Profile und verfuegbare Varianten. EK nur fuer GF. */
 function katalog(bool $gf): array
 {
-    $fam = db()->query('SELECT * FROM produktfamilien WHERE deleted_at IS NULL ORDER BY id')->fetchAll();
+    $fam = db()->query('SELECT * FROM produktfamilien WHERE deleted_at IS NULL ORDER BY sort, id')->fetchAll();
     $rows = db()->query("SELECT p.* FROM preise p WHERE deleted_at IS NULL AND gueltig_ab <= date('now','localtime') AND id = (
         SELECT id FROM preise q WHERE q.holz = p.holz AND q.profil = p.profil AND q.seite = p.seite AND q.ausfuehrung = p.ausfuehrung
         AND q.breite = p.breite AND q.staerke = p.staerke AND q.deleted_at IS NULL AND q.gueltig_ab <= date('now','localtime') ORDER BY q.gueltig_ab DESC, q.id DESC LIMIT 1)
@@ -100,7 +151,9 @@ function katalog(bool $gf): array
     return [
         'familien' => array_map(fn($f) => ['id' => (int)$f['id'], 'code' => $f['code'], 'name' => $f['name'], 'holz' => $f['holz'],
             'ausfuehrung' => $f['ausfuehrung'], 'oberflaeche' => $f['oberflaeche'], 'kategorie' => $f['kategorie'],
-            'laengen' => array_map('intval', explode(',', $f['laengen'])), 'status' => $f['status'], 'aktiv' => (bool)$f['aktiv']], $fam),
+            'laengen' => array_map('intval', explode(',', $f['laengen'])), 'status' => $f['status'], 'aktiv' => (bool)$f['aktiv'],
+            'art' => $f['art'] ?? 'projekt', 'einheit' => $f['einheit'] ?? 'm²', 'mindest' => (float)($f['mindest'] ?? 25), 'lieferzeit' => $f['lieferzeit'] ?? '',
+            'bestand' => isset($f['bestand']) ? (float)$f['bestand'] : null], $fam),
         'profile' => PROFILE, 'gruppen' => array_keys(KUNDENGRUPPEN), 'varianten' => $var, 'gf' => $gf,
     ];
 }

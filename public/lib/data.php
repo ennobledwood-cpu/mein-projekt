@@ -70,6 +70,7 @@ function schema(): array
             'projekt' => ['projekt_id', 'o', false, 'projekte'], 'gueltig_bis' => ['gueltig_bis', 'd', false, null],
             'gruppe' => ['gruppe', 'e', false, ['', 'Privat', 'Handwerker / Zimmerer', 'Großhandel']], 'skonto' => ['skonto', 'b', false, null],
             'betreuer' => ['betreuer', 's', false, 120], 'notiz' => ['notiz', 's', false, 3000],
+            'liefer_kw' => ['liefer_kw', 'd', false, null],
         ],
         'muster' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -151,6 +152,10 @@ function ensure_schema(): void
         migrate_v14($pdo);
         $v = 14;
     }
+    if ($v === 14) {
+        migrate_v15($pdo);
+        $v = 15;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -186,6 +191,19 @@ function ensure_schema(): void
     migrate_v12($pdo);
     migrate_v13($pdo);
     migrate_v14($pdo);
+    migrate_v15($pdo);
+}
+
+/** v15: geplante Liefer-/Produktionswoche am Auftrag (Kapazitätsplanung) */
+function migrate_v15(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(auftraege)')->fetchAll(), 'name');
+    if (!in_array('liefer_kw', $cols, true)) {
+        $pdo->exec('ALTER TABLE auftraege ADD COLUMN liefer_kw TEXT');
+    }
+    $pdo->exec('PRAGMA user_version = 15');
+    $pdo->commit();
 }
 
 /** v14: Thema der Aufgabe und Abteilung (Abteilungsaufgaben werden intern einer Person zugewiesen) */
@@ -459,7 +477,7 @@ function load_all(bool $gf = false): array
     $out['auftraege'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'nr' => $r['nr'], 'kunde' => (int)$r['kunde_id'], 'datum' => $r['datum'], 'status' => $r['status'],
         'projekt' => (int)$r['projekt_id'], 'gueltig_bis' => $r['gueltig_bis'], 'gruppe' => $r['gruppe'], 'skonto' => (bool)$r['skonto'],
-        'betreuer' => $r['betreuer'], 'notiz' => $r['notiz'],
+        'betreuer' => $r['betreuer'], 'notiz' => $r['notiz'], 'liefer_kw' => $r['liefer_kw'] ?? null,
         'pos' => $pos[(int)$r['id']] ?? [],
     ], $q('SELECT * FROM auftraege WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['muster'] = array_map(fn($r) => [
