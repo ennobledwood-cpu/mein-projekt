@@ -62,6 +62,9 @@ function schema(): array
             'firma' => ['firma_id', 'g', true, null],
             'nr' => ['nr', 's', true, 40], 'kunde' => ['kunde_id', 'i', true, 'kunden'], 'datum' => ['datum', 'd', true, null],
             'status' => ['status', 'e', true, ['Entwurf', 'Versendet', 'Angenommen', 'In Produktion', 'Ausgeliefert', 'Abgelehnt']],
+            'projekt' => ['projekt_id', 'o', false, 'projekte'], 'gueltig_bis' => ['gueltig_bis', 'd', false, null],
+            'gruppe' => ['gruppe', 'e', false, ['', 'Privat', 'Handwerker / Zimmerer', 'Großhandel']], 'skonto' => ['skonto', 'b', false, null],
+            'betreuer' => ['betreuer', 's', false, 120], 'notiz' => ['notiz', 's', false, 3000],
         ],
         'muster' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -96,6 +99,10 @@ function ensure_schema(): void
         migrate_v5($pdo);
         $v = 5;
     }
+    if ($v === 5) {
+        migrate_v6($pdo);
+        $v = 6;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -122,6 +129,29 @@ function ensure_schema(): void
     migrate_v3($pdo);
     migrate_v4($pdo);
     migrate_v5($pdo);
+    migrate_v6($pdo);
+}
+
+/** v6: Angebote mit Holzpositionen aus der Kalkulation (QUO-01..03) */
+function migrate_v6(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $add = function (string $t, string $col, string $def) use ($pdo) {
+        $cols = array_column($pdo->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+        if (!in_array($col, $cols, true)) {
+            $pdo->exec("ALTER TABLE $t ADD COLUMN $col $def");
+        }
+    };
+    foreach ([['projekt_id', 'INTEGER'], ['gueltig_bis', 'TEXT'], ['gruppe', "TEXT NOT NULL DEFAULT ''"], ['skonto', 'INTEGER NOT NULL DEFAULT 0'],
+        ['betreuer', 'TEXT'], ['notiz', 'TEXT']] as [$c, $d]) {
+        $add('auftraege', $c, $d);
+    }
+    foreach ([['typ', "TEXT NOT NULL DEFAULT 'frei'"], ['art', "TEXT NOT NULL DEFAULT 'haupt'"], ['ref', 'INTEGER'], ['params', 'TEXT'], ['sku', 'TEXT'],
+        ['einheit', 'TEXT'], ['ek_m2', 'REAL'], ['db_m2', 'REAL'], ['gesperrt', 'TEXT']] as [$c, $d]) {
+        $add('auftrag_positionen', $c, $d);
+    }
+    $pdo->exec('PRAGMA user_version = 6');
+    $pdo->commit();
 }
 
 /** v5: Bauvorhaben, erweiterte Verkaufschancen (SAL-02/03), Muster am Bauvorhaben */
@@ -217,7 +247,7 @@ function daily_backup(): void
 }
 
 /* ---------- Lesen ---------- */
-function load_all(): array
+function load_all(bool $gf = false): array
 {
     $pdo = db();
     $q = fn(string $sql) => $pdo->query($sql)->fetchAll();
@@ -245,10 +275,27 @@ function load_all(): array
     ], $q('SELECT * FROM projekte WHERE deleted_at IS NULL ORDER BY id DESC'));
     $pos = [];
     foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
-        $pos[(int)$p['auftrag_id']][] = ['t' => $p['text'], 'm' => (float)$p['menge'], 'p' => (float)$p['preis']];
+        $x = ['t' => $p['text'], 'm' => (float)$p['menge'], 'p' => (float)$p['preis'], 'typ' => $p['typ'], 'art' => $p['art'],
+            'ref' => $p['ref'] === null ? null : (int)$p['ref'], 'sku' => $p['sku'], 'einheit' => $p['einheit'] ?: 'Stk', 'gesperrt' => $p['gesperrt']];
+        if ($p['params']) {
+            $j = json_decode($p['params'], true) ?: [];
+            $x['params'] = $j['in'] ?? [];
+            $x['t2'] = $j['zusatz'] ?? '';
+            $x['info'] = $j['info'] ?? [];
+            if (!$gf) {
+                unset($x['info']['faktor']);
+            }
+        }
+        if ($gf) {
+            $x['ek_m2'] = $p['ek_m2'] === null ? null : (float)$p['ek_m2'];
+            $x['db_m2'] = $p['db_m2'] === null ? null : (float)$p['db_m2'];
+        }
+        $pos[(int)$p['auftrag_id']][] = $x;
     }
     $out['auftraege'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'nr' => $r['nr'], 'kunde' => (int)$r['kunde_id'], 'datum' => $r['datum'], 'status' => $r['status'],
+        'projekt' => (int)$r['projekt_id'], 'gueltig_bis' => $r['gueltig_bis'], 'gruppe' => $r['gruppe'], 'skonto' => (bool)$r['skonto'],
+        'betreuer' => $r['betreuer'], 'notiz' => $r['notiz'],
         'pos' => $pos[(int)$r['id']] ?? [],
     ], $q('SELECT * FROM auftraege WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['muster'] = array_map(fn($r) => [
@@ -347,6 +394,67 @@ function clean_record(string $table, array $in): array
     return $row;
 }
 
+/**
+ * Angebotspositionen. Holzpositionen werden serverseitig neu kalkuliert (Preis, EK, DB) – der Browser liefert nur die Auswahl.
+ * Staffel über die gesamte Holzfläche der Hauptpositionen (PRICE-07). Rueckgabe: [Zeilen, Sperrgruende].
+ */
+function build_positions(mixed $pos, array $row): array
+{
+    if (!is_array($pos) || count($pos) > 200) {
+        throw new InputError('Ungültige Positionen.');
+    }
+    $calc = function (array $params, float $gesamt) use ($row): array {
+        $in = $params + ['gruppe' => $row['gruppe'] ?: 'Privat', 'skonto' => (bool)$row['skonto'], 'gesamt_m2' => $gesamt];
+        try {
+            return kalkulieren($in, true);
+        } catch (InputError $e) {
+            return ['sperre' => [$e->getMessage()], 'freigabe' => false, 'brett_m2' => 0.0];
+        }
+    };
+    // 1. Durchlauf: Holzflaeche der Hauptpositionen fuer die Staffel
+    $gesamt = 0.0;
+    foreach ($pos as $p) {
+        if (($p['typ'] ?? '') === 'holz' && ($p['art'] ?? 'haupt') === 'haupt' && is_array($p['params'] ?? null)) {
+            $gesamt += (float)($calc($p['params'], 0)['brett_m2'] ?? 0);
+        }
+    }
+    $out = [];
+    $sperren = [];
+    foreach (array_values($pos) as $i => $p) {
+        $typ = in_array($p['typ'] ?? '', ['holz', 'fracht', 'frei'], true) ? $p['typ'] : 'frei';
+        $art = in_array($p['art'] ?? '', ['haupt', 'alternative', 'optional'], true) ? $p['art'] : 'haupt';
+        $ref = isset($p['ref']) && is_numeric($p['ref']) ? (int)$p['ref'] : null;
+        if ($typ === 'holz') {
+            $params = array_intersect_key((array)($p['params'] ?? []), array_flip(['familie', 'seite', 'profil', 'breite', 'staerke', 'laenge', 'modus', 'menge', 'sichtbreite']));
+            $r = $calc($params, $gesamt);
+            $txt = isset($r['produkt']) ? sprintf('%s %s %s %d×%d mm%s', $r['produkt'], $r['seite'], $r['profil'], $r['breite'], $r['staerke'],
+                $r['laenge'] ? ', Länge ' . number_format($r['laenge'] / 1000, 1, ',', '') . ' m' : '') : 'Holzposition';
+            $zusatz = trim((string)($p['t2'] ?? ''));
+            $info = array_intersect_key($r, array_flip(['bretter', 'lfm', 'sicht_m2', 'profil_de', 'profil_en', 'gesamt_m2', 'laenge', 'faktor']));
+            if ($r['sperre']) {
+                $sperren[] = 'Pos. ' . ($i + 1) . ': ' . $r['sperre'][0];
+            }
+            $out[] = ['typ' => 'holz', 'art' => $art, 'ref' => $ref, 'text' => $txt . ($zusatz !== '' ? ' – ' . mb_substr($zusatz, 0, 300) : ''),
+                'menge' => round((float)($r['brett_m2'] ?? 0), 3), 'preis' => (float)($r['vk_m2'] ?? 0), 'einheit' => 'm²', 'sku' => $r['sku'] ?? '',
+                'params' => json_encode(['in' => $params, 'zusatz' => $zusatz, 'info' => $info], JSON_UNESCAPED_UNICODE),
+                'ek_m2' => $r['ek_m2'] ?? null, 'db_m2' => $r['db_netto_m2'] ?? null, 'gesperrt' => $r['sperre'] ? implode(' ', $r['sperre']) : null];
+            continue;
+        }
+        $t = trim((string)($p['t'] ?? ''));
+        if ($t === '') {
+            continue;
+        }
+        $m = is_numeric($p['m'] ?? null) ? (float)$p['m'] : 0;
+        $pr = is_numeric($p['p'] ?? null) ? (float)$p['p'] : 0;
+        if (mb_strlen($t) > 500 || $m < 0 || $m > 1e9 || abs($pr) > 1e9) {
+            throw new InputError('Ungültige Position ' . ($i + 1) . '.');
+        }
+        $out[] = ['typ' => $typ, 'art' => $art, 'ref' => $ref, 'text' => $t, 'menge' => round($m, 3), 'preis' => round($pr, 2),
+            'einheit' => mb_substr(trim((string)($p['einheit'] ?? 'Stk')), 0, 20), 'sku' => null, 'params' => null, 'ek_m2' => null, 'db_m2' => null, 'gesperrt' => null];
+    }
+    return [$out, $sperren];
+}
+
 function clean_positions(mixed $pos): array
 {
     if (!is_array($pos) || count($pos) > 200) {
@@ -429,11 +537,19 @@ function save_record(string $table, array $in, int $uid): int
                 ->execute([$id]);
         }
         if ($table === 'auftraege') {
-            $pos = clean_positions($in['pos'] ?? []);
+            [$pos, $sperren] = build_positions($in['pos'] ?? [], $row);
+            if ($sperren && $row['status'] !== 'Entwurf' && $row['status'] !== 'Abgelehnt') {
+                throw new InputError('Angebot kann nicht ' . $row['status'] . ' werden – ' . $sperren[0]);
+            }
+            if ($row['status'] === 'Angenommen' && $row['gueltig_bis'] !== null && $row['gueltig_bis'] < date('Y-m-d')) {
+                throw new InputError('Angebot ist abgelaufen – Annahme gesperrt. Bitte prüfen und die Gültigkeit neu setzen (QUO-03).');
+            }
             $pdo->prepare('DELETE FROM auftrag_positionen WHERE auftrag_id = ?')->execute([$id]);
-            $st = $pdo->prepare('INSERT INTO auftrag_positionen (auftrag_id, sort, text, menge, preis) VALUES (?, ?, ?, ?, ?)');
-            foreach ($pos as $i => [$t, $m, $p]) {
-                $st->execute([$id, $i, $t, $m, $p]);
+            $st = $pdo->prepare('INSERT INTO auftrag_positionen (auftrag_id, sort, text, menge, preis, typ, art, ref, params, sku, einheit, ek_m2, db_m2, gesperrt)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            foreach ($pos as $i => $p) {
+                $st->execute([$id, $i, $p['text'], $p['menge'], $p['preis'], $p['typ'], $p['art'], $p['ref'], $p['params'], $p['sku'], $p['einheit'],
+                    $p['ek_m2'], $p['db_m2'], $p['gesperrt']]);
             }
         }
         $pdo->commit();

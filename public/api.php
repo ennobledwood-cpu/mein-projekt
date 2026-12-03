@@ -24,8 +24,8 @@ if ((int)$user['must_change'] === 1) {
     out(['error' => 'Bitte zuerst ein eigenes Passwort festlegen.', 'login' => true], 403);
 }
 
-ensure_schema();
 ensure_kalk_schema();
+ensure_schema();
 daily_backup();
 
 $a = (string)($_GET['a'] ?? '');
@@ -34,7 +34,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
-        out(load_all());
+        out(load_all($gf));
     }
     if ($a === 'katalog') {
         out(katalog($gf));

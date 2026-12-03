@@ -70,6 +70,11 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 .person{display:flex;gap:12px;align-items:center}
 @media(max-width:860px){.fco{flex:none;margin:0 8px 0 0;padding:6px 10px}.fco span{display:none}.app{grid-template-columns:1fr}nav{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:10px;z-index:5}.brand{padding:8px 10px;font-size:20px}nav a{flex:none}nav .n,nav .foot{display:none}.grid2{grid-template-columns:1fr}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}.f{grid-template-columns:1fr}}
+.doc{background:#fff;color:#111;max-width:820px;margin:0 auto;padding:40px 48px;border-radius:8px;font-size:14px;line-height:1.5}.doc h1{font-size:24px;margin:24px 0 8px}.doc h3{font-size:15px;margin:22px 0 6px}
+.doc .dh{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #0a2540;padding-bottom:14px}.doc .dlogo{font-size:20px;font-weight:700;color:#0a2540}.doc .sm{font-size:12px;color:#555}.doc .r{text-align:right}
+.doc .addr{margin:28px 0 8px;min-height:70px}.doc .pt{width:100%;border-collapse:collapse}.doc .pt th{font-size:11px;color:#555;border-bottom:1px solid #999;padding:6px 4px;text-align:left}.doc .pt th.r{text-align:right}.doc .pt td{border-bottom:1px solid #ddd;padding:7px 4px;vertical-align:top}.doc .pt td.r{white-space:nowrap}
+.doc .tot{text-align:right;margin-top:10px;font-size:16px}.doc ul{padding-left:18px}
+@media print{nav,.noprint,.toast{display:none!important}.app{display:block}main{padding:0;max-width:none}body{background:#fff}.doc{padding:0;border-radius:0}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -155,7 +160,7 @@ const nid=a=>Math.max(0,...a.map(x=>x.id))+1;
 const kn=id=>D.kunden.find(k=>k.id==id)?.firma||"–";
 const sum=o=>o.pos.reduce((a,p)=>a+(+p.m||0)*(+p.p||0),0);
 const toast=t=>{const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200)};
-const teamOpts=v=>TEAM.map(([n])=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
+const teamOpts=v=>(v&&!TEAM.some(([n])=>n==v)?`<option selected>${esc(v)}</option>`:"")+TEAM.map(([n])=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
 const kundOpts=v=>{const ids=new Set((V.kf||[]).map(r=>r.kunde));if(v)ids.add(+v);const ks=D.kunden.filter(k=>ids.has(k.id)).sort((a,b)=>a.firma.localeCompare(b.firma));
  return ks.length?ks.map(k=>`<option value="${k.id}" ${k.id==v?"selected":""}>${esc(k.firma)}</option>`).join(""):'<option value="">– zuerst einen Kunden anlegen –</option>'};
 const kunde=id=>D.kunden.find(k=>k.id==id);
@@ -170,7 +175,7 @@ const overdue=d=>d.next_date&&d.next_date<today();
 const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&["Gewonnen","Mündlich bestätigt","AB versendet","Zahlung ausstehend"].includes(d.stage));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
 let q="",filt="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
@@ -183,7 +188,7 @@ function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e)
 
 function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
  const fo=FIRMA&&firmaObj();
- document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>(k!="kontakte"||canSeeAll())&&(k!="preise"||(SERVER&&ME.role=="admin"))&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+ document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>k!="angebot"&&(k!="kontakte"||canSeeAll())&&(k!="preise"||(SERVER&&ME.role=="admin"))&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur||(cur=="angebot"&&k=="auftraege")?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"uebersicht";
@@ -461,7 +466,7 @@ R.kalkulator=function(){
   <div class="card" style="border-left:6px solid ${r.freigabe?"var(--ok)":"var(--pink)"}"><div class="note">${esc(r.sku)}</div>
    <div style="font-size:clamp(34px,5vw,48px);font-weight:300;line-height:1.1;margin:6px 0">${r.vk_m2!=null?e2(r.vk_m2)+'<span style="font-size:18px"> / m² netto</span>':"–"}</div>
    <div>${r.vk_m2!=null?"Position: <b>"+e2(r.summe)+"</b> netto für "+num(r.brett_m2)+" m² Brettmaß":""}</div>
-   <div style="margin-top:10px">${r.freigabe?'<span class="tag ok">✓ Preis freigabefähig</span>':r.sperre.map(s=>`<div class="tag pink" style="white-space:normal;margin:3px 0;display:block">⛔ ${esc(s)}</div>`).join("")}</div></div>
+   <div style="margin-top:10px">${r.vk_m2!=null?'<button class="btn p s" data-k2o style="float:right">In Angebot übernehmen</button>':""}${r.freigabe?'<span class="tag ok">✓ Preis freigabefähig</span>':r.sperre.map(s=>`<div class="tag pink" style="white-space:normal;margin:3px 0;display:block">⛔ ${esc(s)}</div>`).join("")}</div></div>
   <div class="card"><h2>Mengen</h2>${row("Profil",esc(r.profil+" – "+r.profil_de))}${row("Für EN Wood",esc(r.profil_en))}${r.bretter!=null?row("Bretter à "+(r.laenge/1000).toLocaleString("de-AT")+" m",r.bretter):""}${row("Laufmeter",num(r.lfm)+" lfm")}${row("Brettmaß",num(r.brett_m2)+" m²",1)}${r.sicht_m2!=null?row("Sichtfläche",num(r.sicht_m2)+" m²"):""}${row("Staffelmenge Projekt",num(r.gesamt_m2)+" m²")}${r.hinweise.map(h=>`<p class="note">${esc(h)}</p>`).join("")}</div>
   ${gf&&r.ek_lfm!=null?`<div class="card"><h2>Kalkulation <span class="tag">nur Geschäftsführung</span></h2>${row("SH-Referenz EK",e2(r.ek_sh_lfm)+" / lfm")}${row("SH-Basis",e2(r.sh_basis_m2)+" / m²")}${row("× Mengenfaktor",r.faktor.toLocaleString("de-AT"))}${row("− Kundenrabatt",(r.rabatt*100).toLocaleString("de-AT")+" %")}${row("+ Profilaufschlag (ohne Rabatt)",e2(r.aufschlag))}${row("= Verkaufspreis",e2(r.vk_m2)+" / m²",1)}
    ${row("Tatsächlicher EK "+esc(r.profil),e2(r.ek_lfm)+" / lfm = "+e2(r.ek_m2)+" / m²")}${row("DB vor weiteren Kosten",e2(r.db_m2)+" / m²",1)}${r.skonto||r.provision||r.kosten_m2?row("DB nach Skonto/Provision/Kosten",e2(r.db_netto_m2)+" / m²",1):""}${row("DB Position",e2(r.db_summe))}${row("Mindest-DB",e2(20)+" / m²")}</div>`:""}`}
@@ -519,6 +524,148 @@ document.addEventListener("click",e=>{const t=e.target;
  const pd=t.closest("[data-pdel]");if(pd){api("preis_delete&id="+pd.dataset.pdel,{}).then(()=>loadKat(true)).then(()=>{render();toast("Preis entfernt")}).catch(err=>{if(err.message!="login")toast("⚠ "+err.message)});return}
  const kf=t.closest("[data-kfam]");if(kf){kIn={...(kIn||kDefaults()),familie:kf.dataset.kfam,profil:"",breite:0};location.hash="kalkulator";kCalc();return}
  const fm=t.closest("[data-fam]");if(fm){showFam(fm.dataset.fam)}});
+
+/* ===== Angebote (QUO-01..03, PRICE-07, ORD-03, LOG-06/07) ===== */
+let OFFER=null,oTimer=null,oState="";
+const ART={haupt:"Hauptposition",alternative:"Alternative",optional:"Option"};
+const frachtRichtwert=m2=>m2>=500?1400:m2>=300?1500:m2>=200?1000:m2>=50?800:m2>=25?500:350;   /* LOG-06, Richtwerte netto */
+const posSum=(o,art)=>o.pos.filter(p=>(p.art||"haupt")==art).reduce((a,p)=>a+(+p.m||0)*(+p.p||0),0);
+const holzM2=o=>o.pos.filter(p=>p.typ=="holz"&&(p.art||"haupt")=="haupt").reduce((a,p)=>a+(+p.m||0),0);
+const oExpired=o=>o.gueltig_bis&&o.gueltig_bis<today()&&["Entwurf","Versendet"].includes(o.status);
+const oSoon=o=>o.status=="Versendet"&&o.gueltig_bis&&!oExpired(o)&&o.gueltig_bis<=addDays(today(),5);
+const oEditable=o=>o.status=="Entwurf";
+function newOffer(kundeId){const yr=today().slice(0,4);
+ const n=V.auftraege.filter(a=>(a.nr||"").includes("-"+yr+"-")).length+1;
+ return{nr:"AN-"+(firmaObj()?.praefix||"X")+"-"+yr+"-"+String(n).padStart(3,"0"),kunde:kundeId||0,projekt:0,datum:today(),gueltig_bis:addDays(today(),30),
+  gruppe:(()=>{const k=kunde(kundeId);return k&&["Holzbaumeister / Zimmerer","Tischler","Handwerker"].includes(k.rolle)?"Handwerker / Zimmerer":k&&k.rolle=="Händler"?"Großhandel":"Privat"})(),
+  skonto:false,betreuer:ME?ME.name:"",notiz:"",status:"Entwurf",pos:[],firma:FIRMA}}
+function openOffer(o){OFFER=structuredClone(o);oState="";location.hash="angebot";render()}
+async function saveOffer(msg,quiet){if(!OFFER)return false;if(!OFFER.kunde){oState="Bitte zuerst einen Kunden wählen";render();return false}
+ oState="Speichert …";if(!quiet)render();
+ try{const id=await saveRec("auftraege",{...OFFER,firma:OFFER.firma||FIRMA});if(!SERVER)save();await reload();scope();
+  const fresh=D.auftraege.find(a=>a.id==id);if(fresh)OFFER=structuredClone(fresh);oState="Gespeichert ✓";render();if(msg)toast(msg);return true}
+ catch(e){oState="";if(e.message!="login")toast("⚠ "+e.message);render();return false}}
+const oAuto=()=>{clearTimeout(oTimer);oState="Änderungen …";oTimer=setTimeout(()=>saveOffer(),700)};
+
+R.auftraege=function(){const list=V.auftraege.slice().sort((a,b)=>(b.datum||"").localeCompare(a.datum||"")||b.id-a.id);
+ return head("Angebote & Aufträge","Angebote mit Kalkulation, Alternativen und 30 Tagen Gültigkeit",'<button class="btn p" data-onew>+ Neues Angebot</button>')+`<div class="card">${list.length?`<table class="stack"><thead><tr><th>Nummer</th><th>Kunde</th><th>Bauvorhaben</th><th>Datum</th><th>Gültig bis</th><th>Status</th><th class="num">Netto</th></tr></thead><tbody>${list.map(o=>{const st=oExpired(o)?"Abgelaufen":o.status;const lock=o.pos.some(p=>p.gesperrt);
+  return `<tr class="c" data-oopen="${o.id}"><td><b>${esc(o.nr)}</b></td><td>${esc(kn(o.kunde))}</td><td>${o.projekt&&projekt(o.projekt)?esc(projekt(o.projekt).name):"–"}</td><td>${fdate(o.datum)}</td><td>${fdate(o.gueltig_bis)}${oSoon(o)?' <span class="tag pink">läuft bald ab</span>':""}</td>
+  <td><span class="tag ${["Angenommen","In Produktion","Ausgeliefert"].includes(st)?"ok":["Abgelehnt","Abgelaufen"].includes(st)?"pink":""}">${esc(st)}</span>${lock?' <span class="tag pink" title="Mindest-DB oder Preis fehlt">⛔ gesperrt</span>':""}</td><td class="num">${eur(posSum(o,"haupt"))}</td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Angebote. Tipp: im <a href="#kalkulator">Kalkulator</a> rechnen und „In Angebot übernehmen“.</p>'}</div>
+ <p class="note">Die Übergabe der Auftragsbestätigung und Rechnungen an sevDesk kommt im nächsten Schritt.</p>`};
+
+R.angebot=function(){const o=OFFER;if(!o)return head("Angebot","Kein Angebot geöffnet")+'<a class="btn" href="#auftraege">← Zur Liste</a>';
+ const ed=oEditable(o),gf=isGF();const st=oExpired(o)?"Abgelaufen":o.status;
+ const lock=o.pos.filter(p=>p.gesperrt);const m2=holzM2(o);
+ const opts=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${String(v)==String(cur)?"selected":""}>${esc(l)}</option>`).join("");
+ const dis=ed?"":"disabled";
+ const rows=o.pos.map((p,i)=>{const art=p.art||"haupt";const sum=(+p.m||0)*(+p.p||0);const info=p.info||{};
+  return `<tr style="${art!="haupt"?"background:light-dark(#f6f8fb,#0b2540)":""}"><td>${i+1}</td>
+  <td>${ed?`<select data-pa="${i}" style="min-height:34px;padding:4px 8px;font-size:14px;min-width:130px">${opts(Object.entries(ART),art)}</select>`:`<span class="tag">${ART[art]}</span>`}${art=="alternative"?`<div class="note">zu Pos. ${ed?`<select data-pr="${i}" style="min-height:30px;padding:2px 6px;font-size:13px;width:auto">${o.pos.map((x,j)=>j!=i&&(x.art||"haupt")=="haupt"?`<option value="${j}" ${p.ref==j?"selected":""}>${j+1}</option>`:"").join("")}</select>`:(p.ref!=null?p.ref+1:"–")}</div>`:""}</td>
+  <td><b>${esc(p.t)}</b>${p.typ=="holz"?`<div class="note">${esc(p.sku||"")}${info.bretter?" · "+info.bretter+" Bretter":""}${info.lfm?" · "+num(info.lfm)+" lfm":""}${info.sicht_m2?" · Sichtfläche "+num(info.sicht_m2)+" m²":""}</div>`:""}${p.gesperrt?`<div class="tag pink" style="white-space:normal;display:block;margin-top:4px">⛔ ${esc(p.gesperrt)}</div>`:""}</td>
+  <td class="num">${num(p.m)} ${esc(p.einheit||"")}</td><td class="num">${p.typ=="holz"&&!p.p&&!p.gesperrt?"…":eur2(p.p)}</td><td class="num"><b>${art=="haupt"?eur2(sum):`<span class="note">(${eur2(sum)})</span>`}</b></td>
+  ${gf?`<td class="num">${p.db_m2!=null?`<span style="color:${p.db_m2>=20?"var(--ok)":"var(--pink)"}">${eur2(p.db_m2)}</span>`:""}</td>`:""}
+  <td style="white-space:nowrap">${ed?`<button class="btn s" data-pe="${i}" aria-label="Bearbeiten">✎</button> <button class="btn s" data-pu="${i}" aria-label="nach oben" ${i?"":"disabled"}>↑</button> <button class="btn s" data-pd="${i}" aria-label="Entfernen">✕</button>`:""}</td></tr>`}).join("");
+ return `<div class="head"><div><h1>${esc(o.nr)}</h1><p class="sub">${o.id?"":"Neues Angebot · "}${esc(kn(o.kunde)||"–")}${o.projekt&&projekt(o.projekt)?" · "+esc(projekt(o.projekt).name):""} · <span class="tag ${st=="Abgelaufen"||st=="Abgelehnt"?"pink":["Angenommen"].includes(st)?"ok":""}">${esc(st)}</span> <span class="note">${esc(oState)}</span></p></div>
+ <div class="tools" style="margin:0"><a class="btn" href="#auftraege">← Liste</a>${o.id?`<button class="btn" data-oprint>Kundenansicht / PDF</button>`:""}</div></div>
+ ${oExpired(o)?`<div class="card" style="border-left:6px solid var(--pink)"><b>Abgelaufen am ${fdate(o.gueltig_bis)}.</b> Annahme gesperrt – Angebot prüfen und neue Gültigkeit setzen (QUO-03).</div>`:""}
+ <div class="card"><div class="f" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+  <label>Kunde<select data-o="kunde" ${dis}>${kundOpts(o.kunde)}</select></label><label>Bauvorhaben<select data-o="projekt" ${dis}>${projOpts(o.projekt)}</select></label>
+  <label>Kundengruppe<select data-o="gruppe" ${dis}>${opts([["Privat","Privat (0 %)"],["Handwerker / Zimmerer","Handwerker / Zimmerer (7,5 %)"],["Großhandel","Großhandel (15 %)"]],o.gruppe||"Privat")}</select></label>
+  <label>Fachberater<select data-o="betreuer" ${dis}>${teamOpts(o.betreuer)}</select></label>
+  <label>Datum<input type="date" data-o="datum" value="${esc(o.datum)}" ${dis}></label><label>Gültig bis<input type="date" data-o="gueltig_bis" value="${esc(o.gueltig_bis)}" ${o.status=="Versendet"||ed?"":"disabled"}></label>
+  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);align-self:end"><input type="checkbox" data-o="skonto" ${o.skonto?"checked":""} ${dis} style="width:22px;min-height:22px"> 100 % Vorauszahlung, 2 % Skonto</label></div></div>
+ <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2 style="margin:0">Positionen</h2>${ed?`<div class="tools" style="margin:0"><button class="btn s p" data-padd="holz">+ Holz aus Kalkulation</button><button class="btn s" data-padd="fracht">+ Fracht</button><button class="btn s" data-padd="frei">+ Zubehör / Text</button></div>`:""}</div>
+ ${o.pos.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>Art</th><th>Beschreibung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Gesamt</th>${gf?'<th class="num">DB/m²</th>':""}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="empty">Noch keine Positionen.</p>'}
+ <div style="display:grid;justify-content:end;gap:4px;margin-top:14px;text-align:right">
+  <div>Summe netto (Hauptpositionen): <b style="font-size:22px">${eur2(posSum(o,"haupt"))}</b></div>
+  ${posSum(o,"optional")?`<div class="note">Optionen zusätzlich: ${eur2(posSum(o,"optional"))}</div>`:""}${posSum(o,"alternative")?`<div class="note">Alternativen (nicht in der Summe): ${eur2(posSum(o,"alternative"))}</div>`:""}
+  <div class="note">Holz gesamt ${num(m2)} m² Brettmaß – Staffel über alle Hauptpositionen${o.skonto?" · 2 % Skonto bei Vorauszahlung":""}</div></div></div>
+ <div class="card"><label>Hinweis für den Kunden<textarea data-o="notiz" rows="2" ${dis} placeholder="erscheint auf dem Angebot">${esc(o.notiz)}</textarea></label>
+  <div class="act" style="justify-content:flex-start">${ed?`<button class="btn p" data-ostatus="Versendet" ${lock.length||!o.pos.length||!o.id?"disabled":""}>Als versendet markieren</button>`:""}
+  ${o.status=="Versendet"?`<button class="btn p" data-ostatus="Angenommen" ${oExpired(o)?"disabled":""}>Kunde hat angenommen</button><button class="btn" data-ostatus="Abgelehnt">Abgelehnt</button><button class="btn" data-ostatus="Entwurf">Zurück zu Entwurf</button>`:""}
+  ${o.id&&!ed?`<button class="btn" data-ocopy>Neue Version als Entwurf</button>`:""}${ed&&o.id?`<button class="btn" data-odel style="margin-left:auto;color:var(--pink)">Angebot löschen</button>`:""}</div>
+  ${lock.length&&ed?`<p class="note" style="color:var(--pink)">Versand gesperrt, solange eine Holzposition gesperrt ist (Mindest-DB, fehlender Preis oder Staffel).</p>`:""}</div>`};
+const eur2=n=>new Intl.NumberFormat("de-AT",{style:"currency",currency:"EUR"}).format(n||0);
+
+async function posDialog(i,typ){const o=OFFER;const p=i!=null?o.pos[i]:{typ,art:"haupt",m:1,p:0,einheit:"Stk"};typ=p.typ||typ||"frei";
+ if(typ=="holz"){await loadKat();if(!KAT||!KAT.varianten.length){toast("⚠ Keine Preise vorhanden – EN-Wood-Preise importieren");return}
+  let pi={...kDefaults(),...(p.params||{}),art:p.art||"haupt"};
+  const draw=()=>{const f=famBy(pi.familie);const vs=varsFor(f);if(!vs.some(v=>v.seite==pi.seite))pi.seite=vs[0].seite;const vp=vs.filter(v=>v.seite==pi.seite);if(!vp.some(v=>v.profil==pi.profil))pi.profil=vp[0].profil;
+   const vb=vp.filter(v=>v.profil==pi.profil);if(!vb.some(v=>v.breite==pi.breite&&v.staerke==pi.staerke)){pi.breite=vb[0].breite;pi.staerke=vb[0].staerke}
+   const o2=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${String(v)==String(cur)?"selected":""}>${esc(l)}</option>`).join("");
+   return `<h2>${i!=null?"Holzposition bearbeiten":"Holzposition"}</h2><div class="f">
+   <label class="w">Produkt<select name="familie">${o2(KAT.familien.filter(x=>x.aktiv&&varsFor(x).length).map(x=>[x.code,x.name]),pi.familie)}</select></label>
+   <label>Seiten<select name="seite">${o2([...new Set(vs.map(v=>v.seite))].map(s=>[s,s]),pi.seite)}</select></label><label>Profil<select name="profil">${o2([...new Set(vp.map(v=>v.profil))].map(x=>[x,x+" – "+KAT.profile[x][0]]),pi.profil)}</select></label>
+   <label>Breite × Stärke<select name="bxs">${o2(vb.map(v=>[mm(v),mm(v)+" mm"]),pi.breite+"×"+pi.staerke)}</select></label><label>Länge<select name="laenge">${o2([[0,"ohne Rundung"],...f.laengen.map(l=>[l,(l/1000).toLocaleString("de-AT")+" m"])],pi.laenge)}</select></label>
+   <label>Mengenangabe<select name="modus">${o2([["brett","m² Brettmaß"],["sicht","m² Sichtfläche"]],pi.modus)}</select></label><label>Menge (m²)<input name="menge" type="number" min="0" step="any" required value="${esc(pi.menge)}"></label>
+   <label>Sichtbreite mm${pi.modus=="sicht"?"":" (optional)"}<input name="sichtbreite" type="number" min="1" value="${esc(pi.sichtbreite)}" ${pi.modus=="sicht"?"required":""}></label>
+   <label>Art<select name="art">${o2(Object.entries(ART),pi.art)}</select></label><label class="w">Zusatztext (optional)<input name="t2" value="${esc(p.t2||"")}" placeholder="z. B. Fassade Nordseite"></label></div>
+   <p class="note">Der Preis wird beim Speichern vom Server berechnet – Staffel über alle Hauptpositionen dieses Angebots.</p>
+   <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Übernehmen</button></div>`};
+  const onOk=f=>{const[b,s]=f.elements.bxs.value.split("×");const params={familie:f.elements.familie.value,seite:f.elements.seite.value,profil:f.elements.profil.value,breite:+b,staerke:+s,laenge:+f.elements.laenge.value,modus:f.elements.modus.value,menge:+f.elements.menge.value||0,sichtbreite:f.elements.sichtbreite.value};
+   const np={typ:"holz",art:f.elements.art.value,ref:null,params,t2:val(f,"t2"),t:"wird berechnet …",m:params.menge,p:0,einheit:"m²"};
+   if(np.art=="alternative"){const first=o.pos.findIndex((x,j)=>j!==i&&(x.art||"haupt")=="haupt");np.ref=first>=0?first:null}
+   if(i!=null)o.pos[i]={...p,...np};else o.pos.push(np);saveOffer()};
+  openDlg(draw(),onOk);
+  const hook=()=>{const f=dlg.querySelector("form");f.onchange=e=>{if(["familie","seite","profil","modus"].includes(e.target.name)){const[b,s]=f.elements.bxs.value.split("×");
+   pi={...pi,familie:f.elements.familie.value,seite:f.elements.seite.value,profil:e.target.name=="familie"?"":f.elements.profil.value,breite:+b,staerke:+s,laenge:+f.elements.laenge.value,modus:f.elements.modus.value,menge:f.elements.menge.value,sichtbreite:f.elements.sichtbreite.value,art:f.elements.art.value};
+   if(e.target.name=="familie"){pi.breite=0;pi.seite=""}
+   const sub=f.onsubmit;f.innerHTML=draw();f.onsubmit=sub;hook()}}};hook();return}
+ const sug=typ=="fracht"?frachtRichtwert(holzM2(o)):null;
+ openDlg(`<h2>${typ=="fracht"?"Fracht":"Zubehör / freie Position"}</h2><div class="f">
+  <label class="w">Beschreibung<input name="t" required value="${esc(i!=null?p.t:typ=="fracht"?"Fracht – Zustellung mit DSV, Entladung bauseits mit Gabelstapler (max. 1.000 kg je Paket)":"")}"></label>
+  <label>Menge<input name="m" type="number" step="any" min="0" value="${esc(p.m)}"></label><label>Einheit<input name="einheit" value="${esc(i!=null?p.einheit:typ=="fracht"?"pauschal":"Stk")}"></label>
+  <label>Einzelpreis netto €<input name="p" type="number" step="0.01" value="${esc(i!=null?p.p:sug??"")}"></label><label>Art<select name="art">${Object.entries(ART).map(([v,l])=>`<option value="${v}" ${v==(p.art||"haupt")?"selected":""}>${l}</option>`).join("")}</select></label></div>
+  ${typ=="fracht"?`<p class="note">Richtwert für ${num(holzM2(o))} m²: ${eur2(sug)} netto (LOG-06; Mindestfracht 350 €). Schweiz: Zoll separat. Fracht kann alternativ im Materialpreis enthalten sein – dann keine eigene Position.</p>`:""}
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Übernehmen</button></div>`,f=>{
+  const np={typ,art:f.elements.art.value,ref:p.ref??null,t:val(f,"t"),m:+f.elements.m.value||0,p:+f.elements.p.value||0,einheit:val(f,"einheit")};
+  if(i!=null)o.pos[i]={...p,...np};else o.pos.push(np);saveOffer()})}
+
+function printView(){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.find(r=>r.kunde==o.kunde&&r.firma==(o.firma||FIRMA))||{};const g=firmaObj()||{};const pj=o.projekt&&projekt(o.projekt);
+ const main=o.pos.map((p,i)=>({p,i})).filter(x=>(x.p.art||"haupt")=="haupt"),alt=o.pos.map((p,i)=>({p,i})).filter(x=>x.p.art=="alternative"),opt=o.pos.map((p,i)=>({p,i})).filter(x=>x.p.art=="optional");
+ const line=({p,i})=>{const info=p.info||{};return `<tr><td>${i+1}</td><td><b>${esc(p.t.replace(/(\d+)×(\d+) mm/,"ca. $1×$2 mm"))}</b>${p.typ=="holz"?`<div class="sm">${esc(info.profil_de||"")}${p.params&&p.params.seite=="3S"?" · 3 Seiten gebrannt (Vorderseite und Längsseiten)":p.params&&p.params.seite=="4S"?" · 4 Seiten gebrannt":""}${info.bretter?" · "+info.bretter+" Bretter à "+(info.laenge/1000).toLocaleString("de-AT")+" m":""}${info.sicht_m2?" · entspricht ca. "+num(info.sicht_m2)+" m² Sichtfläche":""}</div><div class="sm">Menge in m² Brettmaß</div>`:""}</td><td class="r">${num(p.m)} ${esc(p.einheit||"")}</td><td class="r">${eur2(p.p)}</td><td class="r">${eur2(p.m*p.p)}</td></tr>`};
+ const tbl=(arr,title)=>arr.length?`<h3>${title}</h3><table class="pt"><thead><tr><th>Pos.</th><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead><tbody>${arr.map(line).join("")}</tbody></table>`:"";
+ const html=`<div class="doc"><div class="dh"><div><div class="dlogo">${esc(g.name||"")}</div><div class="sm">${esc(g.adresse||"Adresse wird in den Einstellungen gepflegt")}${g.uid?" · UID "+esc(g.uid):""}</div></div><div class="sm r">Angebot <b>${esc(o.nr)}</b><br>Datum ${fdate(o.datum)}<br>gültig bis ${fdate(o.gueltig_bis)}<br>Ihr Ansprechpartner: ${esc(o.betreuer||"")}</div></div>
+ <div class="addr">${esc(rel.rechnung||[k.firma,k.kontakt,k.adresse,k.ort].filter(Boolean).join("\n")).replace(/\n/g,"<br>")}</div>
+ <h1>Angebot ${esc(o.nr)}</h1>${pj?`<p>Bauvorhaben: <b>${esc(pj.name)}</b>${pj.adresse||pj.ort?", "+esc([pj.adresse,[pj.plz,pj.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")):""}</p>`:""}
+ ${tbl(main,"Leistungen")}<div class="tot">Summe netto <b>${eur2(posSum(o,"haupt"))}</b><div class="sm">zuzüglich gesetzlicher Umsatzsteuer</div></div>
+ ${tbl(alt,"Alternativen (nicht in der Summe enthalten)")}${tbl(opt,"Optionen (zusätzlich wählbar)")}
+ ${o.notiz?`<p>${esc(o.notiz).replace(/\n/g,"<br>")}</p>`:""}
+ <h3>Bedingungen</h3><ul class="sm"><li>Zahlung: 50 % Anzahlung sofort nach Rückzeichnung der Auftragsbestätigung, 50 % bei Auslieferung, jeweils sofort fällig${o.skonto?". Vereinbart: 100 % Vorauszahlung mit 2 % Skonto":". Alternativ 100 % Vorauszahlung mit 2 % Skonto"}.</li>
+ <li>Lieferzeit ca. 12–16 Wochen ab Eingang der vereinbarten Anzahlung.</li><li>Zustellung mit DSV; Entladung bauseits mit geeignetem Gabelstapler und Zufahrt, Pakete max. 1.000 kg.</li>
+ <li>Mengen in m² Brettmaß; Maße sind ca.-Angaben. Mengentoleranz ±3 %.</li><li>Gültigkeit 30 Tage. Verbindlich wird der Auftrag erst mit der unterschriebenen Auftragsbestätigung.</li></ul>
+ <p class="sm" style="margin-top:24px;color:#888">Entwurf aus dem BRM-ERP – Texte und Bedingungen vor dem Echtbetrieb rechtlich prüfen (OPEN-01).</p></div>`;
+ document.getElementById("main").innerHTML=`<div class="noprint tools"><button class="btn" data-oback>← Zurück zum Angebot</button><button class="btn p" onclick="window.print()">Drucken / als PDF speichern</button></div>`+html}
+
+document.addEventListener("click",async e=>{const t=e.target;
+ if(t.closest("[data-onew]")){openOffer(newOffer(V.kf[0]?.kunde||0));return}
+ const oo=t.closest("[data-oopen]");if(oo){openOffer(D.auftraege.find(a=>a.id==oo.dataset.oopen));return}
+ const pa=t.closest("[data-padd]");if(pa){posDialog(null,pa.dataset.padd);return}
+ const pe=t.closest("[data-pe]");if(pe){posDialog(+pe.dataset.pe);return}
+ const pu=t.closest("[data-pu]");if(pu){const i=+pu.dataset.pu;[OFFER.pos[i-1],OFFER.pos[i]]=[OFFER.pos[i],OFFER.pos[i-1]];OFFER.pos.forEach(p=>{if(p.ref==i)p.ref=i-1;else if(p.ref==i-1)p.ref=i});saveOffer();return}
+ const pd=t.closest("[data-pd]");if(pd){const i=+pd.dataset.pd;OFFER.pos.splice(i,1);OFFER.pos.forEach(p=>{if(p.ref==i)p.ref=null;else if(p.ref>i)p.ref--});saveOffer();return}
+ const os=t.closest("[data-ostatus]");if(os){const prev=OFFER.status;OFFER.status=os.dataset.ostatus;if(!(await saveOffer("Status: "+OFFER.status)))OFFER.status=prev,render();return}
+ if(t.closest("[data-ocopy]")){const c=structuredClone(OFFER);delete c.id;c.status="Entwurf";c.nr=c.nr.replace(/-V\d+$/,"")+"-V"+(V.auftraege.filter(a=>a.nr.startsWith(c.nr.replace(/-V\d+$/,""))).length+1);c.datum=today();c.gueltig_bis=addDays(today(),30);OFFER=c;saveOffer("Neue Version angelegt");return}
+ if(t.closest("[data-odel]")){if(OFFER.id){await destroy("auftraege",OFFER.id,"Angebot gelöscht");OFFER=null;location.hash="auftraege"}return}
+ if(t.closest("[data-oprint]")){printView();return}
+ if(t.closest("[data-oback]")){render();return}
+ if(t.closest("[data-k2o]")){toOffer();return}});
+document.addEventListener("change",e=>{const t=e.target;if(!OFFER)return;
+ if(t.dataset.o){const k=t.dataset.o;OFFER[k]=t.type=="checkbox"?t.checked:["kunde","projekt"].includes(k)?+t.value:t.value;
+  if(k=="kunde"&&!OFFER.id){const n=newOffer(OFFER.kunde);OFFER.gruppe=n.gruppe}oAuto();if(k!="notiz")render()}
+ else if(t.dataset.pa){const i=+t.dataset.pa;OFFER.pos[i].art=t.value;if(t.value=="alternative"&&OFFER.pos[i].ref==null){const f=OFFER.pos.findIndex((x,j)=>j!=i&&(x.art||"haupt")=="haupt");OFFER.pos[i].ref=f>=0?f:null}saveOffer()}
+ else if(t.dataset.pr){OFFER.pos[+t.dataset.pr].ref=+t.value;saveOffer()}});
+document.addEventListener("input",e=>{if(OFFER&&e.target.dataset&&e.target.dataset.o=="notiz"){OFFER.notiz=e.target.value;oAuto()}});
+
+/* Kalkulator → Angebot */
+function toOffer(){const drafts=V.auftraege.filter(a=>a.status=="Entwurf");
+ openDlg(`<h2>In Angebot übernehmen</h2><div class="f"><label class="w">Angebot<select name="oid"><option value="">+ Neues Angebot</option>${drafts.map(a=>`<option value="${a.id}">${esc(a.nr)} · ${esc(kn(a.kunde))}</option>`).join("")}</select></label>
+ <label class="w">Kunde (bei neuem Angebot)<select name="kunde">${kundOpts()}</select></label><label>Art<select name="art">${Object.entries(ART).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Übernehmen</button></div>`,f=>{
+ const oid=+f.elements.oid.value;const base=oid?D.auftraege.find(a=>a.id==oid):newOffer(+f.elements.kunde.value);if(!base.kunde){toast("⚠ Bitte zuerst einen Kunden anlegen");return}
+ const {familie,seite,profil,breite,staerke,laenge,modus,menge,sichtbreite}=kIn;
+ OFFER=structuredClone(base);if(!oid)OFFER.gruppe=kIn.gruppe||OFFER.gruppe;OFFER.pos.push({typ:"holz",art:f.elements.art.value,ref:null,params:{familie,seite,profil,breite,staerke,laenge,modus,menge:+menge||0,sichtbreite},t:"wird berechnet …",m:+menge||0,p:0,einheit:"m²"});
+ location.hash="angebot";saveOffer("In Angebot übernommen")})}
 
 function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","kontakte","einstellungen"].includes(v))v="firmen";scope();
  const ae=document.activeElement,key=ae&&ae.closest&&ae.closest("main")?(ae.dataset.k?`[data-k="${ae.dataset.k}"]`:ae.id?"#"+ae.id:null):null;let pos=null;try{pos=ae.selectionStart}catch(e){}
