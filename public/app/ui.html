@@ -40,6 +40,8 @@ nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
 .chat-von{font-size:12px;font-weight:700;color:var(--pink);margin-bottom:2px}.chat-zeit{font-size:11px;color:var(--mut);text-align:right;margin-top:2px}.chat-tag{align-self:center;font-size:12px;color:var(--mut);background:var(--card);border-radius:999px;padding:2px 10px;margin:6px 0}
 .chat-at{color:var(--sea)}.chat-ich{background:#ffe2ec;color:#8a0f3a;border-radius:4px;padding:0 3px}.chat-img{max-width:240px;max-height:200px;border-radius:8px;display:block;margin-top:4px}
 .chat-card{display:grid;margin-top:6px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:light-dark(#fff,#0a2540);text-decoration:none;color:var(--ink);font-weight:600}
+.chat-bet{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}#mchat .chat-bet{padding:0 0 10px;border:0}.chat-bet .tag{margin:2px 0}.chat-such{padding:8px 12px;border-bottom:1px solid var(--line)}.chat-such input{width:100%}
+.chat-mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px}.chat-mlist label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}.chat-mlist input{width:20px;min-height:20px}.chat-pres{max-height:38vh;overflow:auto}
 .chat-in{display:flex;gap:6px;align-items:flex-end;padding:10px;border-top:1px solid var(--line)}.chat-in textarea{flex:1;resize:none;min-height:42px;font-size:16px}.chat-link{padding:6px 12px;border-top:1px solid var(--line);font-size:14px}
 .v-chat .fab{display:none!important}.card.chat-main{padding:0!important}
 @media(max-width:800px){.chat-wrap{grid-template-columns:1fr}.chat-in textarea::placeholder{font-size:14px}.chat-wrap.offen .chat-nav{display:none}.chat-wrap:not(.offen) .chat-main{display:none}.chat-zurueck{display:inline-flex}.chat-list{height:calc(100dvh - 330px)}.chat-m{max-width:88%}}
@@ -672,7 +674,7 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
   ${p.notiz?`<p style="white-space:pre-wrap;margin-top:10px">${esc(p.notiz)}</p>`:""}
   ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
  <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
- <div class="card"><h2>💬 Projekt-Chat <span class="note" style="font-weight:400">– alle im Team können hier schreiben</span></h2><div id="mchat"></div></div>
+ <div class="card"><h2>💬 Projekt-Chat <span class="note" style="font-weight:400">– das ganze Team kann mitlesen</span></h2><div id="mchat"></div></div>
  <div class="card"><h2>Aufgabenverlauf</h2><div id="mtverl"></div></div>
  <div class="card"><h2>Beteiligte & Anfragen (${ds.length})</h2>${ds.length?`<table class="stack"><thead><tr><th>Wer</th><th>Rolle</th><th>Kontakt</th><th>Anfrage</th><th>Stand</th><th>Fachberater</th><th></th></tr></thead><tbody>${ds.map(d=>{const k=kunde(d.kunde)||{};return `<tr class="c" data-edit="deal" data-id="${d.id}"><td><b>${esc(kn(d.kunde))}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"")}</td><td class="note">${esc([k.tel,k.mail].filter(Boolean).join(" · "))}</td><td>${fdate((d.created||"").slice(0,10))}${empfName(d)?`<div class="note">★ über ${esc(empfName(d))}</div>`:""}</td><td><span class="tag">${esc(d.stage)}</span></td><td>${esc((d.betreuer||"").split(" ")[0])}</td><td><button type="button" class="btn s" data-quickcall="${d.id}">📞</button></td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Anfragen.</p>'}</div>
  <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
@@ -1156,21 +1158,23 @@ function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["fi
  if(v=="aufgaben"){const q=document.getElementById("aq");if(q){q.oninput=()=>{AT.q=q.value;const pos=q.selectionStart;render();const n=document.getElementById("aq");n.focus();n.setSelectionRange(pos,pos)}}
   const tm=document.getElementById("ateam");if(tm)tm.onchange=()=>{AT.team=tm.value;render()}}
  if(v=="projekte")bvKarte();
- CHAT_BOX=null;if(v=="chat"){chatListe();const cb=document.getElementById("chatbox");if(cb&&CHAT_K)chatBox(CHAT_K,cb)}
- if(v=="mappe"&&MAPPE){const mc=document.getElementById("mchat");if(mc)chatBox("p:"+MAPPE,mc);const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
+ CHAT_BOX=null;if(v=="chat"){chatListe();const cb=document.getElementById("chatbox");if(cb&&CHAT_K)chatBox(CHAT_K,cb,{ganz:true,suche:true})}
+ if(v=="mappe"&&MAPPE){const mc=document.getElementById("mchat");if(mc)chatBox("p:"+MAPPE,mc,{mappe:true});const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 
 
 /* ===================== Teamchat: Direktnachrichten + Projekt-Chat (wie eine WhatsApp-Gruppe je Bauvorhaben) ===================== */
-let CHAT_UNREAD=0,CHAT_ST={},CHAT_ME=0,CHAT_USERS=null,CHAT_K="",CHAT_LINK=null;const CHATM={};let CHAT_BOX=null;
+let CHAT_UNREAD=0,CHAT_ST={},CHAT_ME=0,CHAT_USERS=null,CHAT_K="",CHAT_LINK=null;const CHATM={},CHATI={},CHAT_GANZ={};let CHAT_BOX=null;
+const ladeUsers=async()=>{if(!CHAT_USERS)CHAT_USERS=await api("chat_users");return CHAT_USERS};
+const uName=id=>(CHAT_USERS||[]).find(u=>u.id==id)?.name||"?";
 const dmKanal=uid=>"dm:"+Math.min(uid,CHAT_ME)+"-"+Math.max(uid,CHAT_ME);
-const kanalName=k=>{if(k.startsWith("p:")){const pr=projekt(+k.slice(2));return pr?"🏠 "+pr.name:"🏠 Bauvorhaben"}
+const kanalName=k=>{if(k.startsWith("p:")){const pr=projekt(+k.slice(2));return pr?"🏠 "+pr.name:"🏠 Bauvorhaben"}if(k.startsWith("g:"))return "👥 "+(CHAT_ST[k]?.name||CHATI[k]?.name||"Gruppe");
  const [a,b]=k.slice(3).split("-").map(Number);const o=a==CHAT_ME?b:a;return "👤 "+((CHAT_USERS||[]).find(u=>u.id==o)?.name||"Kollege")};
 async function chatPoll(){if(!SERVER||document.hidden)return;try{const r=await api("chat_status");CHAT_ME=r.me;const alt=CHAT_ST;CHAT_ST=r.kanaele||{};
  CHAT_UNREAD=Object.values(CHAT_ST).reduce((a,x)=>a+x.neu,0);nav();
  if(CHAT_BOX&&CHAT_ST[CHAT_BOX.k]&&CHAT_ST[CHAT_BOX.k].last_id>((CHATM[CHAT_BOX.k]||[]).at(-1)?.id||0))chatLaden(CHAT_BOX.k).then(()=>{chatZeichnen();if(view()=="chat")chatListe()});
  else if(view()=="chat"&&JSON.stringify(alt)!=JSON.stringify(CHAT_ST))chatListe()}catch(e){}}
-async function chatLaden(k){const alt=CHATM[k]||[];const neu=await api("chat&k="+encodeURIComponent(k)+"&since="+(alt.at(-1)?.id||0));CHATM[k]=[...alt,...neu];
+async function chatLaden(k,ganz){if(ganz&&!CHAT_GANZ[k]){CHATM[k]=[];CHAT_GANZ[k]=true}const alt=CHATM[k]||[];const neu=await api("chat&k="+encodeURIComponent(k)+"&since="+(alt.at(-1)?.id||0)+(ganz&&!alt.length?"&ganz=1":""));CHATM[k]=[...alt,...neu];
  if(CHAT_ST[k]){CHAT_ST[k].neu=0;CHAT_UNREAD=Object.values(CHAT_ST).reduce((a,x)=>a+x.neu,0);nav()}}
 const chatText=t=>esc(t).replace(/(^|\s)(@[\wÄÖÜäöüß.-]+(?: [A-ZÄÖÜ][\wäöüß-]+)?)/g,(m,a,b)=>{const n=b.slice(1).toLowerCase();const ich=(ME?.name||"").toLowerCase();
  return `${a}<b class="${ich&&(ich.startsWith(n)||n.startsWith(ich.split(" ")[0]))?"chat-ich":"chat-at"}">${b}</b>`}).replace(/\n/g,"<br>");
@@ -1185,22 +1189,62 @@ function chatMsgHtml(m,prev){const ich=m.uid==CHAT_ME;const tag=(m.am||"").slice
 /** Chat-Fenster in ein Element setzen (Teamchat-Seite oder Projektmappe) */
 function chatBox(k,el,o){o=o||{};if(!SERVER){el.innerHTML='<p class="note">Der Chat funktioniert nur in der Online-Version mit Anmeldung.</p>';return}
  CHAT_BOX={k,el,o};const proj=k.startsWith("p:");
- el.innerHTML=`<div class="chat"><div class="chat-list" data-clist><p class="note">Lade …</p></div>
+ el.innerHTML=`<div class="chat">${k.startsWith("dm:")?"":`<div class="chat-bet" data-chead><span class="note">Beteiligte werden geladen …</span></div>`}${o.suche?`<div class="chat-such"><input type="search" data-csuch placeholder="🔎 Im Verlauf suchen …"></div>`:""}<div class="chat-list" data-clist><p class="note">Lade …</p></div>
   <div class="chat-link" data-clink style="display:none"></div>
   <div class="chat-in"><textarea rows="1" data-ctext placeholder="Nachricht … (@Name)"></textarea>
   <button type="button" class="btn s" data-cl title="Projekt, Kontakt oder Angebot verlinken">🔗</button>${proj?`<label class="btn s" title="Foto oder Datei anhängen" style="margin:0">📎<input type="file" data-cfile hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.dwg"></label>`:""}<button type="button" class="btn p" data-csend>Senden</button></div></div>`;
  const ta=el.querySelector("[data-ctext]");CHAT_LINK=null;
  const senden=async(extra)=>{const text=ta.value.trim();if(!text&&!CHAT_LINK&&!extra)return;const b={k,text,...(CHAT_LINK||{}),...(extra||{})};
-  try{await api("chat_send",b);ta.value="";ta.style.height="";CHAT_LINK=null;el.querySelector("[data-clink]").style.display="none";await chatLaden(k);chatZeichnen();ta.focus()}catch(e){toast("⚠ "+e.message)}};
+  try{await api("chat_send",b);ta.value="";ta.style.height="";CHAT_LINK=null;el.querySelector("[data-clink]").style.display="none";await chatLaden(k);chatZeichnen();ta.focus();chatPoll()}catch(e){toast("⚠ "+e.message)}};
  ta.addEventListener("keydown",e=>{if(e.key=="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();senden()}});
  ta.addEventListener("input",()=>{ta.style.height="";ta.style.height=Math.min(140,ta.scrollHeight)+"px"});
  el.querySelector("[data-csend]").onclick=()=>senden();
  el.querySelector("[data-cl]").onclick=()=>chatLinkWahl(l=>{CHAT_LINK=l;const c=el.querySelector("[data-clink]");c.style.display="";c.innerHTML=`🔗 ${esc(l.label)} <button type="button" class="btn s" data-clx>✕</button>`;c.querySelector("[data-clx]").onclick=()=>{CHAT_LINK=null;c.style.display="none"};ta.focus()});
  const fi=el.querySelector("[data-cfile]");if(fi)fi.onchange=async()=>{const file=fi.files[0];if(!file)return;toast("Lade hoch …");
   try{await hochladen("projekte",+k.slice(2),file);const d=D.dateien.at(-1);await senden({datei_id:d.id});render()}catch(e){toast("⚠ "+e.message)}fi.value=""};
- chatZeichnen();chatLaden(k).then(chatZeichnen).catch(e=>{el.querySelector("[data-clist]").innerHTML=`<p class="note">⚠ ${esc(e.message)}</p>`})}
+ const su=el.querySelector("[data-csuch]");if(su)su.oninput=()=>{CHAT_BOX.such=su.value.trim().toLowerCase();chatZeichnen()};
+ if(!k.startsWith("dm:"))chatKopf(k);
+ chatZeichnen();chatLaden(k,o.ganz).then(chatZeichnen).catch(e=>{el.querySelector("[data-clist]").innerHTML=`<p class="note">⚠ ${esc(e.message)}</p>`})}
+/** Kopfzeile eines Projekt-/Gruppenchats: Beteiligte, „Mich dazunehmen“, „Ganzen Verlauf öffnen“ */
+async function chatKopf(k){try{await ladeUsers();CHATI[k]=await api("chat_info&k="+encodeURIComponent(k))}catch(e){return}
+ const h=CHAT_BOX&&CHAT_BOX.k==k&&CHAT_BOX.el.querySelector("[data-chead]");if(!h)return;const i=CHATI[k],inMappe=CHAT_BOX.o.mappe;
+ h.innerHTML=`<span class="chat-bet-l">👥 ${i.mitglieder.length?i.mitglieder.map(id=>`<span class="tag">${esc(uName(id).split(" ")[0])}</span>`).join(" "):'<span class="note">Noch niemand beteiligt</span>'}</span>
+  <span class="tools" style="margin:0">${i.dabei?"":`<button type="button" class="btn s p" data-cjoin>Mich dazunehmen</button>`}<button type="button" class="btn s" data-cmit>👥 Beteiligte</button>${inMappe?`<button type="button" class="btn s" data-cganz>↗ Ganzen Verlauf öffnen</button>`:""}</span>
+  ${i.dabei?"":`<div class="note" style="flex-basis:100%">Du bist nicht beteiligt – du kannst mitlesen. Benachrichtigt werden nur Beteiligte.</div>`}`;
+ const j=h.querySelector("[data-cjoin]");if(j)j.onclick=async()=>{await api("chat_mitglieder",{k,nur_ich:1});await chatPoll();chatKopf(k);toast("Du bist jetzt beteiligt")};
+ h.querySelector("[data-cmit]").onclick=()=>chatMitDlg(k);
+ const g=h.querySelector("[data-cganz]");if(g)g.onclick=()=>{CHAT_K=k;CHAT_GANZ[k]=false;location.hash="chat"}}
+/** Vorschlag: wer gehört zu diesem Bauvorhaben? (Fachberater, Betreuer der Anfragen, ich) */
+function chatVorschlag(pid){const pr=projekt(pid)||{};const namen=[pr.fachberater,...D.deals.filter(d=>d.projekt==pid).map(d=>d.betreuer)].filter(Boolean).map(n=>n.toLowerCase());
+ return (CHAT_USERS||[]).filter(u=>u.id==CHAT_ME||namen.some(n=>n==u.name.toLowerCase()||n.split(" ")[0]==u.name.toLowerCase().split(" ")[0])).map(u=>u.id)}
+function mitListe(sel){return `<div class="chat-mlist">${(CHAT_USERS||[]).map(u=>`<label><input type="checkbox" name="mit" value="${u.id}" ${sel.includes(u.id)||u.id==CHAT_ME?"checked":""} ${u.id==CHAT_ME?"disabled":""}> ${esc(u.name)}${u.id==CHAT_ME?' <span class="note">(du)</span>':""}</label>`).join("")}</div>`}
+const mitLesen=f=>[CHAT_ME,...[...f.querySelectorAll("[name=mit]:checked")].map(x=>+x.value)];
+async function chatMitDlg(k){await ladeUsers();const i=CHATI[k]||{mitglieder:[]};const sel=i.mitglieder.length?i.mitglieder:k.startsWith("p:")?chatVorschlag(+k.slice(2)):[];
+ openDlg(`<h2>👥 Beteiligte – ${esc(kanalName(k).slice(2))}</h2><p class="note" style="margin-top:-8px">Nur Mitarbeiter. Beteiligte sehen den Chat in ihrer Liste und werden benachrichtigt.</p>${mitListe(sel)}
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{try{await api("chat_mitglieder",{k,mitglieder:mitLesen(f)});await chatPoll();if(CHAT_BOX&&CHAT_BOX.k==k)chatKopf(k);if(view()=="chat")chatListe();toast("Beteiligte gespeichert")}catch(e){toast("⚠ "+e.message)}})}
+/** „Neuer Chat“: Projekt-Chat, Gruppenchat (kein Projekt) oder Direktnachricht */
+async function neuerChat(){await ladeUsers();let typ="p",pid=0;
+ openDlg(`<h2>➕ Neuer Chat</h2><input type="hidden" name="typ" value="p"><div class="tools" style="margin:0 0 12px" data-ntyp><button type="button" class="btn s p" data-nt="p">🏠 Projekt-Chat</button><button type="button" class="btn s" data-nt="g">👥 Gruppenchat (kein Projekt)</button><button type="button" class="btn s" data-nt="d">👤 Direktnachricht</button></div>
+  <div data-np><label>Bauvorhaben suchen<input data-nq placeholder="Projektname, Ort oder Bauherr …" autocomplete="off"></label><div data-nres class="chat-pres"></div></div>
+  <div data-ng hidden><label>Name des Gruppenchats<input name="gname" maxlength="80" placeholder="z. B. Messe München 2027"></label></div>
+  <div data-nm><div class="note" style="margin:12px 0 6px">Wer ist beteiligt?</div><div data-nml>${mitListe([])}</div></div>
+  <div data-nd hidden>${(CHAT_USERS||[]).filter(u=>u.id!=CHAT_ME).map(u=>`<button type="button" class="btn" data-ndm="${u.id}" style="display:block;width:100%;text-align:left;margin:4px 0">👤 ${esc(u.name)}</button>`).join("")||'<p class="note">Noch keine weiteren Benutzer mit Login.</p>'}</div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok" data-nok>Chat starten</button></div>`,async f=>{
+   try{const r=await api("chat_neu",typ=="p"?{typ:"p",projekt_id:pid,mitglieder:mitLesen(f)}:{typ:"g",name:val(f,"gname"),mitglieder:mitLesen(f)});CHAT_K=r.k;await chatPoll();if(view()!="chat")location.hash="chat";else render()}catch(e){toast("⚠ "+e.message)}});
+ const f=dlg.querySelector("form"),qi=f.querySelector("[data-nq]"),res=f.querySelector("[data-nres]");
+ const zeig=()=>{const t=qi.value.toLowerCase();const xs=V.projekte.filter(x=>[x.name,x.ort,x.plz,x.bauherr].join(" ").toLowerCase().includes(t)).slice(0,8);
+  res.innerHTML=pid?`<div class="kpsel ok"><span>🏠 <b>${esc(projekt(pid).name)}</b> <span class="note">${esc(projekt(pid).ort||"")}</span></span><button type="button" class="btn s" data-npx>ändern</button></div>`:xs.map(x=>`<button type="button" class="btn" data-npid="${x.id}" style="display:block;width:100%;text-align:left;margin:4px 0">🏠 ${esc(x.name)} <span class="note">${esc([x.plz,x.ort].filter(Boolean).join(" "))}</span></button>`).join("")||'<p class="note">Nichts gefunden.</p>';qi.closest("label").hidden=!!pid};
+ res.onclick=e=>{const b=e.target.closest("[data-npid]");if(b){pid=+b.dataset.npid;const vs=chatVorschlag(pid);f.querySelectorAll("[name=mit]").forEach(c=>{if(!c.disabled)c.checked=vs.includes(+c.value)});zeig()}if(e.target.closest("[data-npx]")){pid=0;zeig();qi.focus()}};
+ qi.oninput=zeig;zeig();
+ f.querySelector("[data-ntyp]").onclick=e=>{const b=e.target.closest("[data-nt]");if(!b)return;typ=b.dataset.nt;f.querySelectorAll("[data-nt]").forEach(x=>x.classList.toggle("p",x==b));
+  f.querySelector("[data-np]").hidden=typ!="p";f.querySelector("[data-ng]").hidden=typ!="g";f.querySelector("[data-nm]").hidden=typ=="d";f.querySelector("[data-nd]").hidden=typ!="d";f.querySelector("[data-nok]").hidden=typ=="d"};
+ f.querySelector("[data-nd]").onclick=e=>{const b=e.target.closest("[data-ndm]");if(!b)return;CHAT_K=dmKanal(+b.dataset.ndm);dlg.close();if(view()!="chat")location.hash="chat";else render()};
+ f.addEventListener("submit",e=>{if(e.submitter?.value!="ok")return;const stop=t=>{e.preventDefault();e.stopImmediatePropagation();toast("⚠ "+t)};
+  if(typ=="p"&&!pid)return stop("Bitte zuerst das Bauvorhaben wählen");if(typ=="g"&&!val(f,"gname"))return stop("Bitte einen Namen für den Gruppenchat eingeben")},true);qi.focus()}
 function chatZeichnen(){if(!CHAT_BOX||!document.body.contains(CHAT_BOX.el))return;const l=CHAT_BOX.el.querySelector("[data-clist]");if(!l)return;const ms=CHATM[CHAT_BOX.k];if(!ms)return;
  const unten=l.scrollHeight-l.scrollTop-l.clientHeight<60||!l.dataset.n;
+ const su=CHAT_BOX.such;const xs=su?ms.filter(m=>[m.text,m.von,m.datei?.name].join(" ").toLowerCase().includes(su)):ms;
+ if(su){l.innerHTML=xs.length?`<div class="chat-tag">${xs.length} Treffer</div>`+xs.map((m,i)=>chatMsgHtml(m,xs[i-1])).join(""):'<p class="note" style="text-align:center;margin:30px 0">Keine Treffer.</p>';return}
  l.innerHTML=ms.length?ms.map((m,i)=>chatMsgHtml(m,ms[i-1])).join(""):`<p class="note" style="text-align:center;margin:30px 0">${CHAT_BOX.k.startsWith("p:")?"Noch keine Nachrichten zu diesem Bauvorhaben. Alles, was hier geschrieben wird, bleibt in der Projektmappe sichtbar.":"Noch keine Nachrichten. Schreib die erste!"}</p>`;
  l.dataset.n=ms.length;if(unten)l.scrollTop=l.scrollHeight}
 /** Auswahl: was soll verlinkt werden? */
@@ -1214,14 +1258,17 @@ function chatLinkWahl(cb){const opts=[...V.projekte.map(x=>["projekte",x.id,"�
  res.onclick=e=>{const b=e.target.closest("[data-lp]");if(!b)return;const [ent,id]=b.dataset.lp.split(":");const o=opts.find(x=>x[0]==ent&&x[1]==+id);dlg.close();cb({link_ent:ent,link_id:+id,label:o[2]})};
  qi.oninput=zeig;zeig();qi.focus()}
 function chatListe(){const el=document.getElementById("chatnav");if(!el)return;const us=(CHAT_USERS||[]).filter(u=>u.id!=CHAT_ME);
- const zeile=(k,titel)=>{const st=CHAT_ST[k];return `<button type="button" class="chat-k ${k==CHAT_K?"on":""}" data-ck="${esc(k)}"><span><b>${esc(titel)}</b>${st?`<span class="note">${esc(st.von?st.von.split(" ")[0]+": ":"")}${esc(st.text||"📎")}</span>`:""}</span>${st&&st.neu?`<span class="n">${st.neu}</span>`:""}</button>`};
- const ps=Object.keys(CHAT_ST).filter(k=>k.startsWith("p:")&&projekt(+k.slice(2))).sort((a,b)=>(CHAT_ST[b].neu>0)-(CHAT_ST[a].neu>0)||CHAT_ST[b].last_id-CHAT_ST[a].last_id);
- el.innerHTML=`<div class="note chat-h">Direktnachrichten</div>${us.length?us.map(u=>zeile(dmKanal(u.id),u.name)).join(""):'<p class="note">Noch keine weiteren Benutzer mit Login.</p>'}
-  <div class="note chat-h">Projekt-Chats</div>${ps.length?ps.map(k=>zeile(k,kanalName(k).slice(3))).join(""):'<p class="note">Noch keine. Einen Projekt-Chat startest du in der Projektmappe eines Bauvorhabens.</p>'}`}
+ const zeile=(k,titel)=>{const st=CHAT_ST[k];return `<button type="button" class="chat-k ${k==CHAT_K?"on":""}" data-ck="${esc(k)}"><span><b>${esc(titel)}</b>${st&&st.last_id?`<span class="note">${esc(st.von?st.von.split(" ")[0]+": ":"")}${esc(st.text)}</span>`:""}</span>${st&&st.neu?`<span class="n">${st.neu}</span>`:""}</button>`};
+ const sortK=(a,b)=>(CHAT_ST[b].neu>0)-(CHAT_ST[a].neu>0)||CHAT_ST[b].last_id-CHAT_ST[a].last_id;
+ const ps=Object.keys(CHAT_ST).filter(k=>k.startsWith("p:")&&projekt(+k.slice(2))).sort(sortK),gs=Object.keys(CHAT_ST).filter(k=>k.startsWith("g:")).sort(sortK);
+ el.innerHTML=`<button type="button" class="btn p" data-cneu style="width:100%;margin-bottom:6px">➕ Neuer Chat</button><div class="note chat-h">Direktnachrichten</div>${us.length?us.map(u=>zeile(dmKanal(u.id),u.name)).join(""):'<p class="note">Noch keine weiteren Benutzer mit Login.</p>'}
+  <div class="note chat-h">Projekt-Chats</div>${ps.length?ps.map(k=>zeile(k,kanalName(k).slice(3))).join(""):'<p class="note">Noch keine – „➕ Neuer Chat“ → Projekt-Chat.</p>'}
+  <div class="note chat-h">Gruppen</div>${gs.length?gs.map(k=>zeile(k,kanalName(k).slice(3))).join(""):'<p class="note">Noch keine – „➕ Neuer Chat“ → Gruppenchat.</p>'}`;
+ el.querySelector("[data-cneu]").onclick=neuerChat}
 R.chat=function(){if(!SERVER)return head("Teamchat","Nur in der Online-Version mit Anmeldung.");
  if(!CHAT_USERS){Promise.all([api("chat_users"),chatPoll()]).then(([u])=>{CHAT_USERS=u;render()}).catch(()=>{});return head("Teamchat","Lade …")}
- return head("Teamchat","Direktnachrichten im Team · Projekt-Chats bleiben in der Projektmappe")+`<div class="chat-wrap ${CHAT_K?"offen":""}"><div class="card chat-nav" id="chatnav"></div>
-  <div class="card chat-main">${CHAT_K?`<div class="chat-kopf"><button type="button" class="btn s chat-zurueck" data-ck="">←</button><b>${esc(kanalName(CHAT_K))}</b>${CHAT_K.startsWith("p:")?`<a href="#" class="note" data-proj="${CHAT_K.slice(2)}" style="margin-left:auto">Projektmappe öffnen →</a>`:""}</div><div id="chatbox"></div>`:'<p class="empty">Links eine Person oder einen Projekt-Chat wählen.</p>'}</div></div>`};
+ return head("Teamchat","Direktnachrichten, Projekt-Chats und Gruppen · Projekt-Chats sind auch in der Projektmappe")+`<div class="chat-wrap ${CHAT_K?"offen":""}"><div class="card chat-nav" id="chatnav"></div>
+  <div class="card chat-main">${CHAT_K?`<div class="chat-kopf"><button type="button" class="btn s chat-zurueck" data-ck="">←</button><b>${esc(kanalName(CHAT_K))}</b>${CHAT_K.startsWith("p:")?`<a href="#" class="note" data-proj="${CHAT_K.slice(2)}" style="margin-left:auto">Projektmappe öffnen →</a>`:""}</div><div id="chatbox"></div>`:'<p class="empty">Links einen Chat wählen oder „➕ Neuer Chat“ starten.</p>'}</div></div>`};
 
 
 /* ===================== Bauvorhaben: Status, Foto-Fahne, Karte (OpenStreetMap) ===================== */

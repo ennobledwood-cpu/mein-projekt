@@ -205,6 +205,10 @@ function ensure_schema(): void
         migrate_v22($pdo);
         $v = 22;
     }
+    if ($v === 22) {
+        migrate_v23($pdo);
+        $v = 23;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -248,6 +252,24 @@ function ensure_schema(): void
     migrate_v20($pdo);
     migrate_v21($pdo);
     migrate_v22($pdo);
+    migrate_v23($pdo);
+}
+
+/** v23: Projekt- und Gruppenchats mit Beteiligten (nur Mitarbeiter) */
+function migrate_v23(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS chat_gruppen (
+        kanal TEXT PRIMARY KEY,           -- 'p:<projekt_id>' (Projekt-Chat) oder 'g:<id>' (Gruppe ohne Projekt)
+        name TEXT NOT NULL DEFAULT '',
+        projekt_id INTEGER,
+        created_by INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $pdo->exec('CREATE TABLE IF NOT EXISTS chat_mitglieder (kanal TEXT NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (kanal, user_id))');
+    // bestehende Projekt-Chats: wer schon geschrieben hat, ist beteiligt
+    $pdo->exec("INSERT OR IGNORE INTO chat_gruppen (kanal, projekt_id) SELECT DISTINCT kanal, CAST(substr(kanal, 3) AS INTEGER) FROM chat WHERE kanal LIKE 'p:%'");
+    $pdo->exec("INSERT OR IGNORE INTO chat_mitglieder (kanal, user_id) SELECT DISTINCT kanal, user_id FROM chat WHERE kanal LIKE 'p:%'");
+    $pdo->exec('PRAGMA user_version = 23');
+    $pdo->commit();
 }
 
 /** v22: Teamchat (Direktnachrichten, Projekt-Chats) + Bauvorhaben mit Karte (Koordinaten) und Foto-Status */
@@ -1402,11 +1424,89 @@ function chat_kanal_ok(string $k, int $uid): bool
         return (int)$m[1] < (int)$m[2] && in_array($uid, [(int)$m[1], (int)$m[2]], true);
     }
     if (preg_match('/^p:(\d+)$/', $k, $m)) {
+        // Projekt-Chat: das ganze Team darf mitlesen (Projektmappe); benachrichtigt werden nur Beteiligte
         $st = db()->prepare('SELECT COUNT(*) FROM projekte WHERE id = ? AND deleted_at IS NULL');
         $st->execute([(int)$m[1]]);
         return (int)$st->fetchColumn() > 0;
     }
+    if (preg_match('/^g:\d+$/', $k)) {
+        return chat_ist_mitglied($k, $uid);
+    }
     return false;
+}
+
+function chat_ist_mitglied(string $k, int $uid): bool
+{
+    $st = db()->prepare('SELECT COUNT(*) FROM chat_mitglieder WHERE kanal = ? AND user_id = ?');
+    $st->execute([$k, $uid]);
+    return (int)$st->fetchColumn() > 0;
+}
+
+/** Legt einen Projekt- oder Gruppenchat an (bzw. ergänzt Beteiligte) – liefert den Kanal */
+function chat_neu(array $in, int $uid): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array)($in['mitglieder'] ?? [])))));
+    if (($in['typ'] ?? '') === 'p') {
+        $pid = (int)($in['projekt_id'] ?? 0);
+        $k = "p:$pid";
+        if (!chat_kanal_ok($k, $uid)) {
+            throw new InputError('Bauvorhaben nicht gefunden.');
+        }
+        db()->prepare('INSERT OR IGNORE INTO chat_gruppen (kanal, projekt_id, created_by) VALUES (?, ?, ?)')->execute([$k, $pid, $uid]);
+    } else {
+        $name = trim(mb_substr((string)($in['name'] ?? ''), 0, 80));
+        if ($name === '') {
+            throw new InputError('Bitte einen Namen für den Gruppenchat eingeben.');
+        }
+        $nr = (int)db()->query("SELECT COALESCE(MAX(CAST(substr(kanal, 3) AS INTEGER)), 0) + 1 FROM chat_gruppen WHERE kanal LIKE 'g:%'")->fetchColumn();
+        $k = "g:$nr";
+        db()->prepare('INSERT INTO chat_gruppen (kanal, name, created_by) VALUES (?, ?, ?)')->execute([$k, $name, $uid]);
+    }
+    $add = db()->prepare('INSERT OR IGNORE INTO chat_mitglieder (kanal, user_id) SELECT ?, id FROM users WHERE id = ? AND active = 1');
+    foreach ([$uid, ...$ids] as $id) {
+        $add->execute([$k, $id]);
+    }
+    return ['k' => $k];
+}
+
+/** Beteiligte festlegen (wer im Chat ist, darf Beteiligte ändern; Projekt-Chat: jeder im Team) */
+function chat_mitglieder_setzen(array $in, int $uid): array
+{
+    $k = (string)($in['k'] ?? '');
+    if (!preg_match('/^(p|g):\d+$/', $k) || !chat_kanal_ok($k, $uid)) {
+        throw new InputError('Kein Zugriff auf diesen Chat.');
+    }
+    if (str_starts_with($k, 'p:')) {
+        db()->prepare('INSERT OR IGNORE INTO chat_gruppen (kanal, projekt_id, created_by) VALUES (?, ?, ?)')->execute([$k, (int)substr($k, 2), $uid]);
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array)($in['mitglieder'] ?? [])))));
+    if (!empty($in['nur_ich'])) {
+        db()->prepare('INSERT OR IGNORE INTO chat_mitglieder (kanal, user_id) VALUES (?, ?)')->execute([$k, $uid]);
+        return chat_info($k, $uid);
+    }
+    if (!$ids) {
+        throw new InputError('Mindestens eine Person muss beteiligt sein.');
+    }
+    db()->prepare('DELETE FROM chat_mitglieder WHERE kanal = ?')->execute([$k]);
+    $add = db()->prepare('INSERT OR IGNORE INTO chat_mitglieder (kanal, user_id) SELECT ?, id FROM users WHERE id = ? AND active = 1');
+    foreach ($ids as $id) {
+        $add->execute([$k, $id]);
+    }
+    return chat_info($k, $uid);
+}
+
+function chat_info(string $k, int $uid): array
+{
+    if (!chat_kanal_ok($k, $uid)) {
+        throw new InputError('Kein Zugriff auf diesen Chat.');
+    }
+    $st = db()->prepare('SELECT name, projekt_id FROM chat_gruppen WHERE kanal = ?');
+    $st->execute([$k]);
+    $g = $st->fetch() ?: [];
+    $m = db()->prepare('SELECT user_id FROM chat_mitglieder WHERE kanal = ? ORDER BY user_id');
+    $m->execute([$k]);
+    $ids = array_map('intval', $m->fetchAll(PDO::FETCH_COLUMN));
+    return ['k' => $k, 'name' => $g['name'] ?? '', 'mitglieder' => $ids, 'dabei' => in_array($uid, $ids, true)];
 }
 
 function chat_users(): array
@@ -1416,13 +1516,13 @@ function chat_users(): array
 }
 
 /** Nachrichten eines Kanals (ab since), markiert sie als gelesen */
-function chat_lesen(string $k, int $uid, int $since): array
+function chat_lesen(string $k, int $uid, int $since, bool $ganz = false): array
 {
     if (!chat_kanal_ok($k, $uid)) {
         throw new InputError('Kein Zugriff auf diesen Chat.');
     }
     $st = db()->prepare('SELECT c.*, u.name AS von, f.name AS datei_name, f.mime AS datei_mime FROM chat c LEFT JOIN users u ON u.id = c.user_id
-        LEFT JOIN dateien f ON f.id = c.datei_id AND f.deleted_at IS NULL WHERE c.kanal = ? AND c.id > ? ORDER BY c.id DESC LIMIT 300');
+        LEFT JOIN dateien f ON f.id = c.datei_id AND f.deleted_at IS NULL WHERE c.kanal = ? AND c.id > ? ORDER BY c.id DESC LIMIT ' . ($ganz ? 20000 : 300));
     $st->execute([$k, $since]);
     $rows = array_reverse($st->fetchAll());
     if ($rows) {
@@ -1449,6 +1549,11 @@ function chat_senden(array $in, int $uid): array
     }
     db()->prepare('INSERT INTO chat (kanal, user_id, text, link_ent, link_id, datei_id) VALUES (?, ?, ?, ?, ?, ?)')->execute([$k, $uid, $text, $ent, $lid, $did]);
     $id = (int)db()->lastInsertId();
+    if (str_starts_with($k, 'p:')) {
+        // wer im Projekt-Chat schreibt, ist ab jetzt beteiligt
+        db()->prepare('INSERT OR IGNORE INTO chat_gruppen (kanal, projekt_id, created_by) VALUES (?, ?, ?)')->execute([$k, (int)substr($k, 2), $uid]);
+        db()->prepare('INSERT OR IGNORE INTO chat_mitglieder (kanal, user_id) VALUES (?, ?)')->execute([$k, $uid]);
+    }
     db()->prepare('INSERT INTO chat_gelesen (user_id, kanal, last_id) VALUES (?, ?, ?) ON CONFLICT(user_id, kanal) DO UPDATE SET last_id = MAX(last_id, excluded.last_id)')
         ->execute([$uid, $k, $id]);
     return ['id' => $id];
@@ -1457,11 +1562,17 @@ function chat_senden(array $in, int $uid): array
 /** Übersicht: je Kanal letzte Nachricht und Zahl ungelesener Nachrichten anderer */
 function chat_status(int $uid): array
 {
+    $out = [];
+    // Projekt- und Gruppenchats, an denen ich beteiligt bin – auch ohne Nachricht
+    $g = db()->prepare('SELECT g.kanal, g.name FROM chat_mitglieder m JOIN chat_gruppen g ON g.kanal = m.kanal WHERE m.user_id = ?');
+    $g->execute([$uid]);
+    foreach ($g->fetchAll() as $r) {
+        $out[$r['kanal']] = ['neu' => 0, 'last_id' => 0, 'text' => '', 'von' => '', 'am' => '', 'name' => $r['name'], 'dabei' => true];
+    }
     $st = db()->prepare("SELECT c.kanal, MAX(c.id) AS last_id, SUM(CASE WHEN c.user_id <> :u AND c.id > COALESCE(g.last_id, 0) THEN 1 ELSE 0 END) AS neu
         FROM chat c LEFT JOIN chat_gelesen g ON g.kanal = c.kanal AND g.user_id = :u
-        WHERE c.kanal LIKE 'p:%' OR c.kanal LIKE 'dm:' || :u || '-%' OR c.kanal LIKE 'dm:%-' || :u GROUP BY c.kanal");
+        WHERE c.kanal IN (SELECT kanal FROM chat_mitglieder WHERE user_id = :u) OR c.kanal LIKE 'dm:' || :u || '-%' OR c.kanal LIKE 'dm:%-' || :u GROUP BY c.kanal");
     $st->execute([':u' => $uid]);
-    $out = [];
     $last = db()->prepare('SELECT c.text, c.created_at, c.link_ent, c.datei_id, u.name FROM chat c LEFT JOIN users u ON u.id = c.user_id WHERE c.id = ?');
     foreach ($st->fetchAll() as $r) {
         if (!chat_kanal_ok($r['kanal'], $uid)) {
@@ -1469,8 +1580,9 @@ function chat_status(int $uid): array
         }
         $last->execute([(int)$r['last_id']]);
         $l = $last->fetch() ?: [];
-        $out[$r['kanal']] = ['neu' => (int)$r['neu'], 'last_id' => (int)$r['last_id'], 'text' => mb_substr((string)($l['text'] ?? '') !== '' ? (string)$l['text'] : (!empty($l['datei_id']) ? '📎 Datei' : '🔗 Verlinkung'), 0, 120),
-            'von' => $l['name'] ?? '', 'am' => $l['created_at'] ?? ''];
+        $out[$r['kanal']] = ['neu' => (int)$r['neu'], 'last_id' => (int)$r['last_id'],
+            'text' => mb_substr((string)($l['text'] ?? '') !== '' ? (string)$l['text'] : (!empty($l['datei_id']) ? '📎 Datei' : '🔗 Verlinkung'), 0, 120),
+            'von' => $l['name'] ?? '', 'am' => $l['created_at'] ?? '', 'name' => $out[$r['kanal']]['name'] ?? '', 'dabei' => true];
     }
     return $out;
 }

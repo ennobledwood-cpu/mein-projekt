@@ -66,9 +66,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'chat_status') {
         out(['me' => $uid, 'kanaele' => chat_status($uid)]);
     }
+    if ($a === 'chat_info') {
+        try {
+            out(chat_info((string)($_GET['k'] ?? ''), $uid));
+        } catch (InputError $e) {
+            out(['error' => $e->getMessage()], 403);
+        }
+    }
     if ($a === 'chat') {
         try {
-            out(chat_lesen((string)($_GET['k'] ?? ''), $uid, (int)($_GET['since'] ?? 0)));
+            out(chat_lesen((string)($_GET['k'] ?? ''), $uid, (int)($_GET['since'] ?? 0), !empty($_GET['ganz'])));
         } catch (InputError $e) {
             out(['error' => $e->getMessage()], 403);
         }
@@ -167,6 +174,10 @@ try {
             out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid, (string)($_POST['art'] ?? '')));
+        case 'chat_neu':
+            out(chat_neu(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
+        case 'chat_mitglieder':
+            out(chat_mitglieder_setzen(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'chat_send':
             out(chat_senden(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'geocode':
