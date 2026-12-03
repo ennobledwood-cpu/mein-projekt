@@ -32,6 +32,8 @@ function schema(): array
             'firma' => ['firma', 's', true, 200], 'kontakt' => ['kontakt', 's', false, 200],
             'rolle' => ['rolle', 'e', false, KONTAKT_ROLLEN], 'adresse' => ['adresse', 's', false, 300],
             'ort' => ['ort', 's', false, 120], 'tel' => ['tel', 's', false, 60], 'mail' => ['mail', 's', false, 200],
+            'plz' => ['plz', 's', false, 12], 'land' => ['land', 's', false, 2], 'sprache' => ['sprache', 'e', false, ['', 'DE', 'EN', 'IT']],
+            'ist_firma' => ['ist_firma', 'b', false, null],
         ],
         // Kundenbeziehung je Firma: eigene Nummer, Adressen, Status, Einwilligung
         'kundenfirma' => [
@@ -44,7 +46,7 @@ function schema(): array
             'firma' => ['firma_id', 'g', true, null],
             'kunde' => ['kunde_id', 'i', true, 'kunden'], 'titel' => ['titel', 's', true, 200],
             'projekt' => ['projekt_id', 'o', false, 'projekte'],
-            'wert' => ['wert', 'f', false, null], 'm2' => ['m2', 'f', false, null], 'produkt' => ['produkt', 's', false, 200],
+            'wert' => ['wert', 'f', false, null], 'm2' => ['m2', 'f', false, null], 'produkt' => ['produkt', 's', false, 500],
             'stage' => ['stage', 'e', true, STUFEN], 'wahrsch' => ['wahrsch', 'p', false, null],
             'next_action' => ['next_action', 's', false, 300], 'next_date' => ['next_date', 'd', false, null],
             'verlust' => ['verlust_grund', 'e', false, VERLUSTGRUENDE], 'verlust_notiz' => ['verlust_notiz', 's', false, 1000],
@@ -61,7 +63,9 @@ function schema(): array
             'phase' => ['phase', 'e', false, ['', 'Planung', 'Rohbau', 'Finalisierung']], 'anwendung' => ['anwendung', 's', false, 200],
             'flaeche' => ['flaeche', 'f', false, null], 'entscheidung' => ['entscheidung', 'd', false, null], 'lieferwunsch' => ['lieferwunsch', 'd', false, null],
             'fachberater' => ['fachberater', 's', false, 120], 'notiz' => ['notiz', 's', false, 5000],
-            'produkt' => ['produkt', 's', false, 200], 'profil' => ['profil', 's', false, 100], 'masse' => ['masse', 's', false, 60],
+            'produkt' => ['produkt', 's', false, 500], 'profil' => ['profil', 's', false, 100], 'masse' => ['masse', 's', false, 60],
+            'bauherr_id' => ['bauherr_id', 'o', false, 'kunden'], 'architekt_id' => ['architekt_id', 'o', false, 'kunden'],
+            'handwerker_id' => ['handwerker_id', 'o', false, 'kunden'], 'kein_handwerker' => ['kein_handwerker', 'b', false, null],
         ],
         'auftraege' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -76,6 +80,7 @@ function schema(): array
             'firma' => ['firma_id', 'g', true, null],
             'kunde' => ['kunde_id', 'i', true, 'kunden'], 'artikel' => ['artikel', 's', true, 500], 'projekt' => ['projekt_id', 'o', false, 'projekte'],
             'datum' => ['datum', 'd', true, null], 'status' => ['status', 'e', true, ['Offen', 'Versendet']],
+            'adresse' => ['lieferadresse', 's', false, 500],
         ],
         'aufgaben' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -165,6 +170,10 @@ function ensure_schema(): void
         migrate_v17($pdo);
         $v = 17;
     }
+    if ($v === 17) {
+        migrate_v18($pdo);
+        $v = 18;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -203,6 +212,30 @@ function ensure_schema(): void
     migrate_v15($pdo);
     migrate_v16($pdo);
     migrate_v17($pdo);
+    migrate_v18($pdo);
+}
+
+/** v18: Kontakt mit PLZ/Land/Sprache/Firma, Bauvorhaben mit verknüpftem Bauherr/Architekt/Handwerker, Lieferadresse beim Muster */
+function migrate_v18(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $add = function (string $t, string $c, string $def) use ($pdo) {
+        $cols = array_column($pdo->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE $t ADD COLUMN $c $def");
+        }
+    };
+    $add('kunden', 'plz', "TEXT NOT NULL DEFAULT ''");
+    $add('kunden', 'land', "TEXT NOT NULL DEFAULT 'AT'");
+    $add('kunden', 'sprache', "TEXT NOT NULL DEFAULT 'DE'");
+    $add('kunden', 'ist_firma', 'INTEGER NOT NULL DEFAULT 0');
+    foreach (['bauherr_id', 'architekt_id', 'handwerker_id'] as $c) {
+        $add('projekte', $c, 'INTEGER');
+    }
+    $add('projekte', 'kein_handwerker', 'INTEGER NOT NULL DEFAULT 0');
+    $add('muster', 'lieferadresse', "TEXT NOT NULL DEFAULT ''");
+    $pdo->exec('PRAGMA user_version = 18');
+    $pdo->commit();
 }
 
 /** v17: vorgemerkter Kontakt an der Aufgabe (Name/Telefon, solange noch kein Kontakt angelegt ist) */
@@ -522,7 +555,8 @@ function load_all(bool $gf = false): array
     $out = [];
     $out['kunden'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => $r['firma'], 'kontakt' => $r['kontakt'], 'rolle' => $r['rolle'], 'adresse' => $r['adresse'],
-        'ort' => $r['ort'], 'tel' => $r['tel'], 'mail' => $r['mail'],
+        'ort' => $r['ort'], 'tel' => $r['tel'], 'mail' => $r['mail'], 'plz' => $r['plz'] ?? '', 'land' => $r['land'] ?: 'AT',
+        'sprache' => $r['sprache'] ?: 'DE', 'ist_firma' => (bool)($r['ist_firma'] ?? 0),
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
     $out['kf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'firma' => (int)$r['firma_id'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'],
@@ -543,6 +577,8 @@ function load_all(bool $gf = false): array
         'flaeche' => $r['flaeche'] === null ? null : (float)$r['flaeche'], 'entscheidung' => $r['entscheidung'], 'lieferwunsch' => $r['lieferwunsch'],
         'fachberater' => $r['fachberater'], 'notiz' => $r['notiz'], 'created' => $r['created_at'],
         'produkt' => $r['produkt'] ?? '', 'profil' => $r['profil'] ?? '', 'masse' => $r['masse'] ?? '',
+        'bauherr_id' => (int)($r['bauherr_id'] ?? 0), 'architekt_id' => (int)($r['architekt_id'] ?? 0), 'handwerker_id' => (int)($r['handwerker_id'] ?? 0),
+        'kein_handwerker' => (bool)($r['kein_handwerker'] ?? 0),
     ], $q('SELECT * FROM projekte WHERE deleted_at IS NULL ORDER BY id DESC'));
     $pos = [];
     foreach ($q('SELECT * FROM auftrag_positionen ORDER BY auftrag_id, sort') as $p) {
@@ -570,7 +606,7 @@ function load_all(bool $gf = false): array
         'pos' => $pos[(int)$r['id']] ?? [],
     ], $q('SELECT * FROM auftraege WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['muster'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'projekt' => (int)$r['projekt_id'], 'datum' => $r['datum'], 'status' => $r['status'],
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'artikel' => $r['artikel'], 'projekt' => (int)$r['projekt_id'], 'datum' => $r['datum'], 'status' => $r['status'], 'adresse' => $r['lieferadresse'] ?? '',
     ], $q('SELECT * FROM muster WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['aufgaben'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
