@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<h1>{{ titel }}</h1>
+<form method="post" class="formular">
+  <label>Name / Firma *
+    <input name="name" value="{{ kunde.name }}" required autofocus>
+  </label>
+  <label>Straße und Hausnummer
+    <input name="strasse" value="{{ kunde.strasse }}">
+  </label>
+  <div class="nebeneinander">
+    <label class="schmal">PLZ
+      <input name="plz" value="{{ kunde.plz }}">
+    </label>
+    <label>Ort
+      <input name="ort" value="{{ kunde.ort }}">
+    </label>
+  </div>
+  <label>E-Mail
+    <input type="email" name="email" value="{{ kunde.email }}">
+  </label>
+  <label>Telefon
+    <input name="telefon" value="{{ kunde.telefon }}">
+  </label>
+  <div class="knoepfe">
+    <button type="submit" class="knopf">Speichern</button>
+    <a href="{{ url_for('kunden.liste') }}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

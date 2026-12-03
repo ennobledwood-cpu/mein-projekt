@@ -1,0 +1,36 @@
+{# Positionstabelle mit Summen; wird in Detail- und Druckansicht verwendet. #}
+<table class="positionen">
+  <thead>
+    <tr><th>Pos.</th><th>Bezeichnung</th><th class="rechts">Menge</th>
+        <th class="rechts">Einzelpreis</th><th class="rechts">MwSt.</th><th class="rechts">Gesamt</th>
+        {% if bearbeitbar %}<th></th>{% endif %}</tr>
+  </thead>
+  <tbody>
+  {% for p in positionen %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ p.bezeichnung }}</td>
+      <td class="rechts">{{ p.menge }} {{ p.einheit }}</td>
+      <td class="rechts">{{ p.einzelpreis_cent | euro }}</td>
+      <td class="rechts">{{ p.mwst_satz }} %</td>
+      <td class="rechts">{{ (p.menge * p.einzelpreis_cent) | euro }}</td>
+      {% if bearbeitbar %}
+      <td class="aktionen">
+        <form method="post" action="{{ url_for('rechnungen.position_loeschen', rechnung_id=rechnung.id, position_id=p.id) }}">
+          <button class="link gefahr" type="submit" title="Position entfernen">Entfernen</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ 7 if bearbeitbar else 6 }}" class="leer">Noch keine Positionen.</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><td colspan="5" class="rechts">Summe netto</td><td class="rechts">{{ summe.netto | euro }}</td>{% if bearbeitbar %}<td></td>{% endif %}</tr>
+    {% for satz, betrag in summe.mwst_je_satz.items() %}
+    <tr><td colspan="5" class="rechts">zzgl. {{ satz }} % MwSt.</td><td class="rechts">{{ betrag | euro }}</td>{% if bearbeitbar %}<td></td>{% endif %}</tr>
+    {% endfor %}
+    <tr class="gesamt"><td colspan="5" class="rechts">Gesamtbetrag</td><td class="rechts">{{ summe.brutto | euro }}</td>{% if bearbeitbar %}<td></td>{% endif %}</tr>
+  </tfoot>
+</table>

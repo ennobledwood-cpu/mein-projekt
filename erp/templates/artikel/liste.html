@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titel %}Artikel{% endblock %}
+{% block inhalt %}
+<div class="zeile">
+  <h1>Artikel</h1>
+  <a class="knopf" href="{{ url_for('artikel.neu') }}">+ Neuer Artikel</a>
+</div>
+
+<form class="suche" method="get">
+  <input type="search" name="suche" value="{{ suche }}" placeholder="Artikelnummer oder Bezeichnung suchen …">
+  <button type="submit">Suchen</button>
+</form>
+
+{% if artikel %}
+<table>
+  <thead>
+    <tr><th>Art.-Nr.</th><th>Bezeichnung</th><th class="rechts">Preis (netto)</th>
+        <th class="rechts">MwSt.</th><th class="rechts">Bestand</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for a in artikel %}
+    <tr>
+      <td>{{ a.artikelnr }}</td>
+      <td><a href="{{ url_for('artikel.bearbeiten', artikel_id=a.id) }}">{{ a.bezeichnung }}</a></td>
+      <td class="rechts">{{ a.preis_cent | euro }} / {{ a.einheit }}</td>
+      <td class="rechts">{{ a.mwst_satz }} %</td>
+      <td class="rechts {{ 'negativ' if a.lagerartikel and a.bestand < 0 }}">{{ a.bestand if a.lagerartikel else '–' }}</td>
+      <td class="aktionen">
+        <form method="post" action="{{ url_for('artikel.loeschen', artikel_id=a.id) }}"
+              onsubmit="return confirm('Artikel wirklich löschen?')">
+          <button class="link gefahr" type="submit">Löschen</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="leer">{% if suche %}Keine Artikel gefunden.{% else %}Noch keine Artikel angelegt.{% endif %}</p>
+{% endif %}
+{% endblock %}

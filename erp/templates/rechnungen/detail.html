@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titel %}Rechnung {{ rechnung.nummer }}{% endblock %}
+{% block inhalt %}
+{% set bearbeitbar = rechnung.status == 'offen' %}
+<div class="zeile">
+  <h1>Rechnung {{ rechnung.nummer }} <span class="status {{ rechnung.status }}">{{ rechnung.status }}</span></h1>
+  <div class="knoepfe">
+    <a class="knopf zweitrangig" href="{{ url_for('rechnungen.druck', rechnung_id=rechnung.id) }}" target="_blank">Drucken / PDF</a>
+    <form method="post" action="{{ url_for('rechnungen.status_aendern', rechnung_id=rechnung.id) }}">
+      {% if bearbeitbar %}
+        <input type="hidden" name="status" value="bezahlt">
+        <button class="knopf" type="submit">Als bezahlt markieren</button>
+      {% else %}
+        <input type="hidden" name="status" value="offen">
+        <button class="knopf zweitrangig" type="submit">Wieder öffnen</button>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="kopfdaten">
+  <div>
+    <strong>{{ rechnung.kunde_name }}</strong><br>
+    {% if rechnung.strasse %}{{ rechnung.strasse }}<br>{% endif %}
+    {{ rechnung.plz }} {{ rechnung.ort }}
+  </div>
+  <div class="rechts">Rechnungsdatum: {{ rechnung.datum }}</div>
+</div>
+
+{% include "rechnungen/_positionen.html" %}
+
+{% if bearbeitbar %}
+<h2>Position hinzufügen</h2>
+{% if artikel %}
+<form method="post" action="{{ url_for('rechnungen.position_hinzufuegen', rechnung_id=rechnung.id) }}" class="nebeneinander position-form">
+  <label>Artikel
+    <select name="artikel_id" required>
+      {% for a in artikel %}
+        <option value="{{ a.id }}">{{ a.artikelnr }} – {{ a.bezeichnung }} ({{ a.preis_cent | euro }}{% if a.lagerartikel %}, Bestand {{ a.bestand }}{% endif %})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="schmal">Menge
+    <input type="number" name="menge" value="1" min="1" step="1" required>
+  </label>
+  <button class="knopf" type="submit">Hinzufügen</button>
+</form>
+{% else %}
+<p class="leer">Es gibt noch keine Artikel. <a href="{{ url_for('artikel.neu') }}">Artikel anlegen</a></p>
+{% endif %}
+
+<form method="post" action="{{ url_for('rechnungen.loeschen', rechnung_id=rechnung.id) }}"
+      onsubmit="return confirm('Rechnung wirklich löschen?')" class="abstand">
+  <button class="link gefahr" type="submit">Rechnung löschen</button>
+</form>
+{% else %}
+<p class="hinweis-text">Diese Rechnung ist bezahlt und kann nicht mehr geändert werden. Zum Ändern zuerst „Wieder öffnen“ klicken.</p>
+{% endif %}
+{% endblock %}

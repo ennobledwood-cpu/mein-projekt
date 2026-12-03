@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titel %}Rechnungen{% endblock %}
+{% block inhalt %}
+<div class="zeile">
+  <h1>Rechnungen</h1>
+  <a class="knopf" href="{{ url_for('rechnungen.neu') }}">+ Neue Rechnung</a>
+</div>
+
+<nav class="filter">
+  <a href="{{ url_for('rechnungen.liste') }}" class="{{ 'aktiv' if not status }}">Alle</a>
+  <a href="{{ url_for('rechnungen.liste', status='offen') }}" class="{{ 'aktiv' if status == 'offen' }}">Offen</a>
+  <a href="{{ url_for('rechnungen.liste', status='bezahlt') }}" class="{{ 'aktiv' if status == 'bezahlt' }}">Bezahlt</a>
+</nav>
+
+{% if rechnungen %}
+<table>
+  <thead><tr><th>Nummer</th><th>Datum</th><th>Kunde</th><th>Status</th><th class="rechts">Betrag (brutto)</th></tr></thead>
+  <tbody>
+  {% for r in rechnungen %}
+    <tr>
+      <td><a href="{{ url_for('rechnungen.detail', rechnung_id=r.id) }}">{{ r.nummer }}</a></td>
+      <td>{{ r.datum }}</td>
+      <td>{{ r.kunde_name }}</td>
+      <td><span class="status {{ r.status }}">{{ r.status }}</span></td>
+      <td class="rechts">{{ r.brutto | euro }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="leer">Keine Rechnungen gefunden.</p>
+{% endif %}
+{% endblock %}

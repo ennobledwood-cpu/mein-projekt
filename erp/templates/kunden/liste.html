@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titel %}Kunden{% endblock %}
+{% block inhalt %}
+<div class="zeile">
+  <h1>Kunden</h1>
+  <a class="knopf" href="{{ url_for('kunden.neu') }}">+ Neuer Kunde</a>
+</div>
+
+<form class="suche" method="get">
+  <input type="search" name="suche" value="{{ suche }}" placeholder="Name, Ort oder E-Mail suchen …">
+  <button type="submit">Suchen</button>
+</form>
+
+{% if kunden %}
+<table>
+  <thead><tr><th>Name</th><th>Adresse</th><th>E-Mail</th><th>Telefon</th><th></th></tr></thead>
+  <tbody>
+  {% for k in kunden %}
+    <tr>
+      <td><a href="{{ url_for('kunden.bearbeiten', kunde_id=k.id) }}">{{ k.name }}</a></td>
+      <td>{{ k.strasse }}{% if k.strasse and (k.plz or k.ort) %}, {% endif %}{{ k.plz }} {{ k.ort }}</td>
+      <td>{{ k.email }}</td>
+      <td>{{ k.telefon }}</td>
+      <td class="aktionen">
+        <a href="{{ url_for('rechnungen.neu', kunde_id=k.id) }}">Rechnung</a>
+        <form method="post" action="{{ url_for('kunden.loeschen', kunde_id=k.id) }}"
+              onsubmit="return confirm('Kunden wirklich löschen?')">
+          <button class="link gefahr" type="submit">Löschen</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="leer">{% if suche %}Keine Kunden gefunden.{% else %}Noch keine Kunden angelegt.{% endif %}</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titel %}Neue Rechnung{% endblock %}
+{% block inhalt %}
+<h1>Neue Rechnung</h1>
+<form method="post" class="formular">
+  <label>Kunde *
+    <select name="kunde_id" required>
+      <option value="">– bitte wählen –</option>
+      {% for k in kunden %}
+        <option value="{{ k.id }}" {{ 'selected' if k.id == vorauswahl }}>{{ k.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="schmal">Rechnungsdatum
+    <input type="date" name="datum" value="{{ heute }}">
+  </label>
+  <div class="knoepfe">
+    <button type="submit" class="knopf">Anlegen</button>
+    <a href="{{ url_for('rechnungen.liste') }}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}
