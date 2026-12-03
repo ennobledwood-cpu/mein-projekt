@@ -49,6 +49,7 @@ function schema(): array
             'verlust' => ['verlust_grund', 'e', false, VERLUSTGRUENDE], 'verlust_notiz' => ['verlust_notiz', 's', false, 1000],
             'quelle' => ['quelle', 's', false, 200], 'betreuer' => ['betreuer', 's', false, 120],
             'quelle_detail' => ['quelle_detail', 's', false, 200],
+            'kanal' => ['kanal', 'e', false, ['', 'Telefon', 'E-Mail', 'Kontaktformular', 'Onlineshop', 'Persönlich']],
             'empfehler' => ['empfehler_id', 'o', false, 'kunden'], 'empfehler_name' => ['empfehler_name', 's', false, 200],
         ],
         // Bauvorhaben (CRM-02): getrennt von Kontakt und Anfrage
@@ -135,6 +136,10 @@ function ensure_schema(): void
         migrate_v11($pdo);
         $v = 11;
     }
+    if ($v === 11) {
+        migrate_v12($pdo);
+        $v = 12;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -167,6 +172,19 @@ function ensure_schema(): void
     migrate_v9($pdo);
     migrate_v10($pdo);
     migrate_v11($pdo);
+    migrate_v12($pdo);
+}
+
+/** v12: Eingangskanal der Anfrage (Telefon, E-Mail, Kontaktformular, Onlineshop, persönlich) */
+function migrate_v12(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(deals)')->fetchAll(), 'name');
+    if (!in_array('kanal', $cols, true)) {
+        $pdo->exec("ALTER TABLE deals ADD COLUMN kanal TEXT NOT NULL DEFAULT ''");
+    }
+    $pdo->exec('PRAGMA user_version = 12');
+    $pdo->commit();
 }
 
 /** v11: Projektmappe – gewähltes Produkt, Profil, Breite × Stärke am Bauvorhaben */
@@ -369,7 +387,7 @@ function load_all(bool $gf = false): array
         'projekt' => (int)$r['projekt_id'], 'm2' => $r['m2'] === null ? null : (float)$r['m2'], 'produkt' => $r['produkt'], 'wahrsch' => $r['wahrsch'] === null ? null : (int)$r['wahrsch'],
         'next_action' => $r['next_action'], 'next_date' => $r['next_date'], 'verlust' => $r['verlust_grund'], 'verlust_notiz' => $r['verlust_notiz'],
         'quelle' => $r['quelle'], 'betreuer' => $r['betreuer'], 'created' => $r['created_at'],
-        'quelle_detail' => $r['quelle_detail'] ?? '', 'empfehler' => (int)($r['empfehler_id'] ?? 0), 'empfehler_name' => $r['empfehler_name'] ?? '',
+        'quelle_detail' => $r['quelle_detail'] ?? '', 'empfehler' => (int)($r['empfehler_id'] ?? 0), 'empfehler_name' => $r['empfehler_name'] ?? '', 'kanal' => $r['kanal'] ?? '',
     ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
     $out['projekte'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'name' => $r['name'], 'adresse' => $r['adresse'], 'plz' => $r['plz'], 'ort' => $r['ort'],

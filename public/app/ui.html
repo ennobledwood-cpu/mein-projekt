@@ -103,6 +103,18 @@ const STAGES=STUFEN.map(x=>x[0]);const AKTIV=STAGES.slice(0,11);const PROB=Objec
 const VERLUST=["Preis","Anderes Holz","Andere Fassadenart","Mitbewerber","Lieferzeit","Technik","Oberfläche","Abgesagt","Nicht erreichbar","Sonstiger Grund"];
 const ANWENDUNG=["Fassade","Terrasse","Dach","Innenbereich","Sonstiges"];
 const PRODUKTE=["Karbonisierte Fichte","Karbonisierte Lärche","Karbonisiertes Kebony Character","Karbonisiertes Kebony Clear","Karbonisiertes Accoya","Veredelte Fichte (Sunburned, Summer Grey …)","Veredelte Lärche (Sunburned, Summer Grey …)","ENNOFLOOR"];
+/* Produktwelten je Marke – Grundlage für die Auswahl „Anwendungsbereich → Produktwelt → Produkt“ */
+const FARBEN=[["SB","Sunburned"],["SG","Summer Grey"],["WG","Winter Grey"],["MB","Modern Brown"],["GB","Great Black"]];
+const WELTEN=[
+ {k:"karb",name:"Karbonisiert (Deep Charring)",marke:"ENNOBLED",produkte:[["KHFDCH","Karbonisierte Fichte"],["KHLDC","Karbonisierte heimische Lärche"],["KCHDC","Karbonisiertes Kebony Character"],["KKDC","Karbonisiertes Kebony Clear"],["KADC","Karbonisiertes Accoya"]]},
+ {k:"verf",name:"Veredelte Fichte",marke:"ENNOBLED",produkte:FARBEN.map(([c,n])=>["KVF-"+c,"Veredelte Fichte "+n])},
+ {k:"verl",name:"Veredelte Lärche",marke:"ENNOBLED",produkte:FARBEN.map(([c,n])=>["KVL-"+c,"Veredelte Lärche "+n])},
+ {k:"floor",name:"ENNOFLOOR (Boden)",marke:"ENNOFLOOR",produkte:[["ENNOFLOOR","ENNOFLOOR Parkett"]]}];
+const ALLE_PROD=WELTEN.flatMap(w=>w.produkte.map(([c])=>c));
+/** Vorschlag – unter Einstellungen → Produkte je Anwendung anpassbar */
+const ZUORDNUNG_DEF={Fassade:WELTEN.filter(w=>w.k!="floor").flatMap(w=>w.produkte.map(([c])=>c)),Terrasse:[],Dach:[],Innenbereich:[...WELTEN.find(w=>w.k=="verf").produkte.map(([c])=>c),...WELTEN.find(w=>w.k=="verl").produkte.map(([c])=>c),"ENNOFLOOR"]};
+const zuordnung=a=>((S.zuordnung||{})[a])||ZUORDNUNG_DEF[a]||[];
+const prodName=c=>{for(const w of WELTEN)for(const[k,n]of w.produkte)if(k==c)return n;return c};
 const addDays=(d,n)=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
 const OSTAT=["Entwurf","Versendet","Angenommen","In Produktion","Ausgeliefert","Abgelehnt"];
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -375,7 +387,7 @@ const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
 
 R.einstellungen=function(){
- const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"]];
+ const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"]];
  const ro=!canAdmin();
  let body="";
  if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
@@ -387,6 +399,10 @@ R.einstellungen=function(){
   <p class="note">Marken und Labels (z. B. ENNOFLOOR, I Love Briketts) darf jede freigegebene Firma verkaufen. Die Rechnung stellt immer die Firma, in der der Vorgang angelegt ist – die Marke bestimmt nie den Verkäufer (ARCH-07).</p>`;
  if(stab=="hersteller")body=`<div class="card"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Notiz</th></tr></thead><tbody>${S.hersteller.map(h=>`<tr ${ro?"":`class="c" data-sedit="hersteller" data-id="${h.id}"`}><td><b>${esc(h.name)}</b></td><td>${esc(h.typ)}</td><td class="note">${esc(h.notiz)}</td></tr>`).join("")}</tbody></table></div>
   <p class="note">Hersteller und Lieferanten sind getrennt von Marke und Verkaufsgesellschaft (ARCH-02).</p>`;
+ if(stab=="zuordnung"){const AW=ANWENDUNG.filter(a=>a!="Sonstiges");
+  body=`<div class="card"><p class="note" style="margin-top:0">Welche Produkte passen zu welchem Anwendungsbereich? Im 40-Sek-Pitch erscheinen dann nur diese Produkte. Ist für einen Bereich nichts angehakt, wird alles angezeigt.</p><div class="scroll"><table><thead><tr><th>Produkt</th>${AW.map(a=>`<th style="text-align:center">${a}</th>`).join("")}</tr></thead><tbody>
+  ${WELTEN.map(w=>`<tr><td colspan="${AW.length+1}" style="background:var(--bg);font-weight:600">${esc(w.name)} <span class="note">· ${esc(w.marke)}</span></td></tr>`+w.produkte.map(([c,n])=>`<tr><td><span style="display:flex;gap:8px;align-items:center">${bildTag(c,28,28)}${esc(n)}</span></td>${AW.map(a=>`<td style="text-align:center"><input type="checkbox" style="width:22px;height:22px;min-height:22px" data-zu="${a}|${c}" ${zuordnung(a).includes(c)?"checked":""} ${ro?"disabled":""}></td>`).join("")}</tr>`).join("")).join("")}
+  </tbody></table></div></div><p class="note">Vorschlag zum Start: Fassade = alle karbonisierten und veredelten Produkte, Innenbereich = veredelt + ENNOFLOOR, Terrasse und Dach noch offen. Bitte prüfen und anpassen.</p>`}
  if(stab=="regeln")body=`<div class="card"><table class="stack"><thead><tr><th>Regel</th><th>Verhalten</th></tr></thead><tbody>${REGELN.map(([k,l,n])=>`<tr><td><b>${esc(l)}</b>${n?`<div class="note">${esc(n)}</div>`:""}</td><td><select data-regel="${k}" ${ro?"disabled":""} style="max-width:220px"><option value="warnung" ${!regelSperrt(k)?"selected":""}>Nur Warnung</option><option value="sperre" ${regelSperrt(k)?"selected":""}>Sperre</option></select></td></tr>`).join("")}</tbody></table></div>
   <p class="note">„Nur Warnung“: das System weist darauf hin, lässt aber weiterarbeiten. „Sperre“: Speichern bzw. Versand ist nicht möglich. Fehlende Preise bleiben immer gesperrt, weil ohne Preis nicht gerechnet werden kann.</p>`;
  if(stab=="rechte"){const def=S.rollen[srole]||{};
@@ -399,7 +415,7 @@ R.einstellungen=function(){
   <div class="card"><h2>Wer hat diese Rolle?</h2><p>${Object.entries(S.team).filter(([,t])=>t.roles.includes(srole)).map(([n])=>esc(n)).join(", ")||'<span class="note">Niemand</span>'}</p><a href="#team" class="note">Rollen pro Person im Bereich Team vergeben →</a></div>
   <p class="note">Rollen sind kombinierbar – eine Person bekommt die Summe ihrer Rollen. Im Echtbetrieb prüft der Server jede Anfrage, nicht nur die Oberfläche (SEC-04).</p>`}
  return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
-  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
+  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln","zuordnung"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
 
 R.arbeitsplatz=function(){const me=meName();const t=today();const in7=addDays(t,7);
  const offen=V.aufgaben.filter(a=>!a.done);
@@ -517,6 +533,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[dat
  else if(b.dataset.snew){editSetting(b.dataset.snew,null)}
  else if(b.hasAttribute("data-sreset")){S.rollen[srole]=structuredClone(ROLE_DEFAULTS[srole]||{});saveS("Rolle zurückgesetzt")}
  else if(b.dataset.tedit){editTeam(b.dataset.tedit)}});
+document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.zu)return;const[a,code]=c.dataset.zu.split("|");S.zuordnung=S.zuordnung||{};
+ const cur=new Set(zuordnung(a));c.checked?cur.add(code):cur.delete(code);S.zuordnung[a]=[...cur];saveS("Zuordnung gespeichert")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.regel)return;S.regeln={...REGEL_DEF,...(S.regeln||{}),[c.dataset.regel]:c.value};saveS("Regel gespeichert")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.right)return;const[a,k]=c.dataset.right.split(":");const def=S.rollen[srole]||(S.rollen[srole]={});
  let v=def[a]||"";v=c.checked?v+k:v.replace(k,"");
@@ -917,7 +935,7 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
   if(del){destroy("deals",d.id,"Chance gelöscht");return}
   const o={titel:val(f,"titel"),kunde:+f.elements.kunde.value,projekt:+f.elements.projekt.value||0,produkt:val(f,"produkt"),m2:+f.elements.m2.value||0,wert:+f.elements.wert.value||0,
    stage:f.elements.stage.value,wahrsch:+f.elements.wahrsch.value||0,next_action:val(f,"next_action"),next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,
-   verlust:f.elements.verlust.value,verlust_notiz:val(f,"verlust_notiz")};
+   verlust:f.elements.verlust.value,verlust_notiz:val(f,"verlust_notiz"),kanal:d?d.kanal||"":""};
   if(!o.kunde){toast("⚠ Bitte zuerst einen Kunden anlegen");return}
   let warn="";
   if(!["Gewonnen","Verloren"].includes(o.stage)&&(!o.next_action||!o.next_date)){if(regelSperrt("next_action")){toast("⚠ Jede aktive Chance braucht eine nächste Aktion mit Datum");return}warn=" – ⚠ ohne nächste Aktion"}
@@ -987,10 +1005,49 @@ function projectMatches(v){const out=[];for(const p of V.projekte){const why=[];
   if(v.plz&&v.plz==p.plz){why.push("gleiche PLZ");sc+=1}
   if(sc>=2&&!(why.length==1&&why[0]=="gleiche PLZ"))out.push({p,why,sc})}   /* PLZ allein reicht nicht */
  return out.sort((a,b)=>b.sc-a.sc).slice(0,3)}
+/* ---- Anfrage-Aufnahme: Kanal, Text auslesen, Anwendung → Produktwelt → Produkt ---- */
+function parseAnfrage(t){const o={};const line=k=>{const m=t.match(new RegExp("^\\s*(?:"+k+")\\s*[:\\-]\\s*(.+)$","im"));return m?m[1].trim():""};
+ const mail=t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/);if(mail)o.mail=mail[0];
+ const tel=line("Tel(?:efon)?|Telefonnummer|Mobil|Handy|Phone")||(t.match(/(?:\+|00)\d[\d \/()-]{7,}\d/)||[])[0]||"";if(tel)o.tel=tel.replace(/[^\d+ \/()-]/g,"").trim();
+ const name=line("Name|Ihr Name|Vor- und Nachname|Kontakt(?:person)?|Ansprechpartner");const vn=line("Vorname"),nn=line("Nachname");
+ o.kontakt=name||[vn,nn].filter(Boolean).join(" ");o.firma=line("Firma|Unternehmen|Company")||o.kontakt;
+ const plz=t.match(/\b(\d{4,5})\s+([A-ZÄÖÜ][A-Za-zÄÖÜäöüß.\- ]{1,40})/);if(plz){o.plz=plz[1];o.ort=plz[2].split(/\s{2,}|\n/)[0].trim()}
+ const adr=line("Adresse|Straße|Strasse|Projektadresse|Bauvorhaben");if(adr)o.adresse=adr.replace(/\b\d{4,5}\s.*$/,"").replace(/,\s*$/,"");
+ const m2=t.match(/(\d+(?:[.,]\d+)?)\s*(?:m²|m2|qm|quadratmeter)/i);if(m2)o.m2=parseFloat(m2[1].replace(",","."));
+ const lc=t.toLowerCase();o.anwendung=/fassade|verschalung|schalung/.test(lc)?"Fassade":/terrasse|deck/.test(lc)?"Terrasse":/dach|vordach|carport/.test(lc)?"Dach":/innen|wand|decke|boden|parkett/.test(lc)?"Innenbereich":"";
+ const kw=[["kebony","KKDC"],["accoya","KADC"],["lärche","KHLDC"],["fichte","KHFDCH"]];const col=FARBEN.find(([,n])=>lc.includes(n.toLowerCase()));
+ if(col)o.produkt=(lc.includes("lärche")?"KVL-":"KVF-")+col[0];else{const h=kw.find(([w])=>lc.includes(w));if(h)o.produkt=h[1]}
+ return o}
+function intakeWire(f){
+ const kb=f.querySelector("[data-kanal]");kb.querySelectorAll("[data-k2]").forEach(b=>b.onclick=()=>{f.elements.kanal.value=b.dataset.k2;kb.querySelectorAll("[data-k2]").forEach(x=>x.classList.toggle("p",x==b));
+  f.querySelector("[data-paste]").style.display=["E-Mail","Kontaktformular","Onlineshop"].includes(b.dataset.k2)?"":"none";
+  if(b.dataset.k2=="Onlineshop"&&!f.elements.quelle.value){const q=f.querySelector('[data-q="Internet / Website"]');if(q)q.click()}});
+ const anw=f.querySelector("[data-anw]"),wb=f.querySelector("[data-welt]"),pb=f.querySelector("[data-prods]");let welt="";
+ const showProds=()=>{const a=f.elements.anwendung.value;const ok=zuordnung(a);const frei=!ok.length;
+  const ws=WELTEN.map(w=>({...w,produkte:w.produkte.filter(([c])=>frei||ok.includes(c))})).filter(w=>w.produkte.length);
+  if(!a){wb.innerHTML="";pb.innerHTML="";return}
+  if(welt&&!ws.some(w=>w.k==welt))welt="";
+  wb.innerHTML=`${frei&&a!="Sonstiges"?`<p class="note" style="margin:4px 0">Für „${esc(a)}“ sind noch keine Produkte festgelegt – es wird alles angezeigt (Einstellungen → Produkte je Anwendung).</p>`:""}<div class="note" style="margin:6px 0 4px">Produktwelt</div><div class="tools" style="margin:0">${ws.map(w=>`<button type="button" class="btn s ${w.k==welt?"p":""}" data-w="${w.k}">${esc(w.name)}</button>`).join("")}</div>`;
+  const w=ws.find(x=>x.k==welt);
+  pb.innerHTML=w?`<div class="note" style="margin:8px 0 4px">Produkt</div><div class="team" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${w.produkte.map(([c,n])=>`<button type="button" class="btn s ${f.elements.produkt.value==n?"p":""}" data-pr="${c}" style="display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;min-height:52px;flex-wrap:nowrap">${bildTag(c,36,36)}<span style="flex:1">${esc(n)}</span></button>`).join("")}</div>`:"";
+  wb.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{welt=welt==b.dataset.w?"":b.dataset.w;showProds()});
+  pb.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>{f.elements.produkt.value=prodName(b.dataset.pr);showProds()})};
+ const setA=a=>{f.elements.anwendung.value=a;anw.querySelectorAll("[data-a]").forEach(x=>x.classList.toggle("p",x.dataset.a==a));showProds()};
+ anw.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>setA(f.elements.anwendung.value==b.dataset.a?"":b.dataset.a));
+ f.querySelector("[data-parse]").onclick=()=>{const o=parseAnfrage(f.elements.rohtext.value);const got=[];
+  const put=(n,v,l)=>{if(v&&!f.elements[n].value){f.elements[n].value=v;got.push(l);f.elements[n].dispatchEvent(new Event("input",{bubbles:true}))}};
+  put("firma",o.firma,"Name");put("kontakt",o.kontakt&&o.kontakt!=o.firma?o.kontakt:"","Ansprechpartner");put("tel",o.tel,"Telefon");put("mail",o.mail,"E-Mail");
+  put("padresse",o.adresse,"Adresse");put("pplz",o.plz,"PLZ");put("port",o.ort,"Ort");if(o.m2)put("m2",o.m2,"Fläche");
+  if(o.anwendung&&!f.elements.anwendung.value){setA(o.anwendung);got.push("Anwendung "+o.anwendung)}
+  if(o.produkt&&!f.elements.produkt.value){welt=WELTEN.find(w=>w.produkte.some(([c])=>c==o.produkt))?.k||"";f.elements.produkt.value=prodName(o.produkt);showProds();got.push("Produkt")}
+  f.querySelector("[data-parsed]").innerHTML=got.length?"✓ Übernommen: "+got.join(", ")+" – bitte kurz prüfen.":"Nichts Eindeutiges gefunden – bitte von Hand ausfüllen."}}
 function pitch(){const me=ME?ME.name:"Denise Havla";
  openDlg(`<h2>⚡ 40-Sekunden-Pitch</h2><p class="note" style="margin-top:-8px">Schnellerfassung beim Erstanruf – nur ausfüllen, was du weißt. Rest später ergänzen.</p>
- <input type="hidden" name="kid"><input type="hidden" name="pid">
- <div class="note" style="margin:6px 0">Wer ruft an?</div><div class="f">
+ <input type="hidden" name="kid"><input type="hidden" name="pid"><input type="hidden" name="kanal" value="Telefon">
+ <div class="note" style="margin:6px 0">Wie kam die Anfrage?</div><div class="tools" style="margin:0 0 8px" data-kanal>${["Telefon","E-Mail","Kontaktformular","Onlineshop","Persönlich"].map(k=>`<button type="button" class="btn s ${k=="Telefon"?"p":""}" data-k2="${k}">${{Telefon:"📞 ",["E-Mail"]:"✉️ ",Kontaktformular:"🌐 ",Onlineshop:"🛒 ",Persönlich:"🤝 "}[k]}${k}</button>`).join("")}</div>
+ <div data-paste style="display:none"><label class="note" style="display:grid;gap:4px">E-Mail / Formular hier einfügen – das System liest Name, Telefon, E-Mail, PLZ, Fläche und Anwendung heraus<textarea name="rohtext" rows="4" placeholder="Text der Anfrage einfügen …"></textarea></label>
+  <button type="button" class="btn s p" data-parse style="margin:6px 0 4px">Daten übernehmen</button><div class="note" data-parsed></div></div>
+ <div class="note" style="margin:6px 0">Wer fragt an?</div><div class="f">
  <label class="w">Name / Firma<input name="firma" required autocomplete="off" placeholder="z. B. Zimmerei Huber"></label><div class="w" id="dups"></div>
  <label>Ansprechpartner<input name="kontakt"></label><label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}">${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
  <label>Telefon<input name="tel" type="tel"></label><label>E-Mail<input name="mail" type="email"></label></div>
@@ -998,8 +1055,10 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <label class="w">Projektname<input name="pname" placeholder="z. B. EFH Mondsee"></label>
  <label class="w">Projektadresse<input name="padresse"></label><label>PLZ<input name="pplz" inputmode="numeric"></label><label>Ort<input name="port"></label>
  <label>Bauherr<input name="pbauherr"></label><label>Architekt<input name="parchitekt"></label><div class="w" id="pmatch"></div>
- <label>Anwendung<select name="anwendung"><option value="">–</option>${ANWENDUNG.map(v=>`<option>${v}</option>`).join("")}</select></label>
- <label>Produkt / Holz<input name="produkt" list="prodlist2"><datalist id="prodlist2">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
+ </div><div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Was wird benötigt?</div><div class="f">
+ <input type="hidden" name="anwendung"><div class="w"><div class="tools" style="margin:0" data-anw>${ANWENDUNG.map(a=>`<button type="button" class="btn ${a=="Sonstiges"?"s":""}" data-a="${a}">${{Fassade:"🏠 ",Terrasse:"🪵 ",Dach:"🏚️ ",Innenbereich:"🛋️ ",Sonstiges:""}[a]||""}${a}</button>`).join("")}</div></div>
+ <div class="w" data-welt></div><div class="w" data-prods></div>
+ <label class="w">Produkt / Holz<input name="produkt" list="prodlist2" placeholder="wird durch Auswahl gesetzt – oder frei eingeben"><datalist id="prodlist2">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
  <label>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label>Lieferwunsch<input name="lieferwunsch" type="date"></label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
  <label class="w">Notiz<textarea name="notiz" rows="2"></textarea></label>
@@ -1015,14 +1074,15 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:"AT",bauherr:g("pbauherr"),architekt:g("parchitekt"),phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:"",lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:"",produkt:g("produkt"),profil:"",masse:""});
    const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
-   const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name});
+   const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name,kanal:f.elements.kanal.value});
+   if(g("rohtext")||g("notiz"))await saveRec("verlauf",{firma:FIRMA,deal:did,kunde:id,art:f.elements.kanal.value=="Telefon"?"Anruf":f.elements.kanal.value=="Persönlich"?"Termin":"E-Mail",ergebnis:"Anfrage ("+f.elements.kanal.value+")",notiz:[g("notiz"),g("rohtext")].filter(Boolean).join("\n\n— Originaltext —\n"),wer:me,datum:today()});
    const ueb=f.elements.uebergabe.checked&&f.elements.betreuer.value!=me;
    await saveRec("aufgaben",ueb?{firma:FIRMA,t:"Übergabe: "+titel+" ("+g("firma")+") – "+f.elements.next.value+(g("notiz")?" – "+g("notiz"):""),wer:f.elements.betreuer.value,von:me,bis:f.elements.next_date.value,done:false,typ:"Übergabe",ergebnis:"",deal:did}
     :{firma:FIRMA,t:f.elements.next.value+" – "+g("firma"),wer:me,bis:f.elements.next_date.value,done:false,deal:did});
    if(src._todo)await saveRec("aufgaben",{firma:FIRMA,t:"Empfehler „"+src._todo+"“ als Kontakt vervollständigen (Anfrage "+g("firma")+")",wer:me,bis:addDays(today(),7),done:false});
    if(!SERVER)save();await reload();render();toast("Pitch gespeichert: Kontakt, "+(proj?"Bauvorhaben, ":"")+"Chance und Aufgabe angelegt")
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- const f=dlg.querySelector("form");dupWatch();srcWire(f);
+ const f=dlg.querySelector("form");dupWatch();srcWire(f);intakeWire(f);
  const pm=f.querySelector("#pmatch");
  const run=()=>{if(+f.elements.pid.value)return;const v={name:val(f,"pname"),adresse:val(f,"padresse"),plz:val(f,"pplz"),bauherr:val(f,"pbauherr"),architekt:val(f,"parchitekt"),flaeche:+f.elements.m2.value||0};
   const hits=projectMatches(v);const hitIds=new Set(hits.map(h=>h.p.id));
