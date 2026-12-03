@@ -37,7 +37,7 @@ jobs:
           # Leerzeichen/Zeilenumbrueche am Anfang und Ende entfernen
           export LFTP_PASSWORD="$(printf '%s' "$RAW_PW" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
           echo "Passwort-Laenge: ${#LFTP_PASSWORD} Zeichen"
-          CMDS="set net:max-retries 1; set net:timeout 20; mkdir -p -f \"$MW_PATH\"; mirror --reverse --verbose --only-newer --no-perms ./public \"$MW_PATH\"; bye"
+          CMDS="set net:max-retries 1; set net:timeout 20; mkdir -p -f \"$MW_PATH\"; mirror --reverse --delete --exclude-glob data/ --verbose --only-newer --no-perms ./public \"$MW_PATH\"; bye"
           echo "== Versuch 1: SFTP =="
           if lftp --env-password -u "$MW_USER" -e "set sftp:auto-confirm yes; $CMDS" "sftp://$MW_HOST"; then echo "Upload per SFTP erfolgreich"; exit 0; fi
           echo "== Versuch 2: FTP mit Verschluesselung =="

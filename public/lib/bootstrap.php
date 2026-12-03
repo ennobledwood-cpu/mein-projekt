@@ -54,7 +54,8 @@ function force_https(): void
 function data_dir(): string
 {
     $candidates = [
-        dirname(__DIR__, 3) . '/files/erp-data', // Mittwald: /home/www/pXXXX/files/erp-data (nicht oeffentlich)
+        // Mittwald: /home/www/pXXXX/files/<ordner>-data (nicht oeffentlich). Test (/erp-test) und Echtbetrieb (/erp) bleiben getrennt.
+        dirname(__DIR__, 3) . '/files/' . basename(dirname(__DIR__)) . '-data',
         dirname(__DIR__) . '/data',              // Ausweichweg, per .htaccess gesperrt
     ];
     foreach ($candidates as $dir) {

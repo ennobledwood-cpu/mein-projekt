@@ -1,0 +1,46 @@
+name: Testversion auf Mittwald (erp-test)
+
+on:
+  push:
+    branches: [entwicklung]
+    paths: ["public/**", ".github/workflows/deploy-mittwald.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-mittwald-test
+  cancel-in-progress: false
+
+env:
+  MW_HOST: p717723.webspaceconfig.de
+  MW_USER: p717723
+  MW_PATH: /html/erp-test
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zugangsdaten prüfen
+        env:
+          P: ${{ secrets.MITTWALD_PASSWORD }}
+        run: |
+          if [ -z "$P" ]; then echo "::error::Secret MITTWALD_PASSWORD fehlt (GitHub > Settings > Secrets and variables > Actions)"; exit 1; fi
+
+      - name: lftp installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Dateien hochladen (SFTP, sonst FTP)
+        env:
+          RAW_PW: ${{ secrets.MITTWALD_PASSWORD }}
+        run: |
+          # Leerzeichen/Zeilenumbrueche am Anfang und Ende entfernen
+          export LFTP_PASSWORD="$(printf '%s' "$RAW_PW" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          echo "Passwort-Laenge: ${#LFTP_PASSWORD} Zeichen"
+          CMDS="set net:max-retries 1; set net:timeout 20; mkdir -p -f \"$MW_PATH\"; mirror --reverse --delete --exclude-glob data/ --verbose --only-newer --no-perms ./public \"$MW_PATH\"; bye"
+          echo "== Versuch 1: SFTP =="
+          if lftp --env-password -u "$MW_USER" -e "set sftp:auto-confirm yes; $CMDS" "sftp://$MW_HOST"; then echo "Upload per SFTP erfolgreich"; exit 0; fi
+          echo "== Versuch 2: FTP mit Verschluesselung =="
+          if lftp --env-password -u "$MW_USER" -e "set ftp:ssl-force true; set ssl:verify-certificate no; $CMDS" "ftp://$MW_HOST"; then echo "Upload per FTPS erfolgreich"; exit 0; fi
+          echo "::error::Anmeldung bei Mittwald fehlgeschlagen. Bitte FTP/SSH-Passwort im Agenturlogin pruefen bzw. neu setzen und in GitHub (MITTWALD_PASSWORD) aktualisieren."
+          exit 1
