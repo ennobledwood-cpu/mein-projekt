@@ -82,6 +82,7 @@ function schema(): array
             'deal' => ['deal_id', 'o', false, 'deals'], 'von' => ['von', 's', false, 120],
             'typ' => ['typ', 'e', false, ['', 'Übergabe', 'Delegiert']], 'ergebnis' => ['ergebnis', 's', false, 2000],
             'kat' => ['kat', 'e', false, ['', 'job', 'intern']],
+            'kunde' => ['kunde_id', 'o', false, 'kunden'], 'projekt' => ['projekt_id', 'o', false, 'projekte'], 'notiz' => ['notiz', 's', false, 3000],
         ],
         'verlauf' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -140,6 +141,10 @@ function ensure_schema(): void
         migrate_v12($pdo);
         $v = 12;
     }
+    if ($v === 12) {
+        migrate_v13($pdo);
+        $v = 13;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -173,6 +178,21 @@ function ensure_schema(): void
     migrate_v10($pdo);
     migrate_v11($pdo);
     migrate_v12($pdo);
+    migrate_v13($pdo);
+}
+
+/** v13: Aufgaben mit Kunde und Bauvorhaben verknüpfen, Notiz */
+function migrate_v13(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(aufgaben)')->fetchAll(), 'name');
+    foreach ([['kunde_id', 'INTEGER'], ['projekt_id', 'INTEGER'], ['notiz', 'TEXT']] as [$c, $d]) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE aufgaben ADD COLUMN $c $d");
+        }
+    }
+    $pdo->exec('PRAGMA user_version = 13');
+    $pdo->commit();
 }
 
 /** v12: Eingangskanal der Anfrage (Telefon, E-Mail, Kontaktformular, Onlineshop, persönlich) */
@@ -427,6 +447,7 @@ function load_all(bool $gf = false): array
     $out['aufgaben'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
         'deal' => (int)($r['deal_id'] ?? 0), 'von' => $r['von'] ?? '', 'typ' => $r['typ'] ?? '', 'ergebnis' => $r['ergebnis'] ?? '', 'kat' => ($r['kat'] ?? '') === 'intern' ? 'intern' : 'job',
+        'kunde' => (int)($r['kunde_id'] ?? 0), 'projekt' => (int)($r['projekt_id'] ?? 0), 'notiz' => $r['notiz'] ?? '',
     ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
     $out['verlauf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
