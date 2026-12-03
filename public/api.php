@@ -51,6 +51,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'settings') {
         out(load_settings() ?? new stdClass());
     }
+    if ($a === 'plz') {
+        out(['orte' => plz_orte((string)($_GET['land'] ?? 'AT'), (string)($_GET['plz'] ?? ''))]);
+    }
+    if ($a === 'plz_stand') {
+        out(plz_stand());
+    }
     if ($a === 'file') {
         send_file((int)($_GET['id'] ?? 0));
     }
@@ -141,6 +147,11 @@ try {
                 (int)$in['staerke'], $ek, 'manuell', $uid);
             audit($uid, 'preis_save', 'Entwurf ' . $e['nr']);
             out(['ok' => true, 'entwurf' => (int)$e['nr']]);
+        case 'plz_import':
+            if (!$gf) {
+                out(['error' => 'Nur die Geschäftsführung darf das PLZ-Verzeichnis ändern.'], 403);
+            }
+            out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid));
         default:

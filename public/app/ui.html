@@ -408,7 +408,7 @@ const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
 
 R.einstellungen=function(){
- const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"]];
+ const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"],["plz","PLZ-Verzeichnis"]];
  const ro=!canAdmin();
  let body="";
  if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
@@ -420,6 +420,11 @@ R.einstellungen=function(){
   <p class="note">Marken und Labels (z. B. ENNOFLOOR, I Love Briketts) darf jede freigegebene Firma verkaufen. Die Rechnung stellt immer die Firma, in der der Vorgang angelegt ist – die Marke bestimmt nie den Verkäufer (ARCH-07).</p>`;
  if(stab=="hersteller")body=`<div class="card"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Notiz</th></tr></thead><tbody>${S.hersteller.map(h=>`<tr ${ro?"":`class="c" data-sedit="hersteller" data-id="${h.id}"`}><td><b>${esc(h.name)}</b></td><td>${esc(h.typ)}</td><td class="note">${esc(h.notiz)}</td></tr>`).join("")}</tbody></table></div>
   <p class="note">Hersteller und Lieferanten sind getrennt von Marke und Verkaufsgesellschaft (ARCH-02).</p>`;
+ if(stab=="plz"){if(SERVER&&!PLZ_STAND){api("plz_stand").then(r=>{PLZ_STAND=r;render()}).catch(()=>{});}
+  body=`<div class="card"><h2>PLZ-Verzeichnis</h2><p class="note" style="margin-top:-6px">Damit füllt die Eingabe der PLZ den Ort automatisch aus. Ohne Verzeichnis lernt das System aus bereits eingetragenen Adressen.</p>
+  <table class="stack"><thead><tr><th>Land</th><th class="num">Einträge</th></tr></thead><tbody>${LAENDER.slice(0,4).map(([c,n])=>`<tr><td>${n}</td><td class="num">${PLZ_STAND&&PLZ_STAND[c]?num(PLZ_STAND[c]):'<span class="note">noch keine – nur Gelerntes</span>'}</td></tr>`).join("")}</tbody></table>
+  ${ro||!SERVER?"":`<div class="f" style="margin-top:12px"><label>Land<select id="plzLand">${landOpts("AT")}</select></label><label class="btn" style="cursor:pointer;display:inline-flex;align-self:end">CSV-Datei wählen …<input type="file" id="plzFile" accept=".csv,.txt,text/csv,text/plain" hidden></label></div>
+  <p class="note">Österreich: offizielles PLZ-Verzeichnis von post.at herunterladen, in Excel öffnen und als „CSV (Trennzeichen-getrennt)“ speichern. Die Datei braucht die Spalten <b>PLZ</b> und <b>Ort</b> (Kopfzeile wird erkannt). Ein neuer Import ersetzt die Liste des Landes.</p>`}</div>`}
  if(stab=="produktion")body=`<div class="card"><div class="f"><label>Produktionskapazität (m² pro Monat)<input type="number" min="0" step="100" data-kap="m2_monat" value="${KAP().m2_monat}" ${ro?"disabled":""}></label>
   <label>Standard-Lieferzeit Projektgeschäft (Wochen)<input type="number" min="1" max="30" data-kap="vorlauf" value="${KAP().vorlauf}" ${ro?"disabled":""}></label></div>
   <p class="note">= ${num(proWoche())} m² pro Woche. Daraus berechnet das System unter „Produktion & Auslastung“ die freien m² je Woche und schlägt im Angebot die früheste mögliche Lieferwoche vor.</p></div>`;
@@ -440,7 +445,7 @@ R.einstellungen=function(){
   <div class="card"><h2>Wer hat diese Rolle?</h2><p>${Object.entries(S.team).filter(([,t])=>t.roles.includes(srole)).map(([n])=>esc(n)).join(", ")||'<span class="note">Niemand</span>'}</p><a href="#team" class="note">Rollen pro Person im Bereich Team vergeben →</a></div>
   <p class="note">Rollen sind kombinierbar – eine Person bekommt die Summe ihrer Rollen. Im Echtbetrieb prüft der Server jede Anfrage, nicht nur die Oberfläche (SEC-04).</p>`}
  return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
-  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln","zuordnung","produktion"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
+  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln","zuordnung","produktion","plz"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
 
 /* ---- Priorität (Lieferwunsch in ≤ 12 Wochen), Entscheidungs-Erinnerung, GF-Übersicht ---- */
 const PRIO_TAGE=84,NICHT_GRENZE=3;
@@ -528,6 +533,24 @@ function musterHint(pid,ohne){const ms=musterBei(pid,ohne);if(!ms.length)return 
  <div style="margin-top:6px">💬 <i>„Die Muster liegen bereits ${[...new Set(ms.map(m=>/Architekt/.test(kunde(m.kunde)?.rolle||"")?"beim Architekten":/Privat|Bauherr/.test(kunde(m.kunde)?.rolle||"")?"beim Bauherrn":"bei "+kn(m.kunde)))].join(" und ")} – wir können Ihnen gerne direkt ein Angebot machen.“</i></div></div>`}
 function ausschreibung(pid){const t=addDays(today(),-45);const ds=V.deals.filter(d=>d.projekt==pid&&(d.created||"").slice(0,10)>=t&&HANDWERK.includes(kunde(d.kunde)?.rolle||""));
  return [...new Set(ds.map(d=>d.kunde))].length}
+/* ---- Schätzwert eines Bauvorhabens: m² × Verkaufspreis des günstigsten gewählten Produkts (Standardbreite 140/145 mm) ---- */
+let SCHAETZ=null,SCHAETZ_LADE=false;
+const HOLZARTEN=[["Kebony Character","Kebony Character"],["Kebony Clear","Kebony Clear"],["Kebony","Kebony"],["Accoya","Accoya"],["Lärche","Lärche"],["Laerche","Lärche"],["Fichte","Fichte"]];
+function schaetzwert(p){if(!SERVER)return null;if(!SCHAETZ){if(!SCHAETZ_LADE){SCHAETZ_LADE=true;api("verkaufsliste&gruppe=Privat").then(r=>{SCHAETZ=r;render()}).catch(()=>{})}return {lade:true}}
+ if(!SCHAETZ.liste)return {fehlt:"Noch keine freigegebene Preisliste"};
+ const ds=D.deals.filter(d=>d.projekt==p.id);const qm=p.flaeche||Math.max(0,...ds.map(d=>d.m2||0));if(!qm)return {fehlt:"Fläche fehlt"};
+ const prods=[...new Set([p.produkt,...ds.map(d=>d.produkt)].filter(Boolean).flatMap(x=>x.split(/\s*,\s*/)).filter(Boolean))];if(!prods.length)return {fehlt:"Produkt fehlt"};
+ const st=qm<50?0:qm<100?1:qm<200?2:qm<300?3:qm<500?4:5;let best=null;
+ for(const name of prods){const h=(HOLZARTEN.find(([w])=>name.toLowerCase().includes(w.toLowerCase()))||[])[1];if(!h)continue;const ausf=/karbon|charr/i.test(name)?"karbonisiert":"gebürstet + Öl";
+  const rows=SCHAETZ.zeilen.filter(z=>(z.holz==h||z.holz.startsWith(h+" ")||h.startsWith(z.holz))&&z.ausfuehrung==ausf&&z.vk.length);if(!rows.length)continue;
+  const std=rows.filter(z=>[140,145].includes(z.breite));const pool=std.length?std:rows.sort((a,b)=>Math.abs(a.breite-142)-Math.abs(b.breite-142));
+  for(const z of pool){const vk=z.vk[st];if(!best||vk<best.vk)best={vk,name,z}}}
+ if(!best)return {fehlt:"Für die gewählten Produkte gibt es noch keinen Preis"};
+ return {wert:Math.round(best.vk*qm/10)*10,qm,vk:best.vk,name:best.name,z:best.z,stufe:SCHAETZ.stufen[st],nr:SCHAETZ.liste.nr,anzahl:prods.length}}
+function schaetzHtml(p){const s=schaetzwert(p);if(!s)return "";if(s.lade)return '<p class="note">Schätzwert wird berechnet …</p>';
+ if(s.fehlt)return `<div class="note">Schätzwert: – <span class="note">(${esc(s.fehlt)})</span></div>`;
+ return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:12px"><span class="note">Schätzwert</span><b>≈ ${eur(s.wert)}</b></div>
+ <div class="note">${num(s.qm)} m² × ${eur(s.vk)}/m² · Basis: ${esc(s.name)}, ${s.z.breite} mm${s.anzahl>1?" (günstigstes der "+s.anzahl+" gewählten Produkte)":""} · Staffel ${esc(s.stufe)} · Privatpreis laut Preisliste Nr. ${s.nr}. Grobe Schätzung – genau wird es im Angebot.</div></div>`}
 R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe","Kein Bauvorhaben gewählt")+'<a class="btn" href="#projekte">← Bauvorhaben</a>';
  const ds=V.deals.filter(d=>d.projekt==p.id).sort((a,b)=>(a.created||"").localeCompare(b.created||""));const ms=V.muster.filter(m=>m.projekt==p.id);
  const os=V.auftraege.filter(o=>o.projekt==p.id);const vs=D.verlauf.filter(v=>ds.some(d=>d.id==v.deal)).slice().reverse();
@@ -538,7 +561,7 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
  (aus>=2?`<div class="card" style="border-left:6px solid var(--pink)"><b>Ausschreibung läuft vermutlich:</b> ${aus} Handwerker haben in den letzten 45 Tagen angefragt. Keine zusätzlichen Muster nötig – Angebot auf Basis der Projektdaten erstellen.</div>`:"")+
  (ms.length?`<div class="card">${musterHint(p.id,0)}</div>`:"")+
  `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
-  ${row("Gewähltes Produkt",esc(p.produkt||""))}${row("Profil",esc(p.profil||""))}${row("Breite × Stärke",p.masse?esc(p.masse)+" mm":"")}${row("Fläche",p.flaeche?num(p.flaeche)+" m²":"")}
+  ${row("Gewähltes Produkt",esc(p.produkt||""))}${row("Profil",esc(p.profil||""))}${row("Breite × Stärke",p.masse?esc(p.masse)+" mm":"")}${row("Fläche",p.flaeche?num(p.flaeche)+" m²":"")}${schaetzHtml(p)}
   ${row("Entscheidung erwartet",p.entscheidung?fdate(p.entscheidung):"")}${row("Lieferwunsch",p.lieferwunsch?fdate(p.lieferwunsch):"")}${row("Fachberater",esc(p.fachberater||""))}
   ${p.notiz?`<p style="white-space:pre-wrap;margin-top:10px">${esc(p.notiz)}</p>`:""}
   ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
@@ -628,6 +651,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[dat
  else if(b.dataset.snew){editSetting(b.dataset.snew,null)}
  else if(b.hasAttribute("data-sreset")){S.rollen[srole]=structuredClone(ROLE_DEFAULTS[srole]||{});saveS("Rolle zurückgesetzt")}
  else if(b.dataset.tedit){editTeam(b.dataset.tedit)}});
+document.addEventListener("change",async e=>{if(e.target.id!="plzFile")return;const file=e.target.files[0];if(!file)return;
+ const buf=await file.arrayBuffer();let txt=new TextDecoder("utf-8").decode(buf);if(txt.includes("\ufffd"))txt=new TextDecoder("windows-1252").decode(buf);
+ try{const r=await api("plz_import&land="+document.getElementById("plzLand").value,txt);PLZ_STAND=null;for(const k in PLZ_CACHE)delete PLZ_CACHE[k];render();toast(`${num(r.eintraege)} PLZ für ${r.land} importiert`)}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset||!c.dataset.kap)return;S.kapazitaet={...KAP(),[c.dataset.kap]:Math.max(0,+c.value||0)};saveS("Kapazität gespeichert")});
 document.addEventListener("change",e=>{const c=e.target;if(c.dataset.alle===undefined)return;S.alleRollen=c.checked;saveS(c.checked?"Alle haben vorläufig alle Rollen":"Rollen gelten jetzt je Person")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.zu)return;const[a,code]=c.dataset.zu.split("|");S.zuordnung=S.zuordnung||{};
@@ -732,6 +758,7 @@ function showFam(code){const f=famBy(code);const vs=varsFor(f);const gf=KAT.gf;
  ${vs.length?`<div class="scroll"><table><thead><tr><th>Seiten</th><th>Profil</th><th>B × H mm</th><th>SKU (Beispiel)</th>${gf?'<th class="num">EK €/lfm</th><th class="num">EK €/m²</th>':""}</tr></thead><tbody>${vs.map(v=>`<tr><td>${v.seite}</td><td>${v.profil}</td><td>${mm(v)}</td><td class="note">${esc(f.code+"-"+v.seite+"-"+v.profil+"-"+v.breite+"-"+v.staerke+"-"+(f.laengen[1]||f.laengen[0]))}</td>${gf?`<td class="num">${v.ek_lfm.toFixed(2).replace(".",",")}</td><td class="num">${(v.ek_lfm/(v.breite/1000)).toFixed(2).replace(".",",")}</td>`:""}</tr>`).join("")}</tbody></table></div>`:'<p>Für dieses Produkt liegt noch keine Preisliste vor – nicht kalkulierbar und nicht freigeschaltet (PRICE-06).</p>'}
  <div class="act"><button class="btn" value="x">Schließen</button>${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">Im Kalkulator öffnen</button>`:""}</div>`,()=>{})}
 
+let PLZ_STAND=null;
 let ptab="vk",PL={vk:null,vkKey:"",det:null,detId:0,listen:null,sel:0},vkG="Privat",vkProv=0,vkSk=false;
 const e2=n=>n==null?"–":n.toFixed(2).replace(".",",");
 async function plLoad(force){if(!SERVER)return;try{
@@ -1089,10 +1116,16 @@ function kontaktTreffer(q){const ts=nrm(q).split(/[\s,]+/).filter(Boolean),dq=zi
 const kontaktDeals=id=>D.deals.filter(d=>d.kunde==id);
 const kontaktProj=id=>[...new Set(kontaktDeals(id).map(d=>d.projekt).filter(Boolean))].map(projekt).filter(Boolean);
 const istPartner=id=>D.kf.some(r=>r.kunde==id&&r.typ=="Partner");
+/** Beteiligung eines Kontakts: Anfragen als Anfragender oder als Bauherr/Architekt/Handwerker am Bauvorhaben */
+const projBeteiligt=(p,id)=>p&&(p.bauherr_id==id||p.architekt_id==id||p.handwerker_id==id);
+function kStats(id){const ds=D.deals.filter(d=>d.kunde==id||projBeteiligt(d.projekt?projekt(d.projekt):null,id));
+ const ps=new Set([...D.projekte.filter(p=>projBeteiligt(p,id)).map(p=>p.id),...ds.map(d=>d.projekt).filter(Boolean)]);
+ const lauf=[...ps].map(projekt).filter(p=>p&&D.deals.some(d=>d.projekt==p.id&&(AKTIV.includes(d.stage)||d.stage=="Verschoben")));
+ return {anfragen:ds.length,laufend:lauf,gewonnen:ds.filter(d=>d.stage=="Gewonnen").length}}
 const empfZahl=id=>D.deals.filter(d=>d.empfehler==id).length;
 function kontaktZeile(k){const ps=kontaktProj(k.id),ad=kontaktDeals(k.id).filter(d=>AKTIV.includes(d.stage)).sort((a,b)=>(b.id-a.id))[0];const ez=empfZahl(k.id);
  return `<b>${esc(k.firma)}</b>${k.kontakt?" · "+esc(k.kontakt):""}${istPartner(k.id)?' <span class="tag ok">Partner</span>':""}${ez?` <span class="tag">⭐ ${ez} Empfehlung${ez>1?"en":""}</span>`:""}<div class="note">${[k.rolle,k.ort,k.tel].filter(Boolean).map(esc).join(" · ")||"keine weiteren Angaben"}</div>
- ${ps.length?`<div class="note">🏠 ${ps.slice(0,2).map(p=>esc(p.name)).join(", ")}${ps.length>2?` +${ps.length-2}`:""}</div>`:""}${ad?`<div class="note">💼 ${esc(ad.stage)} · ${esc((ad.betreuer||"").split(" ")[0])}${ad.next_date?" · nächste Aktion "+fdate(ad.next_date):""}</div>`:""}`}
+ ${ps.length?`<div class="note">🏠 ${ps.slice(0,2).map(p=>esc(p.name)).join(", ")}${ps.length>2?` +${ps.length-2}`:""}</div>`:""}${(st=>st.anfragen?`<div class="note"><b>${st.anfragen}× angefragt · ${st.laufend.length} laufend · ${st.gewonnen} gewonnen</b></div>`:"")(kStats(k.id))}${ad?`<div class="note">💼 ${esc(ad.stage)} · ${esc((ad.betreuer||"").split(" ")[0])}${ad.next_date?" · nächste Aktion "+fdate(ad.next_date):""}</div>`:""}`}
 /** Kontaktfeld überall gleich. c={name, val, merk (nur vormerken erlaubt), label} */
 function kpHtml(c){c=c||{};const n=c.name||"tkunde";return `<div class="w" data-kp="${n}"${c.hide?' style="display:none"':""}><label>${c.label||"Kontakt"} <span class="note">– Name, Firma, Ort oder Telefon</span><input data-kpq autocomplete="off" placeholder="${c.ph||"z. B. Huber David"}"></label>
  <input type="hidden" name="${n}" value="${c.val||""}">${c.merk?`<input type="hidden" name="${c.mn||"kname"}" value="${esc(c.mval||"")}">${c.mt===false?"":`<input type="hidden" name="${c.mt||"ktel"}">`}`:""}<div data-kpout></div></div>`}
@@ -1100,10 +1133,11 @@ function kpHtml(c){c=c||{};const n=c.name||"tkunde";return `<div class="w" data-
 function kpWire(root,c){c=c||{};const n=c.name||"tkunde";const box=root&&root.querySelector(`[data-kp="${n}"]`);if(!box)return;
  const q=box.querySelector("[data-kpq]"),out=box.querySelector("[data-kpout]"),idEl=box.querySelector(`[name="${n}"]`),knEl=c.merk?box.querySelector(`[name="${c.mn||"kname"}"]`):null,ktEl=c.merk&&c.mt!==false?box.querySelector(`[name="${c.mt||"ktel"}"]`):null;let neu=false;
  const projSel=c.proj?root.querySelector(c.proj):null,dealSel=c.deal?root.querySelector(c.deal):null;
+ const web=x=>c.web?`<a class="btn s" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(c.web(x))}">🔎 Im Web suchen</a>`:"";
  const draw=()=>{const id=+idEl.value,kname=knEl?knEl.value:"";
   if(id&&kunde(id)){const k=kunde(id);q.closest("label").style.display="none";
    out.innerHTML=`<div class="note" style="margin-bottom:4px">${c.label||"Kontakt"}</div><div class="kpsel ok"><span>✓ <b>verlinkt:</b> ${kontaktZeile(k)}</span><span style="display:flex;gap:6px;align-items:flex-start">${k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}${c.fix?"":`<button type="button" class="btn s" data-kpx>${c.lock?"🔒 ändern":"ändern"}</button>`}</span></div>`;return}
-  if(kname){q.closest("label").style.display="none";out.innerHTML=`<div class="kpsel"><span>✗ <b>vorgemerkt:</b> ${esc(kname)}${ktEl&&ktEl.value?" · "+esc(ktEl.value):""}<div class="note">${c.merkInfo||"Noch kein Kontakt angelegt – wer die Aufgabe bekommt, kann ihn mit einem Klick anlegen."}</div></span><button type="button" class="btn s" data-kpx>ändern</button></div>`;return}
+  if(kname){q.closest("label").style.display="none";out.innerHTML=`<div class="kpsel"><span>✗ <b>vorgemerkt:</b> ${esc(kname)}${ktEl&&ktEl.value?" · "+esc(ktEl.value):""}<div class="note">${c.merkInfo||"Noch kein Kontakt angelegt – wer die Aufgabe bekommt, kann ihn mit einem Klick anlegen."}</div></span><span style="display:flex;gap:6px;align-items:flex-start">${web(kname)}<button type="button" class="btn s" data-kpx>ändern</button></span></div>`;return}
   q.closest("label").style.display="";const v=q.value.trim();
   if(neu){out.innerHTML=`<div class="kpnew"><div class="note" style="margin-bottom:6px">✗ Noch kein Kontakt angelegt${v?` für „${esc(v)}“`:""}</div><div class="f" style="margin:0">
    <label>Name / Firma<input data-kn value="${esc(v)}"></label><label>Telefon<span style="display:flex;gap:6px"><select data-kvw style="width:96px;flex:none">${[...new Set(LAENDER.map(x=>x[2]))].map(v=>`<option ${v==vorwahlVon(c.land?c.land():"AT")?"selected":""}>${v}</option>`).join("")}</select><input data-kt inputmode="tel" placeholder="664 1234567"></span></label>
@@ -1116,7 +1150,7 @@ function kpWire(root,c){c=c||{};const n=c.name||"tkunde";const box=root&&root.qu
     out.innerHTML=ks.length?`<div class="note" style="margin:4px 0">Beteiligte an diesem Bauvorhaben – ist es einer davon?</div><div class="kplist">${ks.map(k=>`<button type="button" class="kpitem" data-kpid="${k.id}">${kontaktZeile(k)}</button>`).join("")}<button type="button" class="kpitem" data-kpneu><b>+ Neuer Kontakt zu diesem Bauvorhaben</b></button></div>`:""}else out.innerHTML="";return}
   const hs=kontaktTreffer(v);
   out.innerHTML=`<div class="kplist">${hs.map(k=>`<button type="button" class="kpitem" data-kpid="${k.id}">${kontaktZeile(k)}</button>`).join("")}
-   ${hs.length?"":`<div class="note" style="padding:6px 2px">✗ Kein Kontakt gefunden.</div>`}<button type="button" class="kpitem" data-kpneu><b>+ „${esc(v)}“ als neuen Kontakt anlegen</b>${knEl?' <span class="note">oder nur vormerken</span>':""}</button></div>`};
+   ${hs.length?"":`<div class="note" style="padding:6px 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✗ Kein Kontakt gefunden. ${web(v)}</div>`}<button type="button" class="kpitem" data-kpneu><b>+ „${esc(v)}“ als neuen Kontakt anlegen</b>${knEl?' <span class="note">oder nur vormerken</span>':""}</button></div>`};
  const pick=id=>{idEl.value=id;if(knEl)knEl.value="";if(ktEl)ktEl.value="";neu=false;
   if(projSel&&!projSel.disabled){const ps=kontaktProj(id);const cur=+projSel.value;projSel.innerHTML=(ps.length?`<optgroup label="Bauvorhaben dieses Kontakts">${ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup><optgroup label="Alle Bauvorhaben">`:"")+projOpts(cur)+(ps.length?"</optgroup>":"");
    if(cur)projSel.value=cur}
@@ -1242,7 +1276,7 @@ kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ
    if(!rel&&V.kf.some(z=>z.kunde==id)){toast("⚠ Dieser Kontakt ist hier bereits Kunde");await reload();render();return}
    await saveRec("kf",rel?{...rel,...r,kunde:id}:{...r,kunde:id,firma:FIRMA});
    if(!SERVER)save();await reload();render();toast("Kunde gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- telWire(dlg.querySelector("form"),"tel","land");if(!rel)dupWatch();if(rel)filesBlock("kunden",rel.kunde)},
+ kontaktWire(dlg.querySelector("form"));if(!rel)dupWatch();if(rel)filesBlock("kunden",rel.kunde)},
 deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:ME?ME.name:""};
  openDlg(`<h2>${d?"Verkaufschance":"Neue Verkaufschance"}</h2><div class="f">
  <label class="w">Titel<input name="titel" required value="${esc(x.titel)}" placeholder="z. B. Fassade EFH Mondsee"></label>
@@ -1295,14 +1329,15 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
  ${p?`<div class="note" style="margin:14px 0 6px">Anfragen / Verkaufschancen (${ds.length})</div>${ds.map(d=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(kn(d.kunde))}</b> · ${esc(d.titel)}</span><span class="note">${esc(d.stage)} · ${esc((d.betreuer||"").split(" ")[0])}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}
  <div class="note" style="margin:14px 0 6px">Muster (${ms.length})</div>${ms.map(m=>`<div style="padding:4px 0">${esc(m.artikel)} <span class="note">an ${esc(kn(m.kunde))} · ${fdate(m.datum)} · ${esc(m.status)}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}<div id="files"></div>`:""}
- ${p?aendHtml("projekte",p.id):""}
+ ${p?`<div style="margin-top:12px">${schaetzHtml(p)}</div>`+aendHtml("projekte",p.id):""}
  <div class="act">${p&&!ds.length&&!ms.length?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
   if(del){destroy("projekte",p.id,"Bauvorhaben gelöscht");return}
   const bh=+f.elements.bauherr_id.value||0,ar=+f.elements.architekt_id.value||0,hw=+f.elements.handwerker_id.value||0;
   const o={name:val(f,"name"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,bauherr:bh?kn(bh):(x.bauherr||""),architekt:ar?kn(ar):(x.architekt||""),bauherr_id:bh,architekt_id:ar,handwerker_id:hw,kein_handwerker:!hw&&f.elements.kein_handwerker.checked,phase:f.elements.phase.value,
    anwendung:f.elements.anwendung.value,flaeche:+f.elements.flaeche.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.fachberater.value,notiz:val(f,"notiz"),produkt:val(f,"produkt"),profil:val(f,"profil"),masse:val(f,"masse")};
   store("projekte",p?{...o,id:p.id}:o,"Bauvorhaben gespeichert")});
- {const f=dlg.querySelector("form");for(const[n,l,r]of[["bauherr_id","Bauherr","Privatkunde"],["architekt_id","Architekt","Architekt"],["handwerker_id","Handwerker","Holzbaumeister / Zimmerer"]])kpWire(f,{name:n,label:l,rolle:r,lock:!!(p&&p[n]),land:()=>f.elements.land.value});
+ {const f=dlg.querySelector("form");for(const[n,l,r]of[["bauherr_id","Bauherr","Privatkunde"],["architekt_id","Architekt","Architekt"],["handwerker_id","Handwerker","Holzbaumeister / Zimmerer"]])kpWire(f,{name:n,label:l,rolle:r,lock:!!(p&&p[n]),land:()=>f.elements.land.value,web:x=>[l=="Bauherr"?"":l=="Handwerker"?"Zimmerei":l,x,val(f,"plz")||val(f,"ort")].filter(Boolean).join(" ")});
+  plzWire(f,"plz","ort","land");
   f.elements.kein_handwerker.addEventListener("change",()=>f.querySelector("[data-hwbox]").style.display=f.elements.kein_handwerker.checked?"none":"");
   if(p){lockFields(f,p,PROJ_LOCK);filesBlock("projekte",p.id)}}},
 auftrag(a){const yr=today().slice(0,4);const x=a||{nr:"AN-"+(firmaObj()?.praefix||"X")+"-"+yr+"-"+String(V.auftraege.length+1).padStart(3,"0"),datum:today(),status:"Entwurf",pos:[{t:"",m:1,p:""}]};openDlg(`<h2>${a?"Angebot / Auftrag":"Neues Angebot"}</h2><div class="f">
@@ -1379,33 +1414,66 @@ function intakeWire(f){
   if(o.anwendung&&!f.elements.anwendung.value){setA(o.anwendung);got.push("Anwendung "+o.anwendung)}
   if(o.produkt&&!plist().length){welt=WELTEN.find(w=>w.produkte.some(([c])=>c==o.produkt))?.k||"";f.elements.produkt.value=prodName(o.produkt);showProds();got.push("Produkt")}
   f.querySelector("[data-parsed]").innerHTML=got.length?"✓ Übernommen: "+got.join(", ")+" – bitte kurz prüfen.":"Nichts Eindeutiges gefunden – bitte von Hand ausfüllen."}}
+/* Person: Anrede, Titel, Vorname, Nachname */
+const TITEL=["Ing.","DI","Dipl.-Ing.","DI (FH)","Mag.","Mag.a","Dr.","DDr.","Prof.","Arch.","Bmstr.","BSc","MSc","MA","BA","MBA"];
+const personName=x=>[x.titel,x.vorname,x.nachname].map(v=>(v||"").trim()).filter(Boolean).join(" ");
+const personHtml=x=>`<label>Anrede<select name="anrede">${["","Herr","Frau"].map(a=>`<option value="${a}" ${a==(x.anrede||"")?"selected":""}>${a||"–"}</option>`).join("")}</select></label>
+ <label>Titel<input name="titel" list="titlist" value="${esc(x.titel||"")}" placeholder="z. B. DI, Mag., Ing."><datalist id="titlist">${TITEL.map(t=>`<option value="${t}">`).join("")}</datalist></label>
+ <label>Vorname<input name="vorname" value="${esc(x.vorname||"")}" autocomplete="off"></label><label>Nachname<input name="nachname" value="${esc(x.nachname||"")}" autocomplete="off"></label>`;
+const personLesen=f=>({anrede:f.elements.anrede.value,titel:val(f,"titel"),vorname:val(f,"vorname"),nachname:val(f,"nachname")});
+/** Privatperson: Anzeigename = Titel Vorname Nachname; Firma: Name = Firmenname, Ansprechperson = Person */
+function personWire(f,istFirma){const sync=()=>{if(istFirma())return;const n=personName(personLesen(f));if(f.elements.firma.value!==n){f.elements.firma.value=n;f.elements.firma.dispatchEvent(new Event("input",{bubbles:true}))}};
+ for(const n of["titel","vorname","nachname"])f.elements[n].addEventListener("input",sync);
+ f.addEventListener("submit",e=>{if(e.submitter?.value!="ok")return;sync();if(istFirma()?!val(f,"firma"):!val(f,"nachname")&&!val(f,"vorname")){e.preventDefault();e.stopImmediatePropagation();toast(istFirma()?"⚠ Bitte den Firmennamen eingeben":"⚠ Bitte Vor- oder Nachnamen eingeben");(istFirma()?f.elements.firma:f.elements.nachname).focus()}},true);return sync}
+/* PLZ → Ort: importiertes Verzeichnis (Server) + Gelerntes aus vorhandenen Einträgen */
+const PLZ_CACHE={};
+function plzGelernt(land,plz){const m=new Map();for(const x of[...D.kunden,...D.projekte])if((x.land||"AT")==land&&x.plz==plz&&x.ort)m.set(x.ort,(m.get(x.ort)||0)+1);return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
+async function plzOrte(land,plz){const k=land+"|"+plz;if(PLZ_CACHE[k])return PLZ_CACHE[k];let o=[];if(SERVER){try{o=(await api("plz&land="+land+"&plz="+encodeURIComponent(plz))).orte||[]}catch(e){}}
+ o=[...new Set([...o,...plzGelernt(land,plz)])];PLZ_CACHE[k]=o;return o}
+function plzWire(f,plzN,ortN,landN){const pe=f.elements[plzN],oe=f.elements[ortN];if(!pe||!oe)return;let auto=!oe.value;oe.addEventListener("input",()=>auto=!oe.value);
+ const dl=document.createElement("datalist");dl.id="dl_"+ortN+"_"+Math.random().toString(36).slice(2,7);oe.setAttribute("list",dl.id);oe.after(dl);
+ const go=async()=>{const land=landN&&f.elements[landN]?f.elements[landN].value:"AT",p=pe.value.trim();const len={AT:4,CH:4,LI:4,SI:4,DE:5,IT:5,FR:5,CZ:5}[land]||4;
+  if(p.length<len){dl.innerHTML="";return}const o=await plzOrte(land,p);dl.innerHTML=o.map(x=>`<option value="${esc(x)}">`).join("");if(o.length&&(auto||!oe.value)){oe.value=o[0];auto=true;oe.dispatchEvent(new Event("input",{bubbles:true}));auto=true}};
+ pe.addEventListener("input",go);if(landN&&f.elements[landN])f.elements[landN].addEventListener("change",go)}
 /* Kontaktfelder (Kunde bearbeiten, Kontakt bearbeiten) */
 const kontaktFelder=x=>`<label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="ist_firma" ${x.ist_firma?"checked":""} style="width:22px;min-height:22px"> Firma (sonst Privatperson)</label>
- <label class="w">Firma / Name<input name="firma" required value="${esc(x.firma||"")}" autocomplete="off"></label><div class="w" id="dups"></div>
- <label>Ansprechperson<input name="kontakt" value="${esc(x.kontakt||"")}"></label><label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}" ${t==(x.rolle||"")?"selected":""}>${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
+ <label class="w" data-fn ${x.ist_firma?"":'style="display:none"'}>Firmenname<input name="firma" value="${esc(x.firma||"")}" autocomplete="off"></label>
+ <div class="w note" data-ap ${x.ist_firma?"":'style="display:none"'}>Ansprechperson</div>
+ ${personHtml(x.vorname||x.nachname||x.titel||x.anrede?x:{nachname:x.ist_firma?(x.kontakt||""):(x.firma||"")})}<div class="w" id="dups"></div>
+ <label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}" ${t==(x.rolle||"")?"selected":""}>${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
  ${telHtml("tel",x.tel||"",x.land||"AT")}<label>E-Mail<input name="mail" type="email" value="${esc(x.mail||"")}"></label>
- <label class="w">Straße / Hausnummer<input name="adresse" value="${esc(x.adresse||"")}"></label><label>PLZ<input name="plz" value="${esc(x.plz||"")}"></label><label>Ort<input name="ort" value="${esc(x.ort||"")}"></label>
+ <label class="w">Straße / Hausnummer<input name="adresse" value="${esc(x.adresse||"")}"></label><label>PLZ<input name="plz" value="${esc(x.plz||"")}" inputmode="numeric"></label><label>Ort<input name="ort" value="${esc(x.ort||"")}"></label>
  <label>Land<select name="land">${landOpts(x.land||"AT")}</select></label><label>Sprache<select name="sprache">${sprOpts(x.sprache||"DE")}</select></label>`;
-const kontaktLesen=f=>({firma:val(f,"firma"),kontakt:val(f,"kontakt"),rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked});
+/** verdrahtet Firma/Privat, Namenssync, Vorwahl und PLZ in Kontaktformularen */
+function kontaktWire(f){const cb=f.elements.ist_firma;const tg=()=>{const fi=cb.checked;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none"};
+ cb.addEventListener("change",()=>{tg();sync()});const sync=personWire(f,()=>cb.checked);tg();telWire(f,"tel","land");plzWire(f,"plz","ort","land")}
+const kontaktLesen=f=>({...personLesen(f),firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked});
 /* Lieferadresse für Muster aus dem Pitch */
 const adrFehlt=f=>[["kadresse","Straße"],["kplz","PLZ"],["kort","Ort"]].filter(([n])=>!val(f,n)).map(([,l])=>l);
 const landName=c=>(LAENDER.find(x=>x[0]==c)||[c,c])[1];
-const lieferAdr=f=>[val(f,"firma"),f.elements.ist_firma.value&&val(f,"kontakt")?"z. H. "+val(f,"kontakt"):"",val(f,"kadresse"),[val(f,"kplz"),val(f,"kort")].filter(Boolean).join(" "),landName(f.elements.kland.value)].filter(Boolean).join("\n");
+const lieferAdr=f=>[f.elements.ist_firma.value?val(f,"firma"):[f.elements.anrede.value,personName(personLesen(f))].filter(Boolean).join(" "),f.elements.ist_firma.value&&personName(personLesen(f))?"z. H. "+[f.elements.anrede.value,personName(personLesen(f))].filter(Boolean).join(" "):"",val(f,"kadresse"),[val(f,"kplz"),val(f,"kort")].filter(Boolean).join(" "),landName(f.elements.kland.value)].filter(Boolean).join("\n");
 const HW_ROLLEN=["Holzbaumeister / Zimmerer","Tischler","Handwerker","Montagepartner"];
 function pitchWire(f,run){
  // Privatperson / Firma
  const pa=f.querySelector("[data-part]");pa.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{f.elements.ist_firma.value=b.dataset.pa;pa.querySelectorAll("[data-pa]").forEach(x=>x.classList.toggle("p",x==b));
-  const fi=!!b.dataset.pa;f.querySelector("[data-nl]").textContent=fi?"Firmenname":"Name (Vor- und Nachname)";f.elements.firma.placeholder=fi?"z. B. Zimmerei Huber GmbH":"z. B. David Huber";f.querySelector("[data-kont]").style.display=fi?"":"none"});
+  const fi=!!b.dataset.pa;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none";
+  const qr=f.querySelector('[data-q="QR-Code"]');if(qr){qr.style.display=fi?"none":"";if(fi&&f.elements.quelle.value=="QR-Code")qr.click()}
+  if(fi&&f.elements.firma.value==personName(personLesen(f)))f.elements.firma.value="";psync()});
+ const psync=personWire(f,()=>!!f.elements.ist_firma.value);plzWire(f,"kplz","kort","kland");plzWire(f,"pplz","port","pland");
  // Land → Vorwahl, Sprache, Land der Baustelle (solange nicht von Hand geändert)
  telWire(f,"tel","kland");let sprHand=false,plHand=false;f.elements.ksprache.addEventListener("change",()=>sprHand=true);f.elements.pland.addEventListener("change",()=>plHand=true);
  f.elements.kland.addEventListener("change",()=>{const l=f.elements.kland.value;if(!sprHand)f.elements.ksprache.value=["AT","DE","CH","LI"].includes(l)?"DE":l=="IT"?"IT":"EN";if(!plHand&&!+f.elements.pid.value)f.elements.pland.value=l});
  // Rolle des Anfragenden → Häkchen vorschlagen
  const cb=n=>f.elements[n];const vis=()=>{f.querySelector('[data-kp="pbauherr_id"]').style.display=cb("ist_bauherr").checked?"none":"";f.querySelector('[data-kp="parchitekt_id"]').style.display=cb("ist_architekt").checked?"none":"";
-  const hwSelf=cb("ist_handwerker").checked,hwSet=!!+f.elements.phandwerker_id.value;f.querySelector("[data-hwbox]").style.display=hwSelf||cb("kein_hw").checked?"none":"";cb("kein_hw").closest("label").style.display=hwSelf||hwSet?"none":"";run()};
+  const hwSelf=cb("ist_handwerker").checked,hwSet=!!+f.elements.phandwerker_id.value||!!f.elements.phandwerker_name.value;f.querySelector("[data-hwbox]").style.display=hwSelf||cb("kein_hw").checked?"none":"";cb("kein_hw").closest("label").style.display=hwSelf||hwSet?"none":"";run()};
  f.elements.rolle.addEventListener("change",()=>{const r=f.elements.rolle.value;if(r=="Privatkunde")cb("ist_bauherr").checked=true;if(r=="Architekt")cb("ist_architekt").checked=true;if(HW_ROLLEN.includes(r))cb("ist_handwerker").checked=true;vis()});
  for(const n of["ist_bauherr","ist_architekt","ist_handwerker","kein_hw"])cb(n).addEventListener("change",vis);
- const pl=()=>f.elements.pland.value;kpWire(f,{name:"pbauherr_id",label:"Bauherr",rolle:"Privatkunde",land:pl,onPick:run});kpWire(f,{name:"parchitekt_id",label:"Architekt",rolle:"Architekt",land:pl,onPick:run});
- kpWire(f,{name:"phandwerker_id",label:"Geplanter Handwerker",rolle:"Holzbaumeister / Zimmerer",land:pl,onPick:vis});
+ const pl=()=>f.elements.pland.value,mi="Nur Name bekannt – beim Speichern wird eine Aufgabe „Daten nachtragen“ angelegt.";
+ const wq=w=>x=>[w,x,val(f,"pplz")||val(f,"port")].filter(Boolean).join(" ");
+ kpWire(f,{name:"pbauherr_id",label:"Bauherr",rolle:"Privatkunde",land:pl,merk:true,mn:"pbauherr_name",mt:false,merkInfo:mi,web:wq(""),onPick:run});
+ kpWire(f,{name:"parchitekt_id",label:"Architekt",rolle:"Architekt",land:pl,merk:true,mn:"parchitekt_name",mt:false,merkInfo:mi,web:wq("Architekt"),onPick:run});
+ kpWire(f,{name:"phandwerker_id",label:"Geplanter Handwerker",rolle:"Holzbaumeister / Zimmerer",land:pl,merk:true,mn:"phandwerker_name",mt:false,merkInfo:mi,web:wq("Zimmerei"),onPick:()=>{vis();run()}});
+ f._kontaktGewaehlt=()=>run();
  // Musterversand aus dem Pitch: nur die angehakten Produkte, nur mit vollständiger Adresse
  const mb=f.querySelector("[data-mbox]"),mp=mb.querySelector("[data-mpanel]");const ml=()=>(f.elements.mlist.value||"").split("|").filter(Boolean);
  const plist=()=>(f.elements.produkt.value||"").split(/\s*,\s*/).filter(Boolean);
@@ -1430,8 +1498,10 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
   <button type="button" class="btn s p" data-parse style="margin:6px 0 4px">Daten übernehmen</button><div class="note" data-parsed></div></div>
  <div class="note" style="margin:6px 0">Wer fragt an?</div><input type="hidden" name="ist_firma" value="">
  <div class="tools" style="margin:0 0 8px" data-part><button type="button" class="btn s p" data-pa="">👤 Privatperson</button><button type="button" class="btn s" data-pa="1">🏢 Firma</button></div><div class="f">
- <label class="w"><span data-nl>Name (Vor- und Nachname)</span><input name="firma" required autocomplete="off" placeholder="z. B. David Huber"></label><div class="w" id="dups"></div>
- <label data-kont style="display:none">Ansprechperson<input name="kontakt"></label><label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}">${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
+ <label class="w" data-fn style="display:none">Firmenname<input name="firma" autocomplete="off" placeholder="z. B. Zimmerei Huber GmbH"></label>
+ <div class="w note" data-ap style="display:none;margin-bottom:-4px">Ansprechperson</div>
+ ${personHtml({})}<div class="w" id="dups"></div>
+ <label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}">${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
  ${telHtml("tel","","AT")}<label>E-Mail<input name="mail" type="email"></label>
  <label class="w">Straße / Hausnummer <span class="note">(für Muster und Angebot)</span><input name="kadresse" autocomplete="off"></label><label>PLZ<input name="kplz" inputmode="numeric"></label><label>Ort<input name="kort"></label>
  <label>Land<select name="kland">${landOpts("AT")}</select></label><label>Sprache<select name="ksprache">${sprOpts("DE")}</select></label></div>
@@ -1440,8 +1510,8 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <label class="w">Projektadresse<input name="padresse"></label><label>PLZ<input name="pplz" inputmode="numeric"></label><label>Ort<input name="port"></label>
  <label>Land der Baustelle<select name="pland">${landOpts("AT")}</select></label>
  <div class="w" style="display:flex;flex-wrap:wrap;gap:6px 18px">${[["ist_bauherr","Anfragender ist der Bauherr"],["ist_architekt","Anfragender ist der Architekt"],["ist_handwerker","Anfragender ist der Handwerker"]].map(([n,l])=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="${n}" style="width:22px;min-height:22px"> ${l}</label>`).join("")}</div>
- ${kpHtml({name:"pbauherr_id",label:"Bauherr",ph:"Bauherr suchen oder anlegen"})}${kpHtml({name:"parchitekt_id",label:"Architekt",ph:"Architekt suchen oder anlegen"})}
- <div class="w" data-hwbox>${kpHtml({name:"phandwerker_id",label:"Geplanter Handwerker",ph:"Zimmerer, Tischler, Montagepartner …"})}</div>
+ ${kpHtml({name:"pbauherr_id",label:"Bauherr",ph:"Bauherr suchen, anlegen oder nur Namen merken",merk:true,mn:"pbauherr_name",mt:false})}${kpHtml({name:"parchitekt_id",label:"Architekt",ph:"z. B. Maier – suchen, anlegen oder nur Namen merken",merk:true,mn:"parchitekt_name",mt:false})}
+ <div class="w" data-hwbox>${kpHtml({name:"phandwerker_id",label:"Geplanter Handwerker",ph:"Zimmerer, Tischler, Montagepartner …",merk:true,mn:"phandwerker_name",mt:false})}</div>
  <label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="kein_hw" style="width:22px;min-height:22px"> Noch kein Handwerker – später Montagepartner vorschlagen</label>
  <div class="w" id="pmatch"></div>
  </div><div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Was wird benötigt?</div><div class="f">
@@ -1460,16 +1530,18 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    const istF=!!f.elements.ist_firma.value,tel=telVal(f,"tel");
    const mlist=(f.elements.mlist.value||"").split("|").filter(Boolean);
    if(mlist.length){const fehlt=adrFehlt(f);if(fehlt.length){toast("⚠ Für den Musterversand fehlt noch: "+fehlt.join(", "));return false}}
-   const kd={firma:g("firma"),kontakt:istF?g("kontakt"):"",rolle:f.elements.rolle.value,tel,mail:g("mail"),adresse:g("kadresse"),plz:g("kplz"),ort:g("kort"),land:f.elements.kland.value,sprache:f.elements.ksprache.value,ist_firma:istF};
+   const pers=personLesen(f);const kd={...pers,firma:istF?g("firma"):personName(pers),kontakt:istF?personName(pers):"",rolle:f.elements.rolle.value,tel,mail:g("mail"),adresse:g("kadresse"),plz:g("kplz"),ort:g("kort"),land:f.elements.kland.value,sprache:f.elements.ksprache.value,ist_firma:istF};
    let id;if(kid){const K=kunde(kid);const m={...K};for(const[k,v]of Object.entries(kd))if(v&&(!K[k]||k=="firma"))m[k]=v;id=await saveRec("kunden",m)}else id=await saveRec("kunden",kd);
    if(SERVER)await reload();
    if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});
    const bh=f.elements.ist_bauherr.checked?id:+f.elements.pbauherr_id.value||0,ar=f.elements.ist_architekt.checked?id:+f.elements.parchitekt_id.value||0,hw=f.elements.ist_handwerker.checked?id:+f.elements.phandwerker_id.value||0,keinHw=!hw&&f.elements.kein_hw.checked;
-   const nm=x=>x?(x==id?g("firma"):kn(x)):"";
+   const merkN={bh:bh?"":(f.elements.ist_bauherr.checked?"":val(f,"pbauherr_name")),ar:ar?"":(f.elements.ist_architekt.checked?"":val(f,"parchitekt_name")),hw:hw?"":(f.elements.ist_handwerker.checked?"":val(f,"phandwerker_name"))};
+   const nm=x=>x?(x==id?kd.firma:kn(x)):"";
    let proj=pid;const hasP=g("pname")||g("padresse")||g("pplz");
    if(proj){const P=projekt(proj);const ch={};if(bh&&!P.bauherr_id){ch.bauherr_id=bh;if(!P.bauherr)ch.bauherr=nm(bh)}if(ar&&!P.architekt_id){ch.architekt_id=ar;if(!P.architekt)ch.architekt=nm(ar)}
     if(hw&&!P.handwerker_id){ch.handwerker_id=hw;ch.kein_handwerker=false}else if(keinHw&&!P.handwerker_id)ch.kein_handwerker=true;if(Object.keys(ch).length)await saveRec("projekte",{...P,...ch})}
-   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:f.elements.pland.value,bauherr:nm(bh),architekt:nm(ar),bauherr_id:bh,architekt_id:ar,handwerker_id:hw,kein_handwerker:keinHw,phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:""});
+   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:f.elements.pland.value,bauherr:nm(bh)||merkN.bh,architekt:nm(ar)||merkN.ar,bauherr_id:bh,architekt_id:ar,handwerker_id:hw,kein_handwerker:keinHw&&!merkN.hw,phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:""});
+   for(const[r,n]of[["Bauherr",merkN.bh],["Architekt",merkN.ar],["Handwerker",merkN.hw]])if(n)await saveRec("aufgaben",{thema:"Projektdaten aktualisieren",abteilung:"",t:`Daten von ${r} ${n} nachtragen`,bis:addDays(today(),2),done:false,kat:"job",von:meName(),notiz:"Aus dem 40-Sek-Pitch – nur der Name ist bekannt. Kontakt suchen (🔎 Web), anlegen und beim Bauvorhaben verknüpfen.",kunde:0,kname:n,ktel:"",projekt:proj||0,deal:0,firma:FIRMA,wer:f.elements.betreuer.value,typ:"",ergebnis:"",abteilung:""});
    if(mlist.length)await saveRec("muster",{firma:FIRMA,kunde:id,projekt:proj||0,artikel:"Musterset: "+mlist.join(", "),datum:today(),status:"Offen",adresse:lieferAdr(f)});
    const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
@@ -1483,11 +1555,14 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
  const f=dlg.querySelector("form");dupWatch();srcWire(f);intakeWire(f);
  const pm=f.querySelector("#pmatch");
- const run=()=>{if(+f.elements.pid.value)return;const pn=(n,c)=>f.elements[c].checked?val(f,"firma"):(+f.elements[n].value?kn(+f.elements[n].value):"");
+ const run=()=>{if(+f.elements.pid.value)return;const pn=(n,c)=>f.elements[c].checked?val(f,"firma"):(+f.elements[n].value?kn(+f.elements[n].value):(f.elements[n.replace("_id","_name")]?.value||""));
   const v={name:val(f,"pname"),adresse:val(f,"padresse"),plz:val(f,"pplz"),bauherr:pn("pbauherr_id","ist_bauherr"),architekt:pn("parchitekt_id","ist_architekt"),flaeche:+f.elements.m2.value||0};
   const hits=projectMatches(v);const hitIds=new Set(hits.map(h=>h.p.id));
   const laufend=p=>{const ds=V.deals.filter(d=>d.projekt==p.id);return !ds.length||ds.some(d=>AKTIV.includes(d.stage)||d.stage=="Verschoben")};
   const plzP=v.plz&&v.plz.length>=4?V.projekte.filter(p=>p.plz==v.plz&&!hitIds.has(p.id)&&laufend(p)):[];
+  const seen=new Set([...hitIds,...plzP.map(p=>p.id)]);
+  const bet=[["Anfragender",+f.elements.kid.value],["Bauherr",+f.elements.pbauherr_id.value],["Architekt",+f.elements.parchitekt_id.value],["Handwerker",+f.elements.phandwerker_id.value]].filter(([,id])=>id)
+   .map(([r,id])=>{const ps=kStats(id).laufend.filter(p=>!seen.has(p.id)&&(V.projekte.some(x=>x.id==p.id)));ps.forEach(p=>seen.add(p.id));return {r,id,ps}}).filter(x=>x.ps.length);
   const card=(p,why)=>{const ds=V.deals.filter(d=>d.projekt==p.id);const ms=V.muster.filter(m=>m.projekt==p.id);
    const bet=[...new Map(ds.map(d=>[d.kunde,d])).values()];
    return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #0a254022"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span><b>${esc(p.name)}</b><br><span class="note">${esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")}</span>${why?`<br><span class="note">Treffer: ${why.join(", ")}</span>`:""}</span><button type="button" class="btn s ${why?"p":""}" data-link="${p.id}">Auswählen</button></div>
@@ -1496,13 +1571,16 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    ${ms.length?`<div class="note" style="color:var(--pink)">Muster bereits erhalten: ${ms.map(m=>esc(m.artikel)+" an "+esc(kn(m.kunde))+" am "+fdate(m.datum)).join("; ")}</div>`:""}
    ${p.produkt||p.masse?`<div class="note" style="color:var(--ink)">Gewählt: <b>${esc([p.produkt,p.profil,p.masse?p.masse+" mm":""].filter(Boolean).join(" · "))}</b></div>`:""}
    ${p.flaeche||p.lieferwunsch?`<div class="note">${p.flaeche?num(p.flaeche)+" m²":""}${p.lieferwunsch?" · Lieferwunsch "+fdate(p.lieferwunsch):""}${D.dateien.some(x=>x.entity=="projekte"&&x.entity_id==p.id)?" · 📎 Pläne vorhanden":""}</div>`:""}</div>`};
-  pm.innerHTML=(hits.length||plzP.length)?`<div class="msg" style="background:light-dark(#e3f2fd,#16406a);padding:10px 12px;border-radius:9px">
+  pm.innerHTML=(hits.length||plzP.length||bet.length)?`<div class="msg" style="background:light-dark(#e3f2fd,#16406a);padding:10px 12px;border-radius:9px">
+   ${bet.map(x=>`<div style="margin-bottom:10px"><b>Laufende Projekte von ${esc(kn(x.id))} (${esc(x.r)}) – zu welchem gehört die Anfrage?</b>${x.ps.map(p=>card(p,null)).join("")}<div class="note" style="margin-top:6px">Keines davon? Dann unten ein neues Bauvorhaben eintragen.</div></div>`).join("")}
    ${hits.length?`<b>Wahrscheinlich dasselbe Bauvorhaben:</b>${hits.map(({p,why})=>card(p,why)).join("")}`:""}
    ${plzP.length?`<div style="${hits.length?"margin-top:12px":""}"><b>Laufende Bauvorhaben in PLZ ${esc(v.plz)} (${plzP.length}):</b>${plzP.map(p=>card(p,null)).join("")}</div>`:""}
    <div class="note" style="margin-top:6px">Gehört die Anfrage dazu? „Auswählen“ – sonst einfach weiter ausfüllen, dann wird ein neues Bauvorhaben angelegt.</div></div>`:"";
   pm.querySelectorAll("[data-link]").forEach(b=>b.onclick=()=>{const p=projekt(+b.dataset.link);f.elements.pid.value=p.id;
    for(const[n,k]of[["pname","name"],["padresse","adresse"],["pplz","plz"],["port","ort"]])f.elements[n].value=p[k]||"";if(p.land)f.elements.pland.value=p.land;
    for(const[n,k]of[["pbauherr_id","bauherr_id"],["parchitekt_id","architekt_id"],["phandwerker_id","handwerker_id"]]){const b=f.querySelector(`[data-kp="${n}"]`);if(p[k]&&b&&b._pick&&!+f.elements[n].value)b._pick(p[k])}
+   for(const[n,k,t]of[["pbauherr_id","bauherr_id","bauherr"],["parchitekt_id","architekt_id","architekt"]]){if(p[k]||!p[t]||+f.elements[n].value)continue;const b=f.querySelector(`[data-kp="${n}"]`);
+    const hit=D.kunden.filter(x=>nrm(x.firma)==nrm(p[t])||nrm(x.kontakt)==nrm(p[t]));if(hit.length==1&&b&&b._pick)b._pick(hit[0].id);else{f.elements[n.replace("_id","_name")].value=p[t];if(b&&b._pick){const q=b.querySelector("[data-kpq]");q.value="";q.dispatchEvent(new Event("input"))}}}
    if(p.kein_handwerker&&!p.handwerker_id)f.elements.kein_hw.checked=true;
    const aus=ausschreibung(p.id);
    pm.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Mit <b>${esc(p.name)}</b> verknüpft – die neue Anfrage wird diesem Bauvorhaben zugeordnet und zählt im Forecast nicht doppelt. <button type="button" class="btn s" id="unlink">Aufheben</button>
@@ -1517,23 +1595,31 @@ async function saveRec(t,obj){if(SERVER){const tt=t=="kf"?"kundenfirma":t;return
  if(obj.id){Object.assign(D[t].find(x=>x.id==obj.id),obj);return obj.id}
  const id=nid(D[t]);let o={...obj,id};if(t=="kf"&&!o.kundennr){const pre=firmaObj()?.praefix||"";o.kundennr="K-"+(pre?pre+"-":"")+String(D.kf.filter(z=>z.firma==o.firma).length+1).padStart(4,"0")}D[t].push(o);return id}
 /* Dublettenvorschlag beim Anlegen (CRM-01): nie automatisch zusammenführen */
+const strNorm=x=>nrm(x).replace(/stra(ss|ß)e|str\.?(?=\s|\d|$)/g,"str").replace(/[^a-z0-9]/g,"");
+/** Gibt es den Kontakt schon? Name, Telefon, E-Mail oder Adresse (Straße + Nr. + PLZ) */
 function dupWatch(){const f=dlg.querySelector("form"),box=dlg.querySelector("#dups");const digits=s=>(s||"").replace(/\D/g,"");
- const run=()=>{const n=val(f,"firma").toLowerCase(),m=val(f,"mail").toLowerCase(),t=digits(val(f,"tel"));
-  const hits=D.kunden.filter(k=>(n.length>=3&&k.firma.toLowerCase().includes(n))||(m&&k.mail&&k.mail.toLowerCase()==m)||(t.length>=6&&digits(k.tel).endsWith(t.slice(-8)))).slice(0,4);
-  box.innerHTML=hits.length?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px"><b>Gibt es schon?</b> ${hits.map(k=>{const here=V.kf.some(r=>r.kunde==k.id);const where=D.kf.filter(r=>r.kunde==k.id).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.praefix).filter(Boolean).join(", ");
-   return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px"><span>${esc(k.firma)} <span class="note">${esc([k.ort,k.mail].filter(Boolean).join(" · "))}${canSeeAll()&&where?" · Kunde bei "+esc(where):""}</span></span>${here?'<span class="tag">hier schon Kunde</span>':`<button type="button" class="btn s" data-take="${k.id}">Übernehmen</button>`}</div>`}).join("")}</div>`:"";
-  box.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{const k=kunde(+b.dataset.take);f.elements.kid.value=k.id;for(const n of["firma","kontakt","tel","mail","adresse","ort"])if(f.elements[n])f.elements[n].value=k[n]||"";f.elements.rolle.value=k.rolle||"";
+ const A=f.elements.kadresse?"kadresse":"adresse",P=f.elements.kplz?"kplz":"plz";
+ const run=()=>{const n=nrm(val(f,"firma")),m=val(f,"mail").toLowerCase(),t=digits(telVal(f,"tel")),ad=strNorm(val(f,A)),pz=val(f,P);
+  const hits=D.kunden.map(k=>{const why=[];if(t.length>=8&&digits(k.tel).length>=8&&digits(k.tel).slice(-8)==t.slice(-8))why.push("gleiche Telefonnummer");if(m&&k.mail&&k.mail.toLowerCase()==m)why.push("gleiche E-Mail");
+   if(ad.length>=5&&pz&&k.plz==pz&&strNorm(k.adresse)==ad)why.push("gleiche Adresse");if(n.length>=4&&(nrm(k.firma).includes(n)||nrm(k.kontakt).includes(n)))why.push("ähnlicher Name");return why.length?{k,why}:null}).filter(Boolean)
+   .sort((a,b)=>b.why.length-a.why.length).slice(0,4);
+  box.innerHTML=hits.length?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px"><b>Gibt es schon?</b> ${hits.map(({k,why})=>{const here=V.kf.some(r=>r.kunde==k.id);const where=D.kf.filter(r=>r.kunde==k.id).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.praefix).filter(Boolean).join(", ");
+   return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px"><span>${esc(k.firma)}${k.kontakt?" · "+esc(k.kontakt):""} <span class="note">${esc([k.ort,k.tel,k.mail].filter(Boolean).join(" · "))}${canSeeAll()&&where?" · Kunde bei "+esc(where):""}<br><b style="color:var(--pink)">${why.join(", ")}</b></span></span>${here&&!f.elements.kadresse?'<span class="tag">hier schon Kunde</span>':`<button type="button" class="btn s" data-take="${k.id}">Übernehmen</button>`}</div>`}).join("")}</div>`:"";
+  box.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{const k=kunde(+b.dataset.take);f.elements.kid.value=k.id;
+   for(const n of["firma","mail","adresse","ort","plz","anrede","titel","vorname","nachname"])if(f.elements[n])f.elements[n].value=k[n]||"";if(f.elements.tel)f.elements.tel.value=k.tel||"";f.elements.rolle.value=k.rolle||"";
+   if(f.elements.ist_firma&&f.elements.ist_firma.type=="checkbox"){f.elements.ist_firma.checked=!!k.ist_firma;f.elements.ist_firma.dispatchEvent(new Event("change"))}
+   if(f.elements.land)f.elements.land.value=k.land||"AT";if(f.elements.sprache)f.elements.sprache.value=k.sprache||"DE";
    if(f.elements.kadresse){f.elements.kadresse.value=k.adresse||"";f.elements.kplz.value=k.plz||"";f.elements.kort.value=k.ort||"";f.elements.kland.value=k.land||"AT";f.elements.ksprache.value=k.sprache||"DE";
-    const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();f.elements.rolle.dispatchEvent(new Event("change"))}
-   box.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt übernommen – wird bei ${esc(firmaObj()?.name||"")} als Kunde hinzugefügt. Änderungen an den Kontaktdaten gelten für alle Firmen.</div>`;f.elements.firma.oninput=null})};
- for(const n of["firma","mail","tel"])f.elements[n].addEventListener("input",()=>{if(!+f.elements.kid.value)run()})}
+    const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();f.elements.firma.value=k.firma;f.elements.rolle.dispatchEvent(new Event("change"));if(f._kontaktGewaehlt)f._kontaktGewaehlt(k.id)}
+   box.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt übernommen – wird bei ${esc(firmaObj()?.name||"")} als Kunde hinzugefügt. Änderungen an den Kontaktdaten gelten für alle Firmen.</div>`})};
+ for(const n of["firma","mail","tel",A,P])if(f.elements[n])f.elements[n].addEventListener("input",()=>{if(!+f.elements.kid.value)run()})}
 /* Kontakt aus der zentralen Liste bearbeiten */
 function editKontakt(k){const rs=D.kf.filter(r=>r.kunde==k.id);openDlg(`<h2>Kontakt</h2><div class="f">
  ${kontaktFelder(k)}</div>
  <div class="note" style="margin:14px 0 6px">Kunde bei</div>${rs.map(r=>{const g=S.gesellschaften.find(x=>x.id==r.firma);return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g?g.name:"?")}</b> · ${esc(r.typ)} · ${esc(r.kundennr||"")}</span><span class="note">${r.newsletter?"Newsletter ✓":"kein Newsletter"} · ${esc(r.betreuer||"")}</span></div>`}).join("")||'<p class="note">Noch bei keiner Firma Kunde.</p>'}
  <div class="act">${rs.length?"":'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Kontakt löschen</button>'}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
  if(del){destroy("kunden",k.id,"Kontakt gelöscht");return}
- try{await saveRec("kunden",{id:k.id,...kontaktLesen(f)});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});telWire(dlg.querySelector("form"),"tel","land")}
+ try{await saveRec("kunden",{id:k.id,...kontaktLesen(f)});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});kontaktWire(dlg.querySelector("form"))}
 /* Fotos & Dateien zu einem Datensatz */
 function filesBlock(ent,id,el){const box=el||dlg.querySelector("#files");if(!box)return;
  if(!SERVER){box.innerHTML='<p class="note">Fotos und Dateien gibt es in der Online-Version mit Anmeldung.</p>';return}

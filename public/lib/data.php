@@ -34,6 +34,8 @@ function schema(): array
             'ort' => ['ort', 's', false, 120], 'tel' => ['tel', 's', false, 60], 'mail' => ['mail', 's', false, 200],
             'plz' => ['plz', 's', false, 12], 'land' => ['land', 's', false, 2], 'sprache' => ['sprache', 'e', false, ['', 'DE', 'EN', 'IT']],
             'ist_firma' => ['ist_firma', 'b', false, null],
+            'anrede' => ['anrede', 'e', false, ['', 'Herr', 'Frau']], 'titel' => ['titel', 's', false, 60],
+            'vorname' => ['vorname', 's', false, 100], 'nachname' => ['nachname', 's', false, 100],
         ],
         // Kundenbeziehung je Firma: eigene Nummer, Adressen, Status, Einwilligung
         'kundenfirma' => [
@@ -174,6 +176,10 @@ function ensure_schema(): void
         migrate_v18($pdo);
         $v = 18;
     }
+    if ($v === 18) {
+        migrate_v19($pdo);
+        $v = 19;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -213,6 +219,112 @@ function ensure_schema(): void
     migrate_v16($pdo);
     migrate_v17($pdo);
     migrate_v18($pdo);
+    migrate_v19($pdo);
+}
+
+const TITEL_VORNE = ['Ing.', 'DI', 'Dipl.-Ing.', 'DI(FH)', 'Mag.', 'Mag.a', 'Dr.', 'DDr.', 'Prof.', 'Arch.', 'Bmstr.', 'BM', 'Dkfm.'];
+
+/** „Frau DI Anna Maier“ → [Frau, DI, Anna, Maier]; Firmennamen bleiben unzerlegt (null) */
+function name_zerlegen(string $n): ?array
+{
+    $n = trim(preg_replace('/\s+/', ' ', $n));
+    if ($n === '' || preg_match('/\b(GmbH|KG|OG|AG|e\.U\.|Co\.?|Familie|Fam\.|Büro|Zimmerei|Tischlerei|Holzbau|Bau|Architekt\w*|Planung|Studio|Partner|&)\b/iu', $n)) {
+        return null;
+    }
+    $t = explode(' ', $n);
+    $anrede = '';
+    if (in_array($t[0], ['Herr', 'Frau', 'Hr.', 'Fr.'], true)) {
+        $anrede = in_array(array_shift($t), ['Frau', 'Fr.'], true) ? 'Frau' : 'Herr';
+    }
+    $titel = [];
+    while (count($t) > 1 && in_array($t[0], TITEL_VORNE, true)) {
+        $titel[] = array_shift($t);
+    }
+    if (!$t) {
+        return null;
+    }
+    $nach = array_pop($t);
+    return [$anrede, implode(' ', $titel), implode(' ', $t), $nach];
+}
+
+/** v19: Anrede/Titel/Vorname/Nachname (bestehende Namen werden aufgeteilt) und PLZ-Verzeichnis */
+function migrate_v19(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(kunden)')->fetchAll(), 'name');
+    foreach (['anrede', 'titel', 'vorname', 'nachname'] as $c) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE kunden ADD COLUMN $c TEXT NOT NULL DEFAULT ''");
+        }
+    }
+    $up = $pdo->prepare('UPDATE kunden SET anrede = ?, titel = ?, vorname = ?, nachname = ? WHERE id = ?');
+    foreach ($pdo->query('SELECT id, firma, kontakt, ist_firma FROM kunden')->fetchAll() as $k) {
+        $z = name_zerlegen((string)((int)$k['ist_firma'] || trim((string)$k['kontakt']) !== '' ? $k['kontakt'] : $k['firma']));
+        if ($z) {
+            $up->execute([...$z, $k['id']]);
+        }
+    }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS plz (land TEXT NOT NULL, plz TEXT NOT NULL, ort TEXT NOT NULL, PRIMARY KEY (land, plz, ort))");
+    $pdo->exec('PRAGMA user_version = 19');
+    $pdo->commit();
+}
+
+/** Orte zu einer PLZ (aus dem importierten Verzeichnis) */
+function plz_orte(string $land, string $plz): array
+{
+    $st = db()->prepare('SELECT ort FROM plz WHERE land = ? AND plz = ? ORDER BY ort LIMIT 20');
+    $st->execute([strtoupper(substr($land, 0, 2)), trim($plz)]);
+    return $st->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/** PLZ-Verzeichnis importieren: CSV/Text mit Spalten PLZ und Ort (z. B. Export der Post-Liste). Ersetzt die Liste des Landes. */
+function plz_import(string $land, string $csv, int $uid): array
+{
+    $land = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $land), 0, 2));
+    if (strlen($land) !== 2) {
+        throw new InputError('Bitte ein Land wählen.');
+    }
+    $zeilen = preg_split('/\r\n|\r|\n/', trim($csv));
+    $sep = substr_count($zeilen[0] ?? '', ';') >= substr_count($zeilen[0] ?? '', ',') ? ';' : ',';
+    if (substr_count($zeilen[0] ?? '', "\t") > 0) {
+        $sep = "\t";
+    }
+    $iP = 0;
+    $iO = 1;
+    $kopf = array_map(fn($x) => mb_strtolower(trim($x, " \"\xEF\xBB\xBF")), str_getcsv($zeilen[0] ?? '', $sep));
+    if (in_array('plz', $kopf, true)) {
+        $iP = array_search('plz', $kopf, true);
+        foreach (['ort', 'ortschaft', 'bezeichnung', 'gemeinde', 'stadt', 'city'] as $o) {
+            if (($j = array_search($o, $kopf, true)) !== false) {
+                $iO = $j;
+                break;
+            }
+        }
+        array_shift($zeilen);
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    $pdo->prepare('DELETE FROM plz WHERE land = ?')->execute([$land]);
+    $ins = $pdo->prepare('INSERT OR IGNORE INTO plz (land, plz, ort) VALUES (?, ?, ?)');
+    $n = 0;
+    foreach ($zeilen as $z) {
+        $c = str_getcsv($z, $sep);
+        $p = trim((string)($c[$iP] ?? ''));
+        $o = trim((string)($c[$iO] ?? ''));
+        if ($p === '' || $o === '' || !preg_match('/^[0-9A-Z -]{3,10}$/i', $p)) {
+            continue;
+        }
+        $ins->execute([$land, $p, mb_substr($o, 0, 120)]);
+        $n++;
+    }
+    $pdo->commit();
+    audit($uid, 'plz_import', "$land: $n");
+    return ['land' => $land, 'eintraege' => $n];
+}
+
+function plz_stand(): array
+{
+    return db()->query('SELECT land, COUNT(*) AS n FROM plz GROUP BY land ORDER BY land')->fetchAll(PDO::FETCH_KEY_PAIR);
 }
 
 /** v18: Kontakt mit PLZ/Land/Sprache/Firma, Bauvorhaben mit verknüpftem Bauherr/Architekt/Handwerker, Lieferadresse beim Muster */
@@ -557,6 +669,7 @@ function load_all(bool $gf = false): array
         'id' => (int)$r['id'], 'firma' => $r['firma'], 'kontakt' => $r['kontakt'], 'rolle' => $r['rolle'], 'adresse' => $r['adresse'],
         'ort' => $r['ort'], 'tel' => $r['tel'], 'mail' => $r['mail'], 'plz' => $r['plz'] ?? '', 'land' => $r['land'] ?: 'AT',
         'sprache' => $r['sprache'] ?: 'DE', 'ist_firma' => (bool)($r['ist_firma'] ?? 0),
+        'anrede' => $r['anrede'] ?? '', 'titel' => $r['titel'] ?? '', 'vorname' => $r['vorname'] ?? '', 'nachname' => $r['nachname'] ?? '',
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
     $out['kf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'firma' => (int)$r['firma_id'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'],
