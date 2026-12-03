@@ -105,6 +105,21 @@ def abmelden():
     return redirect(url_for("anmeldung.anmelden"))
 
 
+# --- Vorschau ----------------------------------------------------------------
+
+# Nur im Vorschau-Modus (ERP_VORSCHAU=1) aktiv; dort gibt es ausschließlich Beispieldaten.
+DEMO_ZUGANG = ("demo", "demo1234")
+
+
+def demo_benutzer_anlegen():
+    db = get_db()
+    name, passwort = DEMO_ZUGANG
+    # OR IGNORE: kein Fehler, wenn ein gleichzeitig startender Prozess schneller war
+    db.execute("INSERT OR IGNORE INTO benutzer (benutzername, passwort_hash) VALUES (?, ?)",
+               (name, generate_password_hash(passwort)))
+    db.commit()
+
+
 # --- Kommandozeile -----------------------------------------------------------
 
 def _passwort_pruefen(passwort):

@@ -37,15 +37,15 @@ def init_db_command():
     click.echo("Datenbank angelegt.")
 
 
-@click.command("demo-daten")
-@with_appcontext
-def demo_daten_command():
-    """Beispieldaten einfügen (nur in eine leere Datenbank)."""
+def demo_daten_einfuegen():
+    """Fügt Beispieldaten ein, wenn noch keine Kunden da sind. Gibt True zurück, wenn eingefügt."""
     init_db()
     db = get_db()
+    # Sperre, damit mehrere gleichzeitig startende Server-Prozesse nicht doppelt einfügen
+    db.execute("BEGIN IMMEDIATE")
     if db.execute("SELECT COUNT(*) FROM kunde").fetchone()[0]:
-        click.echo("Es sind schon Daten vorhanden, es wurde nichts eingefügt.")
-        return
+        db.rollback()
+        return False
     db.executemany(
         "INSERT INTO kunde (name, strasse, plz, ort, email) VALUES (?, ?, ?, ?, ?)",
         [
@@ -63,7 +63,17 @@ def demo_daten_command():
         ],
     )
     db.commit()
-    click.echo("Beispieldaten eingefügt.")
+    return True
+
+
+@click.command("demo-daten")
+@with_appcontext
+def demo_daten_command():
+    """Beispieldaten einfügen (nur in eine leere Datenbank)."""
+    if demo_daten_einfuegen():
+        click.echo("Beispieldaten eingefügt.")
+    else:
+        click.echo("Es sind schon Daten vorhanden, es wurde nichts eingefügt.")
 
 
 def init_app(app):

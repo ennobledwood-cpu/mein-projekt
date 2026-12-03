@@ -3,6 +3,12 @@
 {% block inhalt %}
 <div class="anmeldebox">
   <h1>Anmelden</h1>
+  {% if vorschau %}
+    <div class="meldung hinweis">
+      Vorschau-Zugang: Benutzername <strong>{{ demo_zugang[0] }}</strong>,
+      Passwort <strong>{{ demo_zugang[1] }}</strong>
+    </div>
+  {% endif %}
   {% if keine_benutzer %}
     <div class="meldung hinweis">
       Es gibt noch keinen Benutzer. Lege zuerst einen an, im Terminal mit:<br>

@@ -46,7 +46,16 @@ Dann im Browser <http://127.0.0.1:5000> öffnen und anmelden.
 
 Passwort vergessen? `flask --app erp passwort-aendern DEINNAME`
 
-## Im Internet veröffentlichen
+## Live-Vorschau (Render)
+
+Die Datei `render.yaml` richtet auf [Render](https://render.com) eine Vorschau-Website ein. Jede
+Änderung im Zweig `main` wird dort automatisch veröffentlicht. Die Vorschau läuft mit Beispieldaten
+und dem Zugang **demo / demo1234**; alle Änderungen werden beim nächsten Update zurückgesetzt.
+**Keine echten Daten in die Vorschau eingeben.**
+
+Einrichten: bei Render anmelden → **New** → **Blueprint** → dieses Repository auswählen → **Apply**.
+
+## Im Internet veröffentlichen (echter Betrieb)
 
 Schritt-für-Schritt-Anleitung für PythonAnywhere: [VEROEFFENTLICHEN.md](VEROEFFENTLICHEN.md)
 

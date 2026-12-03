@@ -263,3 +263,26 @@ def test_benutzer_anlegen_per_kommandozeile(app):
     assert "gibt es schon" in r.output
     r = runner.invoke(args=["passwort-aendern", "anna"], input="neues-pw-123\nneues-pw-123\n")
     assert r.exit_code == 0, r.output
+
+
+def test_vorschau_modus(tmp_path, monkeypatch):
+    monkeypatch.setenv("ERP_VORSCHAU", "1")
+    app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "v.sqlite"), "SECRET_KEY": "t"})
+    assert len(abfrage(app, "SELECT * FROM kunde")) == 2
+    c = app.test_client()
+    seite = c.get("/anmelden").get_data(as_text=True)
+    assert "Vorschau-Zugang" in seite and "demo1234" in seite
+    with c.session_transaction() as sitzung:
+        token = sitzung["csrf"]
+    r = c.post("/anmelden", data={"benutzername": "demo", "passwort": "demo1234", "csrf": token})
+    assert r.status_code == 302
+    assert "Vorschau mit Beispieldaten" in c.get("/").get_data(as_text=True)
+
+    # zweiter Start legt nichts doppelt an
+    create_app({"TESTING": True, "DATABASE": str(tmp_path / "v.sqlite"), "SECRET_KEY": "t"})
+    assert len(abfrage(app, "SELECT * FROM kunde")) == 2
+
+
+def test_ohne_vorschau_kein_demo_zugang(app, anonym):
+    assert "demo1234" not in anonym.get("/anmelden").get_data(as_text=True)
+    assert abfrage(app, "SELECT * FROM benutzer WHERE benutzername = 'demo'") == []

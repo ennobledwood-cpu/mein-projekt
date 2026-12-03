@@ -1,0 +1,22 @@
+# Vorschau-Website auf Render (https://render.com).
+# Jede Änderung im Zweig "main" auf GitHub wird automatisch veröffentlicht.
+# Achtung: Im kostenlosen Tarif wird die Datenbank bei jedem Update und Neustart
+# zurückgesetzt. Deshalb läuft die App hier im Vorschau-Modus mit Beispieldaten.
+services:
+  - type: web
+    name: mein-erp-vorschau
+    runtime: python
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "erp:create_app()" --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ERP_VORSCHAU
+        value: "1"
+      - key: ERP_HTTPS
+        value: "1"
+      - key: ERP_SECRET_KEY
+        generateValue: true

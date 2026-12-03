@@ -24,6 +24,9 @@
     </form>
     {% endif %}
   </header>
+  {% if vorschau %}
+  <div class="vorschau-band">Vorschau mit Beispieldaten · Änderungen werden beim nächsten Update zurückgesetzt</div>
+  {% endif %}
   <main>
     {% with meldungen = get_flashed_messages(with_categories=true) %}
       {% for art, text in meldungen %}
