@@ -305,9 +305,9 @@ auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfo
 
 muster(){return head("Musterversand","Welche Muster an wen gehen",'<button class="btn p" data-new="muster">+ Musteranfrage</button>')+`<div class="card"><table class="stack"><thead><tr><th>Kunde</th><th>Bauvorhaben</th><th>Muster</th><th>Angefragt</th><th>Status</th><th></th></tr></thead><tbody>${V.muster.map(m=>`<tr><td><b>${esc(kn(m.kunde))}</b></td><td>${m.projekt&&projekt(m.projekt)?esc(projekt(m.projekt).name):"–"}</td><td>${esc(m.artikel)}</td><td>${fdate(m.datum)}</td><td><span class="tag ${m.status=="Versendet"?"ok":"pink"}">${esc(m.status)}</span></td><td>${m.status=="Offen"?`<button class="btn s" data-ship="${m.id}">Als versendet markieren</button>`:""}</td></tr>`).join("")}</tbody></table></div>`},
 
-aufgaben(){const mine=filt&&TEAM.some(t=>t[0]==filt)?filt:"";const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine)).sort((a,b)=>a.done-b.done||(a.bis||"").localeCompare(b.bis||""));
+aufgaben(){const mine=filt&&(TEAM.some(t=>t[0]==filt)||isAbt(filt))?filt:"";const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine)).sort((a,b)=>a.done-b.done||(a.bis||"").localeCompare(b.bis||""));
  const n=k=>V.aufgaben.filter(a=>(a.kat||"job")==k&&!a.done).length;
- return head("Aufgaben",atab=="job"?"Jobaufgaben: Kunden, Projekte, Angebote, Muster":"Interne To-dos: Büro, Organisation – nichts mit Kunden",atab=="job"?'<button class="btn p" data-new="aufgabe">+ Jobaufgabe</button>':'<button class="btn p" data-new="todo">+ Internes To-do</button>')+`<div class="tools"><button class="btn ${atab=="job"?"p":""}" data-atab="job">Jobaufgaben (${n("job")})</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">Interne To-dos (${n("intern")})</button><select id="filt" style="margin-left:auto;max-width:220px"><option value="">Ganzes Team</option>${teamOpts(mine)}</select></div><div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${a.deal&&D.deals.some(d=>d.id==a.deal)?` <a class="note" href="#" data-edit="deal" data-id="${a.deal}">Chance öffnen →</a>`:""}</span><span class="who">${esc(a.wer||"wer Zeit hat")} · ${fdate(a.bis)}</span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>`},
+ return head("Aufgaben",atab=="job"?"Jobaufgaben: Kunden, Projekte, Angebote, Muster":"Interne To-dos: Büro, Organisation – nichts mit Kunden",atab=="job"?'<button class="btn p" data-new="aufgabe">+ Jobaufgabe</button>':'<button class="btn p" data-new="todo">+ Internes To-do</button>')+`<div class="tools"><button class="btn ${atab=="job"?"p":""}" data-atab="job">Jobaufgaben (${n("job")})</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">Interne To-dos (${n("intern")})</button><select id="filt" style="margin-left:auto;max-width:220px"><option value="">Ganzes Team</option>${werOpts(mine)}</select></div><div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${a.deal&&D.deals.some(d=>d.id==a.deal)?` <a class="note" href="#" data-edit="deal" data-id="${a.deal}">Chance öffnen →</a>`:""}</span><span class="who">${esc(a.wer||"wer Zeit hat")} · ${fdate(a.bis)}</span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>`},
 
 team(){return head("Team","Rollen im System – später mit Logins und Rechten")+`<div class="team">${TEAM.map(([n,r])=>`<div class="card person"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div><b>${esc(n)}</b><div class="note">${esc(r)}</div><div class="note">${V.aufgaben.filter(a=>a.wer==n&&!a.done).length} offene Aufgaben</div></div></div>`).join("")}</div>`}
 };
@@ -374,7 +374,10 @@ async function saveS(msg){
  catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 if(SERVER)api("settings").then(r=>{if(r&&r.gesellschaften){S=r;if(migrateS()&&ME.role=="admin")api("settings",S).catch(()=>{})}else if(ME.role=="admin"){api("settings",S).catch(()=>{})}render()}).catch(()=>{});
 /** Rechte einer Person: Vereinigung aller Rollen */
-function rightsOf(name){const t=S.team[name];const out={};if(!t)return out;
+/** Vorläufig: jeder hat jede Rolle (Hans, 03.12.2026) – unter Rollen & Rechte abschaltbar */
+const alleRollen=()=>S.alleRollen!==false;
+const rolesOf=n=>alleRollen()?Object.keys(S.rollen):(S.team[n]?.roles||[]);
+function rightsOf(name){let t=S.team[name];const out={};if(!t)return out;t={...t,roles:rolesOf(name)};
  for(const r of t.roles){const def=S.rollen[r]||{};for(const [a] of AREAS){out[a]=[...new Set(((out[a]||"")+(def[a]||"")).split(""))].join("")}}return out}
 const REGELN=[["mindest_db","Mindest-Deckungsbeitrag 20 €/m²","Angebot kann nicht versendet/angenommen werden, solange eine Holzposition darunter liegt."],
  ["min_25","Unter 25 m² kein Projektgeschäft","Bei Warnung wird mit Faktor 2,20 gerechnet."],
@@ -406,7 +409,8 @@ R.einstellungen=function(){
  if(stab=="regeln")body=`<div class="card"><table class="stack"><thead><tr><th>Regel</th><th>Verhalten</th></tr></thead><tbody>${REGELN.map(([k,l,n])=>`<tr><td><b>${esc(l)}</b>${n?`<div class="note">${esc(n)}</div>`:""}</td><td><select data-regel="${k}" ${ro?"disabled":""} style="max-width:220px"><option value="warnung" ${!regelSperrt(k)?"selected":""}>Nur Warnung</option><option value="sperre" ${regelSperrt(k)?"selected":""}>Sperre</option></select></td></tr>`).join("")}</tbody></table></div>
   <p class="note">„Nur Warnung“: das System weist darauf hin, lässt aber weiterarbeiten. „Sperre“: Speichern bzw. Versand ist nicht möglich. Fehlende Preise bleiben immer gesperrt, weil ohne Preis nicht gerechnet werden kann.</p>`;
  if(stab=="rechte"){const def=S.rollen[srole]||{};
-  body=`<div class="tools">${Object.keys(S.rollen).map(r=>`<button class="btn s ${r==srole?"p":""}" data-srole="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+  body=`<div class="card" style="border-left:6px solid ${alleRollen()?"var(--ok)":"var(--line)"}"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-alle ${alleRollen()?"checked":""} ${ro?"disabled":""} style="width:22px;height:22px;min-height:22px"> <span><b>Vorläufig: jeder hat jede Rolle</b><div class="note">Alle können alles anlegen und bearbeiten, Aufgaben werden einzelnen Personen zugeordnet. Die Rollen unten gelten erst, wenn du das Häkchen entfernst. Einkaufspreise sieht weiterhin nur, wer Administrator ist.</div></span></label></div>
+  <div class="tools">${Object.keys(S.rollen).map(r=>`<button class="btn s ${r==srole?"p":""}" data-srole="${esc(r)}">${esc(r)}</button>`).join("")}</div>
   <div class="card"><h2>${esc(srole)}</h2><p class="note" style="margin-top:-6px">${esc(def._note||"")}</p>
   <div class="scroll"><table><thead><tr><th>Bereich</th>${ACTS.map(([,l])=>`<th style="text-align:center">${l}</th>`).join("")}</tr></thead><tbody>
   ${AREAS.map(([a,l])=>`<tr><td>${l}</td>${ACTS.map(([k])=>`<td style="text-align:center"><input type="checkbox" style="width:22px;height:22px;min-height:22px" data-right="${a}:${k}" ${(def[a]||"").includes(k)?"checked":""} ${ro||srole=="Geschäftsführung"?"disabled":""} aria-label="${l} – ${k}"></td>`).join("")}</tr>`).join("")}
@@ -419,13 +423,14 @@ R.einstellungen=function(){
 
 R.arbeitsplatz=function(){const me=meName();const t=today();const in7=addDays(t,7);
  const offen=V.aufgaben.filter(a=>!a.done);
- const job=offen.filter(a=>(a.kat||"job")=="job"&&a.wer==me);
+ const abt=meineAbt();const fuerMich=a=>a.wer==me||abt.includes(a.wer);
+ const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a));
  const ueb=job.filter(a=>a.typ=="Übergabe");const rest=job.filter(a=>a.typ!="Übergabe");
  const ueber=rest.filter(a=>a.bis&&a.bis<t),heute=rest.filter(a=>a.bis==t),bald=rest.filter(a=>a.bis>t&&a.bis<=in7);
  const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&d.betreuer==me);const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>a.next_date.localeCompare(b.next_date));
  const deleg=offen.filter(a=>a.typ=="Delegiert"&&a.von==me);
- const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||a.wer==me)).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
- const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.deal&&D.deals.some(d=>d.id==a.deal)?` <a class="note" href="#" data-edit="deal" data-id="${a.deal}">Chance öffnen →</a>`:""}</span><span class="who">${a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
+ const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
+ const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.deal&&D.deals.some(d=>d.id==a.deal)?` <a class="note" href="#" data-edit="deal" data-id="${a.deal}">Chance öffnen →</a>`:""}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
  const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list">${arr.map(a=>tl(a)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
  const hint=SERVER&&!mePerson()?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
  return head("Mein Arbeitsplatz",`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`)+hint+
@@ -486,7 +491,7 @@ R.firmen=function(){
 R.team=function(){return head("Team","Rollen, Marken und Rechte pro Person")+`<div class="team">${TEAM.map(([n,r])=>{const t=S.team[n]||{roles:[],marken:[]};const rt=rightsOf(n);
  const sees=AREAS.filter(([a])=>(rt[a]||"").includes("r")).length;
  return `<div class="card person" style="align-items:start"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div style="flex:1"><b>${esc(n)}</b><div class="note">${esc(r)}</div>
- <div class="tools" style="margin:8px 0 4px">${t.roles.map(x=>`<span class="tag">${esc(x)}</span>`).join("")||'<span class="tag pink">keine Rolle</span>'}</div>
+ <div class="tools" style="margin:8px 0 4px">${alleRollen()?'<span class="tag ok">vorläufig alle Rollen</span>':t.roles.map(x=>`<span class="tag">${esc(x)}</span>`).join("")||'<span class="tag pink">keine Rolle</span>'}</div>
  <div class="note">${t.login?"Login: "+esc(t.login)+" · ":'<span style="color:var(--pink)">kein Login zugeordnet</span> · '}${t.marken.length} Marke(n) · sieht ${sees} von ${AREAS.length} Bereichen${(rt.kalkulation||"").includes("r")?" · <b>sieht Kalkulation</b>":""}</div>
  ${canAdmin()?`<button class="btn s" style="margin-top:8px" data-tedit="${esc(n)}">Rollen & Marken</button>`:""}</div></div>`}).join("")}</div>
  <p class="note">Im Echtbetrieb werden diese Rollen den Anmelde-Zugängen zugeordnet.</p>`};
@@ -533,6 +538,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[dat
  else if(b.dataset.snew){editSetting(b.dataset.snew,null)}
  else if(b.hasAttribute("data-sreset")){S.rollen[srole]=structuredClone(ROLE_DEFAULTS[srole]||{});saveS("Rolle zurückgesetzt")}
  else if(b.dataset.tedit){editTeam(b.dataset.tedit)}});
+document.addEventListener("change",e=>{const c=e.target;if(c.dataset.alle===undefined)return;S.alleRollen=c.checked;saveS(c.checked?"Alle haben vorläufig alle Rollen":"Rollen gelten jetzt je Person")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.zu)return;const[a,code]=c.dataset.zu.split("|");S.zuordnung=S.zuordnung||{};
  const cur=new Set(zuordnung(a));c.checked?cur.add(code):cur.delete(code);S.zuordnung[a]=[...cur];saveS("Zuordnung gespeichert")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.regel)return;S.regeln={...REGEL_DEF,...(S.regeln||{}),[c.dataset.regel]:c.value};saveS("Regel gespeichert")});
@@ -836,7 +842,12 @@ function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
   if(a)f.elements.next_action.value=a;if(days)f.elements.next_date.value=addDays(today(),days);
   f.querySelector("[data-nxl]").textContent=e=="Termin vereinbart"?"Termin am":"Datum";if(e=="Termin vereinbart")f.elements.next_date.focus()})}
 /* ---- Übergabe Innendienst -> Fachberater, Delegation Fachberater -> Innendienst ---- */
-const byRole=r=>Object.entries(S.team).filter(([,t])=>t.roles.includes(r)).map(([n])=>n);
+/** Abteilungen: Aufgaben können statt einer Person einer Abteilung zugeordnet werden */
+const ABTEILUNGEN=[["Verkauf","Fachberater"],["Innendienst","Innendienst"],["Buchhaltung","Buchhaltung"],["Einkauf","Einkauf"],["Logistik","Logistik"],["Marketing","Marketing"],["Geschäftsführung","Geschäftsführung"]];
+const isAbt=w=>ABTEILUNGEN.some(([a])=>a==w);
+const meineAbt=()=>{const me=meName();const rs=rolesOf(me);return ABTEILUNGEN.filter(([,r])=>rs.includes(r)).map(([a])=>a)};
+const werOpts=v=>`<optgroup label="Person">${teamOpts(isAbt(v)?"":v)}</optgroup><optgroup label="Abteilung">${ABTEILUNGEN.map(([a])=>`<option value="${a}" ${a==v?"selected":""}>Abteilung ${a}</option>`).join("")}</optgroup>`;
+const byRole=r=>Object.keys(S.team).filter(n=>rolesOf(n).includes(r));
 const nameOpts=(arr,v)=>arr.map(n=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
 /** Team-Person des angemeldeten Logins (Zuordnung unter Team → Rollen & Marken → Login-E-Mail) */
 const mePerson=()=>{if(!ME)return "Denise Havla";const e=(ME.email||"").toLowerCase();const hit=Object.entries(S.team).find(([,t])=>(t.login||"").toLowerCase()==e);
@@ -857,7 +868,7 @@ function handoffDlg(d){const fbs=byRole("Fachberater");
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}})}
 function delegDlg(d){const ids=byRole("Innendienst");
  openDlg(`<h2>↘ An Innendienst delegieren</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))} – du bleibst verantwortlich</p><div class="f">
- <label>An<select name="wer">${nameOpts(ids,"Denise Havla")}</select></label><label>Bis<input name="bis" type="date" required value="${addDays(today(),1)}"></label>
+ <label>An<select name="wer"><optgroup label="Person">${nameOpts(ids,"Denise Havla")}</optgroup><optgroup label="Abteilung"><option value="Innendienst">Abteilung Innendienst</option></optgroup></select></label><label>Bis<input name="bis" type="date" required value="${addDays(today(),1)}"></label>
  <label class="w">Was ist zu tun<input name="t" required list="deleglist" placeholder="z. B. Muster senden"><datalist id="deleglist">${["Muster senden","Unterlagen / Datenblatt senden","Materialauswahl senden","Termin vereinbaren","Kunde anrufen und nachfragen"].map(x=>`<option value="${x}">`).join("")}</datalist></label></div>
  <p class="note">Beim Erledigen muss das Ergebnis und ein neuer Wiedervorlagetermin für dich eingetragen werden.</p>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Delegieren</button></div>`,async f=>{
@@ -986,9 +997,9 @@ muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f"><label>Kunde<select 
  const f=dlg.querySelector("form");const w=()=>{const k=+f.elements.kunde.value,pj=+f.elements.projekt.value;const prev=V.muster.filter(m=>(pj&&m.projekt==pj)||m.kunde==k);
   f.querySelector("#mwarn").innerHTML=prev.length?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px"><b>Achtung – bereits Muster erhalten:</b>${prev.map(m=>`<div>${esc(m.artikel)} <span class="note">an ${esc(kn(m.kunde))} · ${fdate(m.datum)} · ${esc(m.status)}</span></div>`).join("")}<div class="note">Versand ist trotzdem möglich.</div></div>`:""};
  f.elements.kunde.onchange=w;f.elements.projekt.onchange=w;w()},
-aufgabe(){openDlg(`<h2>Neue Jobaufgabe</h2><div class="f"><label class="w">Was ist zu tun<input name="t" required placeholder="z. B. Angebot Hotel Alpenblick nachfassen"></label><label class="w">Verkaufschance (optional)<select name="deal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label><label>Wer<select name="wer">${teamOpts(meName())}</select></label><label>Bis<input name="bis" type="date" value="${today()}"></label></div>
+aufgabe(){openDlg(`<h2>Neue Jobaufgabe</h2><div class="f"><label class="w">Was ist zu tun<input name="t" required placeholder="z. B. Angebot Hotel Alpenblick nachfassen"></label><label class="w">Verkaufschance (optional)<select name="deal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label><label>Wer<select name="wer">${werOpts(meName())}</select></label><label>Bis<input name="bis" type="date" value="${today()}"></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{const w=f.elements.wer.value;store("aufgaben",{t:val(f,"t"),wer:w,von:meName()!=w?meName():"",bis:f.elements.bis.value||today(),done:false,kat:"job",deal:+f.elements.deal.value||0},"Jobaufgabe angelegt")})},
-todo(){openDlg(`<h2>Internes To-do</h2><p class="note" style="margin-top:-8px">Büro & Organisation – z. B. Geschirrspültabs kaufen, Küche, Drucker, Post</p><div class="f"><label class="w">Was ist zu tun<input name="t" required></label><label>Wer<select name="wer"><option value="">Wer Zeit hat</option>${teamOpts(meName())}</select></label><label>Bis<input name="bis" type="date" value="${addDays(today(),3)}"></label></div>
+todo(){openDlg(`<h2>Internes To-do</h2><p class="note" style="margin-top:-8px">Büro & Organisation – z. B. Geschirrspültabs kaufen, Küche, Drucker, Post</p><div class="f"><label class="w">Was ist zu tun<input name="t" required></label><label>Wer<select name="wer"><option value="">Wer Zeit hat</option>${werOpts(meName())}</select></label><label>Bis<input name="bis" type="date" value="${addDays(today(),3)}"></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{store("aufgaben",{t:val(f,"t"),wer:f.elements.wer.value,von:meName(),bis:f.elements.bis.value||today(),done:false,kat:"intern"},"To-do angelegt")})}
 };
 const COLL={kunde:"kf",deal:"deals",auftrag:"auftraege"};
