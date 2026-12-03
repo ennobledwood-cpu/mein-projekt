@@ -13,13 +13,15 @@ const ALLOWED_MIME = [
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx', 'application/vnd.ms-excel' => 'xls',
     'image/vnd.dwg' => 'dwg', 'application/acad' => 'dwg', 'application/x-dwg' => 'dwg', 'image/x-dwg' => 'dwg',
 ];
-const DATEI_ARTEN = ['Bild', 'Plan', 'Unterlage', 'Sonstiges'];
+const DATEI_ARTEN = ['Bild', 'Plan', 'Unterlage', 'Auftragsbestätigung', 'Rechnung', 'Sonstiges'];
 const BACKUP_KEEP = 30;
 // Kontaktrollen laut Pflichtenheft CRM-01 (leer = noch nicht zugeordnet)
 // Vertriebsstufen laut Pflichtenheft SAL-02
 /** Projektphasen: 1–4 Verkauf (von Hand), 5–8 Auftrag (später automatisch über Belege), dazu Pause und Abschlüsse ohne Auftrag */
 const PHASEN_VERKAUF = ['Neue Anfrage', 'Bemusterung', 'Angebot', 'Kurz vor Abschluss'];
-const PHASEN_AUFTRAG = ['AB gesendet', 'In Produktion', 'In Auslieferung', 'Abgeschlossen'];
+const PHASEN_AUFTRAG = ['Teilrechnung erstellen', 'Anzahlung offen', 'In Produktion', 'In Auslieferung', 'Schlussrechnung offen', 'Abgeschlossen'];
+/** Phasen, aus denen nur Buchhaltung oder Geschäftsführung weiterschieben dürfen (Etappe 2 „Geld“) */
+const PHASEN_BUCHHALTUNG = ['Teilrechnung erstellen', 'Anzahlung offen', 'Schlussrechnung offen'];
 const STUFEN = [...PHASEN_VERKAUF, ...PHASEN_AUFTRAG, 'Verschoben', 'Verloren', 'Über andere Anfrage'];
 const PHASEN_OFFEN = [...PHASEN_VERKAUF, 'Verschoben'];
 /** Nur diese Rollen sind Mitbewerber untereinander – alle anderen (Bauherr, Architekt …) gehören zum selben Auftrag */
@@ -66,6 +68,11 @@ function schema(): array
             'quelle_detail' => ['quelle_detail', 's', false, 200],
             'kanal' => ['kanal', 'e', false, ['', 'Telefon', 'E-Mail', 'Kontaktformular', 'Onlineshop', 'Persönlich']],
             'empfehler' => ['empfehler_id', 'o', false, 'kunden'], 'empfehler_name' => ['empfehler_name', 's', false, 200],
+            // Etappe 2 „Geld“: Anzahlung, Teilrechnung, Zahlung, GF-Freigabe, Schlussrechnung
+            'anzahlung_pct' => ['anzahlung_pct', 'f', false, null], 'tr_nr' => ['tr_nr', 's', false, 60], 'tr_betrag' => ['tr_betrag', 'f', false, null],
+            'tr_datum' => ['tr_datum', 'd', false, null], 'zahlung_datum' => ['zahlung_datum', 'd', false, null], 'zahlung_betrag' => ['zahlung_betrag', 'f', false, null],
+            'freigabe' => ['gf_freigabe', 's', false, 500], 'sr_nr' => ['sr_nr', 's', false, 60], 'sr_betrag' => ['sr_betrag', 'f', false, null],
+            'sr_datum' => ['sr_datum', 'd', false, null], 'sz_datum' => ['sz_datum', 'd', false, null],
         ],
         // Bauvorhaben (CRM-02): getrennt von Kontakt und Anfrage
         'projekte' => [
@@ -219,6 +226,10 @@ function ensure_schema(): void
         migrate_v24($pdo);
         $v = 24;
     }
+    if ($v === 24) {
+        migrate_v25($pdo);
+        $v = 25;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -264,8 +275,100 @@ function ensure_schema(): void
     migrate_v22($pdo);
     migrate_v23($pdo);
     migrate_v24($pdo);
+    migrate_v25($pdo);
 }
 
+/** v25: Etappe 2 „Geld“ – Teilrechnung, Anzahlung, Zahlung, GF-Freigabe, Schlussrechnung; „AB gesendet“ → „Teilrechnung erstellen“ */
+function migrate_v25(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(deals)')->fetchAll(), 'name');
+    foreach ([['anzahlung_pct', 'REAL'], ['tr_nr', "TEXT NOT NULL DEFAULT ''"], ['tr_betrag', 'REAL'], ['tr_datum', 'TEXT'], ['zahlung_datum', 'TEXT'],
+              ['zahlung_betrag', 'REAL'], ['gf_freigabe', "TEXT NOT NULL DEFAULT ''"], ['sr_nr', "TEXT NOT NULL DEFAULT ''"], ['sr_betrag', 'REAL'],
+              ['sr_datum', 'TEXT'], ['sz_datum', 'TEXT']] as [$c, $t]) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE deals ADD COLUMN $c $t");
+        }
+    }
+    $pdo->exec("UPDATE deals SET stage = 'Teilrechnung erstellen', anzahlung_pct = COALESCE(anzahlung_pct, 50) WHERE stage = 'AB gesendet'");
+    $pdo->exec('PRAGMA user_version = 25');
+    $pdo->commit();
+}
+
+/** Hat der Benutzer eine der Rollen? Solange „jeder hat jede Rolle“ gilt (Einstellungen), immer ja; Admin immer ja */
+function hat_rolle(int $uid, array $rollen): bool
+{
+    $st = db()->prepare('SELECT email, role FROM users WHERE id = ?');
+    $st->execute([$uid]);
+    $u = $st->fetch();
+    if (!$u) {
+        return false; // z. B. Webhook ohne Benutzer
+    }
+    if ($u['role'] === 'admin') {
+        return true;
+    }
+    $set = load_settings() ?? [];
+    if (($set['alleRollen'] ?? true) !== false) {
+        return true;
+    }
+    foreach (($set['team'] ?? []) as $t) {
+        if (strcasecmp(trim((string)($t['login'] ?? '')), (string)$u['email']) === 0 && array_intersect($rollen, (array)($t['roles'] ?? []))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Regeln Etappe 2: wer darf die Auftragsphasen schieben, was muss dabei erfasst sein */
+function geld_regeln(?array $alt, array $row, int $uid): void
+{
+    $von = $alt['stage'] ?? '';
+    $nach = $row['stage'];
+    if ($von === $nach) {
+        return;
+    }
+    $bh = fn() => hat_rolle($uid, ['Buchhaltung', 'Geschäftsführung']);
+    if ((in_array($von, PHASEN_BUCHHALTUNG, true) || $nach === 'Abgeschlossen' && in_array($von, PHASEN_AUFTRAG, true)) && !$bh()) {
+        throw new InputError("Aus der Phase „{$von}“ darf nur die Buchhaltung oder die Geschäftsführung weiterschieben.");
+    }
+    if ($nach === 'Anzahlung offen' && trim((string)($row['tr_nr'] ?? '')) === '') {
+        throw new InputError('Bitte die Nummer der Teilrechnung eintragen.');
+    }
+    if ($nach === 'In Produktion' && in_array($von, ['Teilrechnung erstellen', 'Anzahlung offen'], true) && empty($row['zahlung_datum'])) {
+        if (!hat_rolle($uid, ['Geschäftsführung'])) {
+            throw new InputError('Produktion ohne Zahlungseingang nur mit Freigabe der Geschäftsführung.');
+        }
+        if (trim((string)($row['gf_freigabe'] ?? '')) === '') {
+            throw new InputError('Bitte den Grund für die Freigabe ohne Zahlung eintragen.');
+        }
+    }
+    if ($nach === 'Abgeschlossen' && in_array($von, PHASEN_AUFTRAG, true) && empty($row['sz_datum']) && !hat_rolle($uid, ['Geschäftsführung'])) {
+        throw new InputError('Abgeschlossen erst nach Eingang der Schlusszahlung.');
+    }
+}
+
+/** Aufgabe + E-Mail an die Buchhaltung (Teilrechnung bzw. Schlussrechnung fällig) */
+function buchhaltung_info(PDO $pdo, array $row, int $id, int $uid, string $was): void
+{
+    $pct = (float)($row['anzahlung_pct'] ?? 50) ?: 50;
+    $wert = (float)($row['wert'] ?? 0);
+    $betrag = $was === 'tr' ? round($wert * $pct / 100, 2) : null;
+    $kunde = $pdo->prepare('SELECT firma FROM kunden WHERE id = ?');
+    $kunde->execute([(int)$row['kunde_id']]);
+    $kn = (string)$kunde->fetchColumn();
+    $titel = $was === 'tr'
+        ? "💶 Teilrechnung {$pct} % erstellen – {$row['titel']} ({$kn})" . ($wert ? ' – ' . number_format($betrag, 2, ',', '.') . ' € netto' : '')
+        : "💶 Schlussrechnung erstellen – {$row['titel']} ({$kn})";
+    $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, prio, abteilung, notiz, created_by)
+        VALUES (?, 'Buchhaltung', date('now'), 0, ?, ?, ?, ?, ?, 'job', '1', 'Buchhaltung', ?, ?)")
+        ->execute([$titel, (int)$row['firma_id'], $id, (int)$row['kunde_id'], $row['projekt_id'] ?: null, user_name($pdo, $uid),
+            $was === 'tr' ? 'Auftragsbestätigung liegt bei der Anfrage. Teilrechnung in sevDesk erstellen, danach im ERP „Teilrechnung erstellt“ mit Nummer und Betrag eintragen.'
+                : 'Rest + tatsächliche Lieferkosten ± Mengenänderung. Danach im ERP „Schlussrechnung erstellt“ eintragen.', $uid]);
+    mail_rolle('Buchhaltung', $titel, $titel . "
+
+" . ($was === 'tr' ? 'Die Auftragsbestätigung liegt im ERP bei der Anfrage.' : '') . "
+Bitte im BRM-ERP unter „Laufende Projekte → Aufträge“ erledigen.");
+}
 /** v24: Infos zum Bauvorhaben (wer soll anfragen / wer hat den Zuschlag – oft vom Architekten) */
 function migrate_v24(PDO $pdo): void
 {
@@ -585,11 +688,17 @@ function user_name(PDO $pdo, int $uid): string
 /** E-Mail an alle Personen mit Rolle Geschäftsführung (Login-E-Mail unter Team). Fehler beim Versand blockieren nie das Speichern. */
 function mail_gf(string $betreff, string $text): void
 {
+    mail_rolle('Geschäftsführung', $betreff, $text);
+}
+
+/** E-Mail an alle Teammitglieder mit dieser Rolle (Login-E-Mail unter Team) */
+function mail_rolle(string $rolle, string $betreff, string $text): void
+{
     $team = load_settings()['team'] ?? [];
     $an = [];
     foreach ($team as $t) {
         $mail = trim((string)($t['login'] ?? ''));
-        if (in_array('Geschäftsführung', (array)($t['roles'] ?? []), true) && filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+        if (in_array($rolle, (array)($t['roles'] ?? []), true) && filter_var($mail, FILTER_VALIDATE_EMAIL)) {
             $an[] = $mail;
         }
     }
@@ -875,6 +984,10 @@ function load_all(bool $gf = false): array
         'quelle' => $r['quelle'], 'betreuer' => $r['betreuer'], 'created' => $r['created_at'],
         'quelle_detail' => $r['quelle_detail'] ?? '', 'empfehler' => (int)($r['empfehler_id'] ?? 0), 'empfehler_name' => $r['empfehler_name'] ?? '', 'kanal' => $r['kanal'] ?? '',
         'geschlossen_am' => $r['geschlossen_am'] ?? null,
+        'anzahlung_pct' => $r['anzahlung_pct'] === null ? null : (float)$r['anzahlung_pct'], 'tr_nr' => $r['tr_nr'] ?? '', 'tr_betrag' => $r['tr_betrag'] === null ? null : (float)$r['tr_betrag'],
+        'tr_datum' => $r['tr_datum'] ?? null, 'zahlung_datum' => $r['zahlung_datum'] ?? null, 'zahlung_betrag' => $r['zahlung_betrag'] === null ? null : (float)$r['zahlung_betrag'],
+        'freigabe' => $r['gf_freigabe'] ?? '', 'sr_nr' => $r['sr_nr'] ?? '', 'sr_betrag' => $r['sr_betrag'] === null ? null : (float)$r['sr_betrag'],
+        'sr_datum' => $r['sr_datum'] ?? null, 'sz_datum' => $r['sz_datum'] ?? null,
     ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
     $out['projekte'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'name' => $r['name'], 'adresse' => $r['adresse'], 'plz' => $r['plz'], 'ort' => $r['ort'],
@@ -1141,6 +1254,14 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
                 aenderungen_protokollieren($pdo, $table, $id, $alt, $row, $uid);
             }
             if ($table === 'deals') {
+                // Geld-Felder, die ein Formular nicht mitschickt, bleiben erhalten
+                foreach (['anzahlung_pct' => 'anzahlung_pct', 'tr_nr' => 'tr_nr', 'tr_betrag' => 'tr_betrag', 'tr_datum' => 'tr_datum', 'zahlung_datum' => 'zahlung_datum',
+                          'zahlung_betrag' => 'zahlung_betrag', 'freigabe' => 'gf_freigabe', 'sr_nr' => 'sr_nr', 'sr_betrag' => 'sr_betrag', 'sr_datum' => 'sr_datum', 'sz_datum' => 'sz_datum'] as $k => $c) {
+                    if (!array_key_exists($k, $in) && array_key_exists($c, $alt)) {
+                        $row[$c] = $alt[$c];
+                    }
+                }
+                geld_regeln($alt, $row, $uid);
                 naechste_aktion($pdo, $alt, $row, $in, $id, $uid);
                 if (!in_array($row['stage'], PHASEN_OFFEN, true)) {
                     $row['geschlossen_am'] = !in_array($alt['stage'], PHASEN_OFFEN, true) ? ($alt['geschlossen_am'] ?? date('Y-m-d')) : date('Y-m-d');
@@ -1161,6 +1282,22 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             }
             if ($table === 'aufgaben') {
                 $pdo->prepare("UPDATE aufgaben SET erledigt_am = CASE WHEN erledigt = 1 THEN COALESCE(erledigt_am, datetime('now')) ELSE NULL END WHERE id = ?")->execute([$id]);
+            }
+            // erledigte Buchhaltungs-Schritte haken die passende Aufgabe ab
+            if ($table === 'deals' && $alt) {
+                $fertig = $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = ? WHERE deal_id = ? AND wer = 'Buchhaltung' AND erledigt = 0 AND titel LIKE ?");
+                if ($alt['stage'] === 'Teilrechnung erstellen' && $row['stage'] !== 'Teilrechnung erstellen') {
+                    $fertig->execute(['Teilrechnung ' . ($row['tr_nr'] ?? ''), $id, '💶 Teilrechnung%']);
+                }
+                if (trim((string)($row['sr_nr'] ?? '')) !== '' || ($alt['stage'] === 'Schlussrechnung offen' && $row['stage'] !== 'Schlussrechnung offen')) {
+                    $fertig->execute(['Schlussrechnung ' . ($row['sr_nr'] ?? ''), $id, '💶 Schlussrechnung%']);
+                }
+            }
+            if ($table === 'deals' && $alt && $row['stage'] === 'Teilrechnung erstellen' && $alt['stage'] !== 'Teilrechnung erstellen') {
+                buchhaltung_info($pdo, $row + ['firma_id' => $alt['firma_id'], 'kunde_id' => $alt['kunde_id'], 'projekt_id' => $alt['projekt_id']], $id, $uid, 'tr');
+            }
+            if ($table === 'deals' && $alt && $row['stage'] === 'Schlussrechnung offen' && $alt['stage'] !== 'Schlussrechnung offen') {
+                buchhaltung_info($pdo, $row + ['firma_id' => $alt['firma_id'], 'kunde_id' => $alt['kunde_id'], 'projekt_id' => $alt['projekt_id']], $id, $uid, 'sr');
             }
             if ($table === 'deals' && $alt && in_array($row['stage'], PHASEN_AUFTRAG, true) && !in_array($alt['stage'], PHASEN_AUFTRAG, true)) {
                 andere_anfragen_schliessen($pdo, $row, $id, $uid);
@@ -1299,7 +1436,7 @@ function store_upload(string $entity, int $entityId, array $file, int $uid, stri
     if ($entity === 'projekte' && $art === 'Bild') {
         // Referenzfoto: ausgeliefertes Bauvorhaben gilt damit als fotografiert (Fahne ✅)
         db()->prepare("UPDATE projekte SET foto_status = 'fotografiert', foto_am = COALESCE(foto_am, date('now')) WHERE id = ? AND foto_status = ''
-            AND EXISTS (SELECT 1 FROM deals d WHERE d.projekt_id = projekte.id AND d.deleted_at IS NULL AND d.stage IN ('In Auslieferung', 'Abgeschlossen'))")
+            AND EXISTS (SELECT 1 FROM deals d WHERE d.projekt_id = projekte.id AND d.deleted_at IS NULL AND d.stage IN ('In Auslieferung', 'Schlussrechnung offen', 'Abgeschlossen'))")
             ->execute([$entityId]);
     }
     return ['id' => $id, 'entity' => $entity, 'entity_id' => $entityId, 'name' => $name, 'mime' => $mime, 'size' => (int)$file['size'], 'art' => $art,
