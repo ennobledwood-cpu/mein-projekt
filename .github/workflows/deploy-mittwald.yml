@@ -1,0 +1,49 @@
+name: Auf Mittwald hochladen
+
+on:
+  push:
+    branches: [main]
+    paths: ["public/**", ".github/workflows/deploy-mittwald.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-mittwald
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zugangsdaten prüfen
+        env:
+          H: ${{ secrets.MITTWALD_HOST }}
+          U: ${{ secrets.MITTWALD_USER }}
+          P: ${{ secrets.MITTWALD_PASSWORD }}
+          D: ${{ secrets.MITTWALD_PATH }}
+        run: |
+          missing=""
+          [ -z "$H" ] && missing="$missing MITTWALD_HOST"
+          [ -z "$U" ] && missing="$missing MITTWALD_USER"
+          [ -z "$P" ] && missing="$missing MITTWALD_PASSWORD"
+          [ -z "$D" ] && missing="$missing MITTWALD_PATH"
+          if [ -n "$missing" ]; then echo "::error::Fehlende Secrets:$missing (GitHub > Settings > Secrets and variables > Actions)"; exit 1; fi
+
+      - name: lftp installieren
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Dateien per SFTP hochladen
+        env:
+          MW_HOST: ${{ secrets.MITTWALD_HOST }}
+          MW_USER: ${{ secrets.MITTWALD_USER }}
+          LFTP_PASSWORD: ${{ secrets.MITTWALD_PASSWORD }}
+          MW_PATH: ${{ secrets.MITTWALD_PATH }}
+        run: |
+          lftp --env-password -u "$MW_USER" "sftp://$MW_HOST" -e "
+            set sftp:auto-confirm yes;
+            set net:max-retries 2;
+            set net:timeout 30;
+            mkdir -p -f \"$MW_PATH\";
+            mirror --reverse --verbose --only-newer --no-perms ./public \"$MW_PATH\";
+            bye"
