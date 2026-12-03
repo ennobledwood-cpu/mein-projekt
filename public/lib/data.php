@@ -11,6 +11,9 @@ const ALLOWED_MIME = [
     'image/heic' => 'heic', 'image/heif' => 'heif', 'application/pdf' => 'pdf',
 ];
 const BACKUP_KEEP = 30;
+// Kontaktrollen laut Pflichtenheft CRM-01 (leer = noch nicht zugeordnet)
+const KONTAKT_ROLLEN = ['', 'Privatkunde', 'Architekt', 'Holzbaumeister / Zimmerer', 'Tischler', 'Handwerker', 'Händler', 'Bauträger',
+    'Generalunternehmer', 'Gewerbekunde', 'Empfehlungspartner', 'Montagepartner', 'Showroompartner', 'Lieferant', 'Sonstige'];
 
 /**
  * Tabellen-Definitionen. Pro Feld: [Spalte, Typ, Pflicht, Max/Optionen]
@@ -19,11 +22,18 @@ const BACKUP_KEEP = 30;
 function schema(): array
 {
     return [
+        // Zentraler Kontaktstamm: jede Person/Organisation genau einmal
         'kunden' => [
             'firma' => ['firma', 's', true, 200], 'kontakt' => ['kontakt', 's', false, 200],
+            'rolle' => ['rolle', 'e', false, KONTAKT_ROLLEN], 'adresse' => ['adresse', 's', false, 300],
             'ort' => ['ort', 's', false, 120], 'tel' => ['tel', 's', false, 60], 'mail' => ['mail', 's', false, 200],
-            'typ' => ['typ', 'e', true, ['Interessent', 'Kunde', 'Partner']],
-            'betreuer' => ['betreuer', 's', false, 120], 'notiz' => ['notiz', 's', false, 5000],
+        ],
+        // Kundenbeziehung je Firma: eigene Nummer, Adressen, Status, Einwilligung
+        'kundenfirma' => [
+            'kunde' => ['kunde_id', 'i', true, 'kunden'], 'firma' => ['firma_id', 'g', true, null],
+            'typ' => ['typ', 'e', true, ['Interessent', 'Kunde', 'Partner']], 'betreuer' => ['betreuer', 's', false, 120],
+            'kundennr' => ['kundennr', 's', false, 30], 'rechnung' => ['rechnung', 's', false, 1000], 'liefer' => ['liefer', 's', false, 1000],
+            'uid' => ['uid', 's', false, 40], 'newsletter' => ['newsletter', 'b', false, null], 'notiz' => ['notiz', 's', false, 5000],
         ],
         'deals' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -59,10 +69,14 @@ function ensure_schema(): void
     }
     if ($v === 2) {
         migrate_v3($pdo);
-        return;
+        $v = 3;
     }
-    if ($v >= 3) {
-        return;
+    if ($v === 3) {
+        migrate_v4($pdo);
+        $v = 4;
+    }
+    if ($v >= 1) {
+        return; // bestehende Datenbank ist aktuell
     }
     $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
     $pdo->exec("BEGIN;
@@ -85,6 +99,30 @@ function ensure_schema(): void
     PRAGMA user_version = 2;
     COMMIT;");
     migrate_v3($pdo);
+    migrate_v4($pdo);
+}
+
+/** v4: Kundenliste je Firma (kundenfirma) + Kontaktrolle; bestehende Kunden -> Kunde bei Firma 1 */
+function migrate_v4(PDO $pdo): void
+{
+    $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(kunden)')->fetchAll(), 'name');
+    if (!in_array('rolle', $cols, true)) {
+        $pdo->exec("ALTER TABLE kunden ADD COLUMN rolle TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('adresse', $cols, true)) {
+        $pdo->exec('ALTER TABLE kunden ADD COLUMN adresse TEXT');
+    }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS kundenfirma (id INTEGER PRIMARY KEY AUTOINCREMENT, kunde_id INTEGER NOT NULL REFERENCES kunden(id),
+        firma_id INTEGER NOT NULL, typ TEXT NOT NULL DEFAULT 'Interessent', betreuer TEXT, kundennr TEXT, rechnung TEXT, liefer TEXT, uid TEXT,
+        newsletter INTEGER NOT NULL DEFAULT 0, newsletter_at TEXT, notiz TEXT, $meta)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_kf_firma ON kundenfirma(firma_id, kunde_id)');
+    $pdo->exec("INSERT INTO kundenfirma (kunde_id, firma_id, typ, betreuer, notiz, kundennr)
+        SELECT k.id, 1, k.typ, k.betreuer, k.notiz, 'K-' || printf('%04d', k.id) FROM kunden k
+        WHERE k.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM kundenfirma f WHERE f.kunde_id = k.id)");
+    $pdo->exec('PRAGMA user_version = 4');
+    $pdo->commit();
 }
 
 /** v3: jeder Vorgang gehoert genau einer Firma (ARCH-07). Bestehende Daten -> Firma 1. */
@@ -133,9 +171,14 @@ function load_all(): array
     $q = fn(string $sql) => $pdo->query($sql)->fetchAll();
     $out = [];
     $out['kunden'] = array_map(fn($r) => [
-        'id' => (int)$r['id'], 'firma' => $r['firma'], 'kontakt' => $r['kontakt'], 'ort' => $r['ort'], 'tel' => $r['tel'],
-        'mail' => $r['mail'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'], 'notiz' => $r['notiz'],
+        'id' => (int)$r['id'], 'firma' => $r['firma'], 'kontakt' => $r['kontakt'], 'rolle' => $r['rolle'], 'adresse' => $r['adresse'],
+        'ort' => $r['ort'], 'tel' => $r['tel'], 'mail' => $r['mail'],
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
+    $out['kf'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'firma' => (int)$r['firma_id'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'],
+        'kundennr' => $r['kundennr'], 'rechnung' => $r['rechnung'], 'liefer' => $r['liefer'], 'uid' => $r['uid'],
+        'newsletter' => (bool)$r['newsletter'], 'newsletter_at' => $r['newsletter_at'], 'notiz' => $r['notiz'],
+    ], $q('SELECT * FROM kundenfirma WHERE deleted_at IS NULL ORDER BY id'));
     $out['deals'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'kunde' => (int)$r['kunde_id'], 'titel' => $r['titel'], 'wert' => (float)$r['wert'], 'stage' => $r['stage'],
     ], $q('SELECT * FROM deals WHERE deleted_at IS NULL ORDER BY id'));
@@ -269,10 +312,33 @@ function save_record(string $table, array $in, int $uid): int
             $pdo->prepare("UPDATE $table SET $set, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
                 ->execute([...array_values($row), $uid, $id]);
         } else {
+            if ($table === 'kundenfirma') {
+                $st = $pdo->prepare('SELECT COUNT(*) FROM kundenfirma WHERE kunde_id = ? AND firma_id = ? AND deleted_at IS NULL');
+                $st->execute([$row['kunde_id'], $row['firma_id']]);
+                if ((int)$st->fetchColumn() > 0) {
+                    throw new InputError('Dieser Kontakt ist bei dieser Firma bereits Kunde.');
+                }
+                if (($row['kundennr'] ?? '') === '') {
+                    $pre = '';
+                    foreach (load_settings()['gesellschaften'] ?? [] as $g) {
+                        if ((int)$g['id'] === (int)$row['firma_id']) {
+                            $pre = preg_replace('/[^A-Z0-9]/', '', strtoupper((string)($g['praefix'] ?? '')));
+                        }
+                    }
+                    $st = $pdo->prepare('SELECT COUNT(*) FROM kundenfirma WHERE firma_id = ?');
+                    $st->execute([$row['firma_id']]);
+                    $row['kundennr'] = 'K-' . ($pre !== '' ? $pre . '-' : '') . sprintf('%04d', (int)$st->fetchColumn() + 1);
+                }
+            }
             $cols = implode(', ', array_keys($row));
             $qs = implode(', ', array_fill(0, count($row), '?'));
             $pdo->prepare("INSERT INTO $table ($cols, created_by) VALUES ($qs, ?)")->execute([...array_values($row), $uid]);
             $id = (int)$pdo->lastInsertId();
+        }
+        if ($table === 'kundenfirma') {
+            // Zeitpunkt der Newsletter-Einwilligung dokumentieren
+            $pdo->prepare("UPDATE kundenfirma SET newsletter_at = CASE WHEN newsletter = 1 THEN COALESCE(newsletter_at, CURRENT_TIMESTAMP) ELSE NULL END WHERE id = ?")
+                ->execute([$id]);
         }
         if ($table === 'auftraege') {
             $pos = clean_positions($in['pos'] ?? []);
@@ -297,11 +363,23 @@ function delete_record(string $table, int $id, int $uid): void
         throw new InputError('Unbekannte Tabelle.');
     }
     if ($table === 'kunden') {
-        foreach (['deals', 'auftraege', 'muster'] as $t) {
-            $st = db()->prepare("SELECT COUNT(*) FROM $t WHERE kunde_id = ? AND deleted_at IS NULL");
-            $st->execute([$id]);
-            if ((int)$st->fetchColumn() > 0) {
-                throw new InputError('Dieser Kunde hat noch Verkaufschancen, Angebote oder Musteranfragen. Bitte diese zuerst löschen.');
+        $st = db()->prepare('SELECT COUNT(*) FROM kundenfirma WHERE kunde_id = ? AND deleted_at IS NULL');
+        $st->execute([$id]);
+        if ((int)$st->fetchColumn() > 0) {
+            throw new InputError('Dieser Kontakt ist noch bei einer Firma als Kunde eingetragen.');
+        }
+    }
+    if ($table === 'kundenfirma') {
+        $st = db()->prepare('SELECT kunde_id, firma_id FROM kundenfirma WHERE id = ?');
+        $st->execute([$id]);
+        $rel = $st->fetch();
+        if ($rel) {
+            foreach (['deals', 'auftraege', 'muster'] as $t) {
+                $st = db()->prepare("SELECT COUNT(*) FROM $t WHERE kunde_id = ? AND firma_id = ? AND deleted_at IS NULL");
+                $st->execute([$rel['kunde_id'], $rel['firma_id']]);
+                if ((int)$st->fetchColumn() > 0) {
+                    throw new InputError('Dieser Kunde hat bei dieser Firma noch Verkaufschancen, Angebote oder Musteranfragen. Bitte diese zuerst löschen.');
+                }
             }
         }
     }

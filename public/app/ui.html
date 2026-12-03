@@ -54,6 +54,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .list li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.list{list-style:none;margin:0;padding:0}
 .list li.done span{text-decoration:line-through;color:var(--mut)}.list input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none}
 .list .who{margin-left:auto;font-size:13px;color:var(--mut);white-space:nowrap}
+.note a,.sub a{color:var(--ink)}
 .empty{color:var(--mut);padding:20px;text-align:center}
 .note{font-size:13px;color:var(--mut)}
 dialog{border:0;border-radius:14px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink)}dialog::backdrop{background:#0a254099}
@@ -88,11 +89,18 @@ const OSTAT=["Entwurf","Versendet","Angenommen","In Produktion","Ausgeliefert","
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const SEED={
  kunden:[
-  {id:1,firma:"Hotel Alpenblick GmbH",kontakt:"Maria Gruber",ort:"Kitzbühel",tel:"+43 5356 12345",mail:"m.gruber@alpenblick.at",typ:"Kunde",betreuer:"Benno Thaler",notiz:"Renovierung Lobby 2027 geplant"},
-  {id:2,firma:"Tischlerei Wagner",kontakt:"Josef Wagner",ort:"Salzburg",tel:"+43 662 445566",mail:"office@wagner-tischlerei.at",typ:"Partner",betreuer:"Elisabeth Burbach",notiz:""},
-  {id:3,firma:"Architekturbüro Lindner",kontakt:"Sabine Lindner",ort:"Wien",tel:"+43 1 9988776",mail:"lindner@arch-lindner.at",typ:"Interessent",betreuer:"Elisabeth Burbach",notiz:"Hat Muster angefragt"},
-  {id:4,firma:"Familie Huber",kontakt:"Thomas Huber",ort:"Linz",tel:"+43 732 112233",mail:"t.huber@gmx.at",typ:"Interessent",betreuer:"Denise Havla",notiz:"Privatkunde, Wohnzimmer"},
-  {id:5,firma:"Restaurant Seeblick",kontakt:"Andrea Moser",ort:"Zell am See",tel:"+43 6542 7788",mail:"info@seeblick.at",typ:"Kunde",betreuer:"Benno Thaler",notiz:""}],
+  {id:1,firma:"Hotel Alpenblick GmbH",rolle:"Gewerbekunde",kontakt:"Maria Gruber",ort:"Kitzbühel",tel:"+43 5356 12345",mail:"m.gruber@alpenblick.at",typ:"Kunde",betreuer:"Benno Thaler",notiz:"Renovierung Lobby 2027 geplant"},
+  {id:2,firma:"Tischlerei Wagner",rolle:"Tischler",kontakt:"Josef Wagner",ort:"Salzburg",tel:"+43 662 445566",mail:"office@wagner-tischlerei.at",typ:"Partner",betreuer:"Elisabeth Burbach",notiz:""},
+  {id:3,firma:"Architekturbüro Lindner",rolle:"Architekt",kontakt:"Sabine Lindner",ort:"Wien",tel:"+43 1 9988776",mail:"lindner@arch-lindner.at",typ:"Interessent",betreuer:"Elisabeth Burbach",notiz:"Hat Muster angefragt"},
+  {id:4,firma:"Familie Huber",rolle:"Privatkunde",kontakt:"Thomas Huber",ort:"Linz",tel:"+43 732 112233",mail:"t.huber@gmx.at",typ:"Interessent",betreuer:"Denise Havla",notiz:"Privatkunde, Wohnzimmer"},
+  {id:5,firma:"Restaurant Seeblick",rolle:"Gewerbekunde",kontakt:"Andrea Moser",ort:"Zell am See",tel:"+43 6542 7788",mail:"info@seeblick.at",typ:"Kunde",betreuer:"Benno Thaler",notiz:""}],
+ kf:[
+  {id:1,kunde:1,firma:1,typ:"Kunde",betreuer:"Benno Thaler",kundennr:"K-EN-0001",rechnung:"Hotel Alpenblick GmbH\nHahnenkammstraße 1\n6370 Kitzbühel",newsletter:true,notiz:"Renovierung Lobby 2027 geplant"},
+  {id:2,kunde:2,firma:1,typ:"Partner",betreuer:"Elisabeth Burbach",kundennr:"K-EN-0002",newsletter:false},
+  {id:3,kunde:3,firma:1,typ:"Interessent",betreuer:"Elisabeth Burbach",kundennr:"K-EN-0003",newsletter:true,notiz:"Hat Muster angefragt"},
+  {id:4,kunde:4,firma:1,typ:"Interessent",betreuer:"Denise Havla",kundennr:"K-EN-0004",newsletter:false,notiz:"Privatkunde, Wohnzimmer"},
+  {id:5,kunde:5,firma:1,typ:"Kunde",betreuer:"Benno Thaler",kundennr:"K-EN-0005",newsletter:false},
+  {id:6,kunde:3,firma:4,typ:"Kunde",betreuer:"Bernhard Moser",kundennr:"K-TM-0001",newsletter:true,notiz:"ENNOFLOOR für eigenes Büro"}],
  deals:[{id:1,kunde:1,titel:"Lobby-Ausstattung",wert:38000,stage:"Angebot"},{id:2,kunde:3,titel:"Büroprojekt Neubau",wert:22500,stage:"Beratung"},{id:3,kunde:4,titel:"Wohnzimmer",wert:6400,stage:"Lead"},{id:4,kunde:5,titel:"Gastraum Erneuerung",wert:14800,stage:"Gewonnen"},{id:5,kunde:2,titel:"Rahmenvertrag 2027",wert:50000,stage:"Beratung"}],
  auftraege:[{id:1,nr:"AN-2026-041",kunde:1,datum:"2026-11-20",status:"Versendet",pos:[{t:"Wandverkleidung Eiche",m:120,p:240},{t:"Montage",m:1,p:4200}]},{id:2,nr:"AU-2026-018",kunde:5,datum:"2026-11-02",status:"In Produktion",pos:[{t:"Tischplatten Nuss",m:12,p:690},{t:"Lieferung",m:1,p:350}]}],
  muster:[{id:1,kunde:3,artikel:"Musterset Eiche natur, Nuss geölt",datum:"2026-12-01",status:"Offen"},{id:2,kunde:4,artikel:"Musterkarte Farben",datum:"2026-11-28",status:"Versendet"}],
@@ -101,9 +109,11 @@ const SEED={
 const KEY="ennobled-erp-v1";
 const ME=window.ERP_USER||null, SERVER=!!ME;
 let D;
-if(SERVER){D={kunden:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[]}}
+if(SERVER){D={kunden:[],kf:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[]}}
 else{try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D)D=structuredClone(SEED)}
 if(!D.dateien)D.dateien=[];
+if(!D.kf)D.kf=D.kunden.map(k=>({id:k.id,kunde:k.id,firma:1,typ:k.typ||"Interessent",betreuer:k.betreuer||"",kundennr:"K-EN-"+String(k.id).padStart(4,"0"),notiz:k.notiz||"",newsletter:false}));
+const ROLLEN=["","Privatkunde","Architekt","Holzbaumeister / Zimmerer","Tischler","Handwerker","Händler","Bauträger","Generalunternehmer","Gewerbekunde","Empfehlungspartner","Montagepartner","Showroompartner","Lieferant","Sonstige"];
 const save=()=>{if(!SERVER)try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 async function api(q,body,isForm){
  const o={credentials:"same-origin",headers:{}};
@@ -114,12 +124,12 @@ async function api(q,body,isForm){
 async function reload(){if(SERVER)D=await api("all")}
 async function store(t,obj,msg){
  if(SCOPED.includes(t)&&!obj.firma)obj={...obj,firma:FIRMA||1};
- try{if(SERVER){await api("save&t="+t,obj);await reload()}
+ try{if(SERVER){await api("save&t="+(t=="kf"?"kundenfirma":t),obj);await reload()}
   else{if(obj.id)Object.assign(D[t].find(x=>x.id==obj.id),obj);else D[t].push({...obj,id:nid(D[t])});save()}
   render();if(msg)toast(msg);return true}
  catch(e){if(e.message!="login")toast("⚠ "+e.message);return false}}
 async function destroy(t,id,msg){
- try{if(SERVER){await api("delete&t="+t+"&id="+id,{});await reload()}else{D[t]=D[t].filter(x=>x.id!=id);save()}
+ try{if(SERVER){await api("delete&t="+(t=="kf"?"kundenfirma":t)+"&id="+id,{});await reload()}else{D[t]=D[t].filter(x=>x.id!=id);save()}
   render();toast(msg||"Gelöscht")}
  catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -130,21 +140,25 @@ const kn=id=>D.kunden.find(k=>k.id==id)?.firma||"–";
 const sum=o=>o.pos.reduce((a,p)=>a+(+p.m||0)*(+p.p||0),0);
 const toast=t=>{const e=document.getElementById("toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2200)};
 const teamOpts=v=>TEAM.map(([n])=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
-const kundOpts=v=>D.kunden.map(k=>`<option value="${k.id}" ${k.id==v?"selected":""}>${esc(k.firma)}</option>`).join("");
-const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",verkauf:"Verkaufschancen",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",team:"Team",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+const kundOpts=v=>{const ids=new Set((V.kf||[]).map(r=>r.kunde));if(v)ids.add(+v);const ks=D.kunden.filter(k=>ids.has(k.id)).sort((a,b)=>a.firma.localeCompare(b.firma));
+ return ks.length?ks.map(k=>`<option value="${k.id}" ${k.id==v?"selected":""}>${esc(k.firma)}</option>`).join(""):'<option value="">– zuerst einen Kunden anlegen –</option>'};
+const kunde=id=>D.kunden.find(k=>k.id==id);
+const canSeeAll=()=>!SERVER||ME.role=="admin";
+let frolle="",filtFirma="",nlOnly=false;
+const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",verkauf:"Verkaufschancen",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",team:"Team",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
 let q="",filt="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
-const SCOPED=["deals","auftraege","muster","aufgaben"];
+const SCOPED=["deals","auftraege","muster","aufgaben","kf"];
 let FIRMA=null;try{FIRMA=+localStorage.getItem("brm-firma")||null}catch(e){}
 let V=D;
 function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.firma||1)==FIRMA)}
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
-function nav(){const cur=view();const cnt={kunden:D.kunden.length,verkauf:V.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
+function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
  const fo=FIRMA&&firmaObj();
- document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div>`:"")+Object.entries(VIEWS).filter(([k])=>fo?k!="firmen":["firmen","einstellungen"].includes(k)).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+ document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div>`:"")+Object.entries(VIEWS).filter(([k])=>(k!="kontakte"||canSeeAll())&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"uebersicht";
@@ -162,9 +176,28 @@ uebersicht(){const open=V.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.st
  <div class="grid2"><div class="card"><h2>Offene Aufgaben</h2>${due.length?`<ul class="list">${due.map(a=>`<li><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${esc(a.t)}${a.bis<t?' <span class="tag pink">überfällig</span>':a.bis==t?' <span class="tag">heute</span>':""}</span><span class="who">${esc(a.wer.split(" ")[0])} · ${fdate(a.bis)}</span></li>`).join("")}</ul>`:'<p class="empty">Alles erledigt.</p>'}</div>
  <div class="card"><h2>Pipeline</h2>${STAGES.slice(0,4).map(s=>{const v=V.deals.filter(d=>d.stage==s).reduce((a,d)=>a+d.wert,0),mx=Math.max(1,...STAGES.map(x=>V.deals.filter(d=>d.stage==x).reduce((a,d)=>a+d.wert,0)));return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><span>${s}</span><span class="num">${eur(v)}</span></div><div style="height:10px;border-radius:5px;background:var(--line)"><div style="height:100%;width:${v/mx*100}%;background:${s=="Gewonnen"?"var(--sky)":"var(--pink)"};border-radius:5px"></div></div></div>`}).join("")}<a href="#verkauf" class="note">Zum Board →</a></div></div>`},
 
-kunden(){const list=D.kunden.filter(k=>(!filt||k.typ==filt)&&(k.firma+k.kontakt+k.ort).toLowerCase().includes(q.toLowerCase()));
- return head("Kunden","Kontakte, Interessenten und Partner",'<button class="btn p" data-new="kunde">+ Neuer Kunde</button>')+`<div class="tools"><input id="q" placeholder="Suchen nach Firma, Person, Ort …" value="${esc(q)}"><select id="filt"><option value="">Alle Typen</option>${["Kunde","Interessent","Partner"].map(t=>`<option ${t==filt?"selected":""}>${t}</option>`).join("")}</select></div>
- <div class="card">${list.length?`<table class="stack"><thead><tr><th>Firma</th><th>Ansprechpartner</th><th>Ort</th><th>Typ</th><th>Betreuer</th></tr></thead><tbody>${list.map(k=>`<tr class="c" data-edit="kunde" data-id="${k.id}"><td><b>${esc(k.firma)}</b></td><td>${esc(k.kontakt)}</td><td>${esc(k.ort)}</td><td><span class="tag ${k.typ=="Kunde"?"ok":k.typ=="Interessent"?"pink":""}">${esc(k.typ)}</span></td><td>${esc(k.betreuer)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine Treffer.</p>'}</div><p class="note">Zeile anklicken zum Bearbeiten.</p>`},
+kunden(){const rows=V.kf.map(r=>({r,k:kunde(r.kunde)})).filter(x=>x.k&&(!filt||x.r.typ==filt)&&(!frolle||x.k.rolle==frolle)&&
+  [x.k.firma,x.k.kontakt,x.k.ort,x.k.mail,x.r.kundennr].join(" ").toLowerCase().includes(q.toLowerCase())).sort((a,b)=>a.k.firma.localeCompare(b.k.firma));
+ const fo=firmaObj();
+ return head("Kunden",`Kundenliste von ${esc(fo?fo.name:"")}`,'<button class="btn p" data-new="kunde">+ Neuer Kunde</button>')+`<div class="tools"><input id="q" placeholder="Suchen nach Name, Person, Ort, Kundennummer …" value="${esc(q)}">
+ <select id="filt"><option value="">Alle Status</option>${["Kunde","Interessent","Partner"].map(t=>`<option ${t==filt?"selected":""}>${t}</option>`).join("")}</select>
+ <select id="frolle"><option value="">Alle Rollen</option>${ROLLEN.filter(Boolean).map(t=>`<option ${t==frolle?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+ <div class="card">${rows.length?`<table class="stack"><thead><tr><th>Kunde</th><th>Rolle</th><th>Ort</th><th>Status</th><th>Betreuer</th><th>Kunden-Nr.</th></tr></thead><tbody>${rows.map(({r,k})=>`<tr class="c" data-edit="kunde" data-id="${r.id}"><td><b>${esc(k.firma)}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"–")}</td><td>${esc(k.ort)}</td><td><span class="tag ${r.typ=="Kunde"?"ok":r.typ=="Interessent"?"pink":""}">${esc(r.typ)}</span></td><td>${esc(r.betreuer)}</td><td class="num" style="text-align:left">${esc(r.kundennr)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine Kunden in dieser Firma'+(q||filt||frolle?" für diese Suche":"")+'.</p>'}</div>
+ <p class="note">Jede Firma hat ihre eigene Kundenliste mit eigener Kundennummer, Rechnungsadresse und Newsletter-Einwilligung. Die Kontaktdaten selbst (Name, Telefon, E-Mail) gibt es nur einmal${canSeeAll()?' – siehe <a href="#kontakte">Alle Kontakte</a>':""}.</p>`},
+
+kontakte(){if(!canSeeAll())return head("Alle Kontakte","Keine Berechtigung");
+ const rel=id=>D.kf.filter(r=>r.kunde==id);const fs=+filtFirma||0;
+ const rows=D.kunden.filter(k=>{const rs=rel(k.id);return(!frolle||k.rolle==frolle)&&(!fs||rs.some(r=>r.firma==fs))&&(!nlOnly||rs.some(r=>r.newsletter&&(!fs||r.firma==fs)))&&
+  [k.firma,k.kontakt,k.ort,k.mail].join(" ").toLowerCase().includes(q.toLowerCase())}).sort((a,b)=>a.firma.localeCompare(b.firma));
+ const mails=[...new Set(rows.filter(k=>k.mail&&rel(k.id).some(r=>r.newsletter&&(!fs||r.firma==fs))).map(k=>k.mail.trim().toLowerCase()))];
+ return head("Alle Kontakte","Zentrale Kontaktdatenbank über alle Firmen – für Marketing und Auswertungen")+`<div class="tools"><input id="q" placeholder="Suchen …" value="${esc(q)}">
+ <select id="frolle"><option value="">Alle Rollen</option>${ROLLEN.filter(Boolean).map(t=>`<option ${t==frolle?"selected":""}>${esc(t)}</option>`).join("")}</select>
+ <select id="filtFirma"><option value="">Kunde bei: alle Firmen</option>${S.gesellschaften.map(g=>`<option value="${g.id}" ${g.id==fs?"selected":""}>Kunde bei: ${esc(g.name)}</option>`).join("")}</select>
+ <label class="btn" style="gap:8px;cursor:pointer"><input type="checkbox" id="nlOnly" ${nlOnly?"checked":""} style="width:20px;min-height:20px"> nur mit Newsletter-Einwilligung</label></div>
+ <div class="card">${rows.length?`<table class="stack"><thead><tr><th>Kontakt</th><th>Rolle</th><th>Ort</th><th>E-Mail</th><th>Kunde bei</th></tr></thead><tbody>${rows.map(k=>`<tr class="c" data-kontakt="${k.id}"><td><b>${esc(k.firma)}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"–")}</td><td>${esc(k.ort)}</td><td>${esc(k.mail)}</td>
+  <td>${rel(k.id).map(r=>{const g=S.gesellschaften.find(x=>x.id==r.firma);return `<span class="tag ${r.typ=="Kunde"?"ok":""}" title="${esc(g?g.name:"")} · ${esc(r.typ)}${r.newsletter?" · Newsletter ✓":""}">${esc(g?g.praefix:"?")} · ${esc(r.typ)}${r.newsletter?" ✉":""}</span>`}).join(" ")||'<span class="note">noch nirgends Kunde</span>'}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine Treffer.</p>'}</div>
+ <div class="card"><h2>${rows.length} Kontakte · ${mails.length} E-Mail-Adressen mit Einwilligung</h2><p class="note">Für einen Newsletter nur Kontakte mit Einwilligung der <b>absendenden</b> Firma verwenden – deshalb oben „Kunde bei“ wählen und „nur mit Newsletter-Einwilligung“ anhaken. ✉ = Einwilligung liegt vor.</p>
+ <button class="btn" id="copyMails" ${mails.length?"":"disabled"}>E-Mail-Adressen kopieren (${mails.length})</button></div>`},
 
 verkauf(){return head("Verkaufschancen","Karten zwischen den Spalten ziehen – oder antippen zum Bearbeiten",'<button class="btn p" data-new="deal">+ Neue Chance</button>')+`<div class="board">${STAGES.map(s=>{const ds=V.deals.filter(d=>d.stage==s);return `<div class="col" data-stage="${s}"><h3><span>${s}</span><span class="note">${eur(ds.reduce((a,d)=>a+d.wert,0))}</span></h3>${ds.map(d=>`<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}</small><div class="num" style="text-align:left">${eur(d.wert)}</div></div>`).join("")||'<p class="note" style="padding:6px">leer</p>'}</div>`}).join("")}</div>`},
 
@@ -270,13 +303,13 @@ R.einstellungen=function(){
 R.firmen=function(){
  const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!["Gewonnen","Verloren"].includes(d.stage));
   return{open:open.reduce((a,d)=>a+d.wert,0),nOpen:open.length,ang:D.auftraege.filter(o=>f(o)&&["Entwurf","Versendet"].includes(o.status)).length,
-   mus:D.muster.filter(m=>f(m)&&m.status=="Offen").length,auf:D.aufgaben.filter(a=>f(a)&&!a.done).length}};
+   mus:D.muster.filter(m=>f(m)&&m.status=="Offen").length,auf:D.aufgaben.filter(a=>f(a)&&!a.done).length,kun:D.kf.filter(f).length}};
  const gs=S.gesellschaften;
  return head("Firmenübersicht","Wähle die Firma, mit der du jetzt arbeiten möchtest")+`<div class="team" style="grid-template-columns:repeat(auto-fill,minmax(270px,1fr))">${gs.map(g=>{const x=st(g.id);
   return `<button class="card firm" data-firma="${g.id}" ${g.id==FIRMA?'style="outline:2px solid var(--pink)"':""}><div style="display:flex;justify-content:space-between;gap:8px"><h2 style="margin:0">${esc(g.name)}</h2>${g.id==FIRMA?'<span class="tag pink">aktuell</span>':""}</div>
-  <div class="st"><div><b>${eur(x.open)}</b><span class="note">offene Chancen (${x.nOpen})</span></div><div><b>${x.ang}</b><span class="note">offene Angebote</span></div><div><b>${x.mus}</b><span class="note">Muster zu verschicken</span></div><div><b>${x.auf}</b><span class="note">offene Aufgaben</span></div></div>
+  <div class="st"><div><b>${eur(x.open)}</b><span class="note">offene Chancen (${x.nOpen})</span></div><div><b>${x.ang}</b><span class="note">offene Angebote</span></div><div><b>${x.mus}</b><span class="note">Muster zu verschicken</span></div><div><b>${x.auf}</b><span class="note">offene Aufgaben</span></div><div><b>${x.kun}</b><span class="note">Kunden</span></div></div>
   <div class="note" style="margin-top:12px;color:var(--ink)">Öffnen →</div></button>`}).join("")}</div>
-  <p class="note">Kunden und Kontakte sind gemeinsam für alle Firmen (zentraler Kontaktstamm, ARCH-04). Verkaufschancen, Angebote, Muster und Aufgaben gehören immer zu genau einer Firma – diese Firma stellt auch die Rechnung.</p>`};
+  <p class="note">Jede Firma hat ihre eigene Kundenliste, Verkaufschancen, Angebote, Muster und Aufgaben – und stellt ihre eigenen Rechnungen. Kontaktdaten werden zentral nur einmal gespeichert${canSeeAll()?'; firmenübergreifend unter <a href="#kontakte">Alle Kontakte</a>':""}.</p>`};
 
 R.team=function(){return head("Team","Rollen, Marken und Rechte pro Person")+`<div class="team">${TEAM.map(([n,r])=>{const t=S.team[n]||{roles:[],marken:[]};const rt=rightsOf(n);
  const sees=AREAS.filter(([a])=>(rt[a]||"").includes("r")).length;
@@ -332,7 +365,7 @@ document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.right)retu
  if(c.checked&&k!="r"&&!v.includes("r"))v+="r";if(!c.checked&&k=="r")v="";
  def[a]=ACTS.map(([x])=>x).filter(x=>v.includes(x)).join("");saveS()});
 
-function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","einstellungen"].includes(v))v="firmen";scope();document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP"}
+function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","kontakte","einstellungen"].includes(v))v="firmen";scope();document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP"}
 
 function openDlg(html,onOk){dlg.innerHTML=`<form method="dialog">${html}</form>`;const f=dlg.querySelector("form");
  f.onsubmit=e=>{e.preventDefault();const b=e.submitter?.value;if(b=="ok"){if(!f.checkValidity()){f.reportValidity();return}onOk(f)}else if(b=="del"){onOk(f,true)}dlg.close()};
@@ -343,15 +376,33 @@ function addPos(e){e.preventDefault();e.target.insertAdjacentHTML("beforebegin",
 const delBtn=x=>x?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':"";
 
 const FORMS={
-kunde(k){const x=k||{typ:"Interessent",betreuer:TEAM[1][0]};openDlg(`<h2>${k?"Kunde bearbeiten":"Neuer Kunde"}</h2><div class="f">
- <label class="w">Firma / Name<input name="firma" required value="${esc(x.firma)}"></label><label>Ansprechpartner<input name="kontakt" value="${esc(x.kontakt)}"></label><label>Ort<input name="ort" value="${esc(x.ort)}"></label>
+kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ:"Interessent",betreuer:ME?ME.name:TEAM[1][0],newsletter:false})};
+ const others=rel&&canSeeAll()?D.kf.filter(r=>r.kunde==rel.kunde&&r.firma!=FIRMA).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.name).filter(Boolean):[];
+ openDlg(`<h2>${rel?"Kunde bearbeiten":"Neuer Kunde"}</h2><input type="hidden" name="kid" value="${rel?rel.kunde:""}">
+ <div class="note" style="margin:-6px 0 10px">Kontaktdaten – gelten für alle Firmen</div><div class="f">
+ <label class="w">Firma / Name<input name="firma" required value="${esc(x.firma)}" autocomplete="off"></label><div class="w" id="dups"></div>
+ <label>Ansprechpartner<input name="kontakt" value="${esc(x.kontakt)}"></label><label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}" ${t==(x.rolle||"")?"selected":""}>${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
  <label>Telefon<input name="tel" type="tel" value="${esc(x.tel)}"></label><label>E-Mail<input name="mail" type="email" value="${esc(x.mail)}"></label>
- <label>Typ<select name="typ">${["Interessent","Kunde","Partner"].map(t=>`<option ${t==x.typ?"selected":""}>${t}</option>`).join("")}</select></label><label>Betreuer<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
- <label class="w">Notiz<textarea name="notiz" rows="3">${esc(x.notiz)}</textarea></label></div>${k?'<div id="files"></div>':'<p class="note">Fotos und Dateien kannst du nach dem ersten Speichern hinzufügen.</p>'}
- <div class="act">${delBtn(k)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
-  if(del){destroy("kunden",k.id,"Kunde gelöscht");return}
-  const o={firma:val(f,"firma"),kontakt:val(f,"kontakt"),ort:val(f,"ort"),tel:val(f,"tel"),mail:val(f,"mail"),typ:f.elements.typ.value,betreuer:f.elements.betreuer.value,notiz:val(f,"notiz")};
-  store("kunden",k?{...o,id:k.id}:o,"Kunde gespeichert")});if(k)filesBlock("kunden",k.id)},
+ <label>Adresse<input name="adresse" value="${esc(x.adresse)}"></label><label>Ort<input name="ort" value="${esc(x.ort)}"></label></div>
+ <div class="note" style="margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)">Nur für ${esc(firmaObj()?.name||"")}</div><div class="f">
+ <label>Status<select name="typ">${["Interessent","Kunde","Partner"].map(t=>`<option ${t==x.typ?"selected":""}>${t}</option>`).join("")}</select></label><label>Betreuer<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
+ <label>Kunden-Nr.<input name="kundennr" value="${esc(x.kundennr)}" placeholder="wird automatisch vergeben"></label><label>UID-Nummer<input name="uid" value="${esc(x.uid)}" placeholder="ATU…"></label>
+ <label>Rechnungsadresse<textarea name="rechnung" rows="3">${esc(x.rechnung)}</textarea></label><label>Lieferadresse<textarea name="liefer" rows="3" placeholder="leer = wie Rechnungsadresse">${esc(x.liefer)}</textarea></label>
+ <label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="newsletter" style="width:22px;min-height:22px" ${x.newsletter?"checked":""}> Newsletter-Einwilligung für diese Firma liegt vor${x.newsletter_at?` <span class="note">(seit ${fdate(x.newsletter_at.slice(0,10))})</span>`:""}</label>
+ <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
+ ${others.length?`<p class="note">Auch Kunde bei: ${others.map(esc).join(", ")}</p>`:""}
+ ${rel?'<div id="files"></div>':'<p class="note">Fotos und Dateien kannst du nach dem ersten Speichern hinzufügen.</p>'}
+ <div class="act">${rel?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Aus dieser Firma entfernen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
+  if(del){destroy("kf",rel.id,"Kunde aus dieser Firma entfernt");return}
+  const m={firma:val(f,"firma"),kontakt:val(f,"kontakt"),rolle:f.elements.rolle.value,tel:val(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),ort:val(f,"ort")};
+  const r={typ:f.elements.typ.value,betreuer:f.elements.betreuer.value,kundennr:val(f,"kundennr"),uid:val(f,"uid"),rechnung:val(f,"rechnung"),liefer:val(f,"liefer"),newsletter:f.elements.newsletter.checked,notiz:val(f,"notiz")};
+  const kid=+f.elements.kid.value||0;
+  if(!kid&&!rel&&D.kunden.some(k=>k.firma.trim().toLowerCase()==m.firma.toLowerCase()))toast("Hinweis: Es gibt bereits einen Kontakt mit diesem Namen");
+  try{const id=await saveRec("kunden",kid?{...m,id:kid}:m);
+   if(!rel&&V.kf.some(z=>z.kunde==id)){toast("⚠ Dieser Kontakt ist hier bereits Kunde");await reload();render();return}
+   await saveRec("kf",rel?{...rel,...r,kunde:id}:{...r,kunde:id,firma:FIRMA});
+   if(!SERVER)save();await reload();render();toast("Kunde gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
+ if(!rel)dupWatch();if(rel)filesBlock("kunden",rel.kunde)},
 deal(d){const x=d||{stage:"Lead",wert:""};openDlg(`<h2>${d?"Chance bearbeiten":"Neue Verkaufschance"}</h2><div class="f">
  <label class="w">Titel<input name="titel" required value="${esc(x.titel)}"></label><label class="w">Kunde<select name="kunde">${kundOpts(x.kunde)}</select></label>
  <label>Wert (€)<input name="wert" type="number" min="0" value="${esc(x.wert)}"></label><label>Phase<select name="stage">${STAGES.map(s=>`<option ${s==x.stage?"selected":""}>${s}</option>`).join("")}</select></label></div>
@@ -373,8 +424,30 @@ muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f"><label class="w">Kun
 aufgabe(){openDlg(`<h2>Neue Aufgabe</h2><div class="f"><label class="w">Was ist zu tun<input name="t" required></label><label>Wer<select name="wer">${teamOpts()}</select></label><label>Bis<input name="bis" type="date" value="${today()}"></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{store("aufgaben",{t:val(f,"t"),wer:f.elements.wer.value,bis:f.elements.bis.value||today(),done:false},"Aufgabe angelegt")})}
 };
-const COLL={kunde:"kunden",deal:"deals",auftrag:"auftraege"};
+const COLL={kunde:"kf",deal:"deals",auftrag:"auftraege"};
 function done(m){save();render();toast(m)}
+/* Speichert einen Datensatz und liefert seine ID (Server oder Vorschau) */
+async function saveRec(t,obj){if(SERVER){const tt=t=="kf"?"kundenfirma":t;return(await api("save&t="+tt,obj)).id}
+ if(obj.id){Object.assign(D[t].find(x=>x.id==obj.id),obj);return obj.id}
+ const id=nid(D[t]);let o={...obj,id};if(t=="kf"&&!o.kundennr){const pre=firmaObj()?.praefix||"";o.kundennr="K-"+(pre?pre+"-":"")+String(D.kf.filter(z=>z.firma==o.firma).length+1).padStart(4,"0")}D[t].push(o);return id}
+/* Dublettenvorschlag beim Anlegen (CRM-01): nie automatisch zusammenführen */
+function dupWatch(){const f=dlg.querySelector("form"),box=dlg.querySelector("#dups");const digits=s=>(s||"").replace(/\D/g,"");
+ const run=()=>{const n=val(f,"firma").toLowerCase(),m=val(f,"mail").toLowerCase(),t=digits(val(f,"tel"));
+  const hits=D.kunden.filter(k=>(n.length>=3&&k.firma.toLowerCase().includes(n))||(m&&k.mail&&k.mail.toLowerCase()==m)||(t.length>=6&&digits(k.tel).endsWith(t.slice(-8)))).slice(0,4);
+  box.innerHTML=hits.length?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px"><b>Gibt es schon?</b> ${hits.map(k=>{const here=V.kf.some(r=>r.kunde==k.id);const where=D.kf.filter(r=>r.kunde==k.id).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.praefix).filter(Boolean).join(", ");
+   return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px"><span>${esc(k.firma)} <span class="note">${esc([k.ort,k.mail].filter(Boolean).join(" · "))}${canSeeAll()&&where?" · Kunde bei "+esc(where):""}</span></span>${here?'<span class="tag">hier schon Kunde</span>':`<button type="button" class="btn s" data-take="${k.id}">Übernehmen</button>`}</div>`}).join("")}</div>`:"";
+  box.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{const k=kunde(+b.dataset.take);f.elements.kid.value=k.id;for(const n of["firma","kontakt","tel","mail","adresse","ort"])f.elements[n].value=k[n]||"";f.elements.rolle.value=k.rolle||"";
+   box.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt übernommen – wird bei ${esc(firmaObj()?.name||"")} als Kunde hinzugefügt. Änderungen an den Kontaktdaten gelten für alle Firmen.</div>`;f.elements.firma.oninput=null})};
+ for(const n of["firma","mail","tel"])f.elements[n].addEventListener("input",()=>{if(!+f.elements.kid.value)run()})}
+/* Kontakt aus der zentralen Liste bearbeiten */
+function editKontakt(k){const rs=D.kf.filter(r=>r.kunde==k.id);openDlg(`<h2>Kontakt</h2><div class="f">
+ <label class="w">Firma / Name<input name="firma" required value="${esc(k.firma)}"></label><label>Ansprechpartner<input name="kontakt" value="${esc(k.kontakt)}"></label>
+ <label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}" ${t==(k.rolle||"")?"selected":""}>${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
+ <label>Telefon<input name="tel" value="${esc(k.tel)}"></label><label>E-Mail<input name="mail" type="email" value="${esc(k.mail)}"></label><label>Adresse<input name="adresse" value="${esc(k.adresse)}"></label><label>Ort<input name="ort" value="${esc(k.ort)}"></label></div>
+ <div class="note" style="margin:14px 0 6px">Kunde bei</div>${rs.map(r=>{const g=S.gesellschaften.find(x=>x.id==r.firma);return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g?g.name:"?")}</b> · ${esc(r.typ)} · ${esc(r.kundennr||"")}</span><span class="note">${r.newsletter?"Newsletter ✓":"kein Newsletter"} · ${esc(r.betreuer||"")}</span></div>`}).join("")||'<p class="note">Noch bei keiner Firma Kunde.</p>'}
+ <div class="act">${rs.length?"":'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Kontakt löschen</button>'}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
+ if(del){destroy("kunden",k.id,"Kontakt gelöscht");return}
+ try{await saveRec("kunden",{id:k.id,firma:val(f,"firma"),kontakt:val(f,"kontakt"),rolle:f.elements.rolle.value,tel:val(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),ort:val(f,"ort")});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
 /* Fotos & Dateien zu einem Datensatz */
 function filesBlock(ent,id){const box=dlg.querySelector("#files");if(!box)return;
  if(!SERVER){box.innerHTML='<p class="note">Fotos und Dateien gibt es in der Online-Version mit Anmeldung.</p>';return}
@@ -386,26 +459,34 @@ function filesBlock(ent,id){const box=dlg.querySelector("#files");if(!box)return
   try{D.dateien.push(await api("upload",fd,true));toast("Hochgeladen ✓")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}}filesBlock(ent,id)};
  box.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=async()=>{try{await api("delete&t=dateien&id="+b.dataset.fdel,{});D.dateien=D.dateien.filter(f=>f.id!=b.dataset.fdel);filesBlock(ent,id);toast("Datei gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}
 async function seedServer(){const b=document.getElementById("seed");b.disabled=true;b.textContent="Lege an …";const map={};
- try{for(const k of SEED.kunden){const{id,...o}=k;map[id]=(await api("save&t=kunden",o)).id}
+ try{for(const k of SEED.kunden){const{id,typ,betreuer,notiz,...o}=k;map[id]=(await api("save&t=kunden",o)).id}
+  for(const r of SEED.kf.filter(r=>r.firma==1)){const{id,kundennr,...o}=r;o.kunde=map[o.kunde];o.firma=FIRMA||1;await api("save&t=kundenfirma",o)}
   for(const t of["deals","auftraege","muster"])for(const r of SEED[t]){const{id,...o}=r;o.kunde=map[o.kunde];o.firma=FIRMA||1;await api("save&t="+t,o)}
   for(const r of SEED.aufgaben){const{id,...o}=r;o.firma=FIRMA||1;await api("save&t=aufgaben",o)}
   await reload();render();toast("Beispieldaten angelegt")}catch(e){toast("⚠ "+e.message);await reload();render()}}
 
-document.addEventListener("click",e=>{if(e.target.id=="seed"){seedServer();return}const t=e.target.closest("[data-new],[data-edit],[data-ship],[data-del]");if(!t)return;
+document.addEventListener("click",e=>{if(e.target.id=="seed"){seedServer();return}
+ if(e.target.id=="copyMails"){const t=[...document.querySelectorAll("[data-kontakt]")].length;const fs=+filtFirma||0;
+  const ms=[...new Set(D.kunden.filter(k=>k.mail&&document.querySelector(`[data-kontakt="${k.id}"]`)&&D.kf.some(r=>r.kunde==k.id&&r.newsletter&&(!fs||r.firma==fs))).map(k=>k.mail.trim().toLowerCase()))];
+  navigator.clipboard.writeText(ms.join("; ")).then(()=>toast(ms.length+" Adressen kopiert"),()=>toast("⚠ Kopieren nicht möglich"));return}
+ const kt=e.target.closest("[data-kontakt]");if(kt){editKontakt(kunde(+kt.dataset.kontakt));return}const t=e.target.closest("[data-new],[data-edit],[data-ship],[data-del]");if(!t)return;
  if(t.dataset.new)FORMS[t.dataset.new]();
  else if(t.dataset.edit)FORMS[t.dataset.edit](D[COLL[t.dataset.edit]].find(x=>x.id==t.dataset.id));
  else if(t.dataset.ship){const m=D.muster.find(m=>m.id==t.dataset.ship);store("muster",{...m,status:"Versendet"},"Als versendet markiert")}
  else if(t.dataset.del){destroy(t.dataset.del,t.dataset.id)}});
 document.addEventListener("change",e=>{const t=e.target;
  if(t.dataset.task){const a=D.aufgaben.find(x=>x.id==t.dataset.task);store("aufgaben",{...a,done:t.checked},t.checked?"Erledigt ✓":"Wieder offen")}
- else if(t.id=="filt"){filt=t.value;render()}});
+ else if(t.id=="filt"){filt=t.value;render()}
+ else if(t.id=="frolle"){frolle=t.value;render()}
+ else if(t.id=="filtFirma"){filtFirma=t.value;render()}
+ else if(t.id=="nlOnly"){nlOnly=t.checked;render()}});
 document.addEventListener("input",e=>{if(e.target.id=="q"){q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById("q");n.focus();n.setSelectionRange(pos,pos)}});
 let drag=null;
 document.addEventListener("dragstart",e=>{const d=e.target.closest?.("[data-deal]");if(d){drag=+d.dataset.deal;e.dataTransfer.effectAllowed="move"}});
 document.addEventListener("dragover",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();document.querySelectorAll(".col.over").forEach(x=>x!=c&&x.classList.remove("over"));c.classList.add("over")}});
 document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();const d=D.deals.find(x=>x.id==drag),st=c.dataset.stage;drag=null;if(d.stage!=st)store("deals",{...d,stage:st},"Verschoben nach „"+st+"“")}});
 document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".col.over").forEach(x=>x.classList.remove("over"))});
-addEventListener("hashchange",()=>{q="";filt="";render();scrollTo(0,0)});
+addEventListener("hashchange",()=>{q="";filt="";frolle="";filtFirma="";nlOnly=false;render();scrollTo(0,0)});
 render();
 if(SERVER)reload().then(render).catch(e=>{if(e.message!="login")toast("⚠ "+e.message)});
 }
