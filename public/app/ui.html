@@ -88,7 +88,7 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 <div class="toast" id="toast"></div>
 <script>
 {
-const TEAM=[["Bernhard Moser","Geschäftsführer"],["Elisabeth Burbach","Fachberaterin, Innendienst"],["Benno Thaler","Fachberater, Außendienst"],["Kristina Huber","Innendienst, Buchhaltung"],["Denise Havla","Innendienst, Beratung & Musterversand"],["Leonie Rettenbacher","Innendienst"],["Elisa Hirnsperger","Marketing, Foto"],["Andreas Paoli","Marketing"],["Meinhard Niederstätter","Web, Grafik"]];
+const TEAM=[["Hans","Administrator, Marketing"],["Bernhard Moser","Geschäftsführer"],["Elisabeth Burbach","Fachberaterin, Innendienst"],["Benno Thaler","Fachberater, Außendienst"],["Kristina Huber","Innendienst, Buchhaltung"],["Denise Havla","Innendienst, Beratung & Musterversand"],["Leonie Rettenbacher","Innendienst"],["Elisa Hirnsperger","Marketing, Foto"],["Andreas Paoli","Marketing"],["Meinhard Niederstätter","Web, Grafik"]];
 /* Vertriebsstufen + vorgeschlagene Wahrscheinlichkeit (SAL-02, konfigurierbare Vorschläge) */
 const STUFEN=[["Neu",5],["Erstkontakt",10],["Materialauswahl versendet",20],["Muster versendet",35],["Beratung",50],["Angebot",65],["Verhandlung",80],["Technische Klärung",90],["Mündlich bestätigt",95],["AB versendet",95],["Zahlung ausstehend",95],["Gewonnen",100],["Verschoben",null],["Verloren",0]];
 const STAGES=STUFEN.map(x=>x[0]);const AKTIV=STAGES.slice(0,11);const PROB=Object.fromEntries(STUFEN);
@@ -328,6 +328,7 @@ const SETTINGS_DEFAULT={
  v:2,
  rollen:structuredClone(ROLE_DEFAULTS),
  team:{
+  "Hans":{roles:["Geschäftsführung","Marketing"],marken:[1,2,3,4,5,6]},
   "Bernhard Moser":{roles:["Geschäftsführung","Fachberater"],marken:[1,2,3,4,5,6]},
   "Elisabeth Burbach":{roles:["Fachberater","Innendienst"],marken:[1,2]},
   "Benno Thaler":{roles:["Fachberater"],marken:[1,2]},
@@ -343,8 +344,10 @@ let S;try{S=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
 if(!S)S=structuredClone(SETTINGS_DEFAULT);
 const canAdmin=()=>!SERVER||ME.role=="admin";
 /** Ältere Einstellungen anpassen: Marken/Labels darf jede Firma verkaufen */
-function migrateS(){if((S.v||1)>=2)return false;const all=S.gesellschaften.map(g=>g.id);
- for(const m of S.marken){m.ges=all.slice();if(m.name=="Ennofloor")m.name="ENNOFLOOR"}S.v=2;return true}
+function migrateS(){let ch=false;if((S.v||1)<2){const all=S.gesellschaften.map(g=>g.id);
+ for(const m of S.marken){m.ges=all.slice();if(m.name=="Ennofloor")m.name="ENNOFLOOR"}S.v=2;ch=true}
+ if(S.v<3){if(!S.team["Hans"])S.team["Hans"]={roles:["Geschäftsführung","Marketing"],marken:S.marken.map(m=>m.id)};S.v=3;ch=true}
+ return ch}
 if(migrateS()&&!SERVER)try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}
 async function saveS(msg){
  try{if(SERVER)await api("settings",S);else localStorage.setItem(SKEY,JSON.stringify(S));render();if(msg)toast(msg)}
@@ -811,7 +814,8 @@ const byRole=r=>Object.entries(S.team).filter(([,t])=>t.roles.includes(r)).map((
 const nameOpts=(arr,v)=>arr.map(n=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
 /** Team-Person des angemeldeten Logins (Zuordnung unter Team → Rollen & Marken → Login-E-Mail) */
 const mePerson=()=>{if(!ME)return "Denise Havla";const e=(ME.email||"").toLowerCase();const hit=Object.entries(S.team).find(([,t])=>(t.login||"").toLowerCase()==e);
- return hit?hit[0]:(S.team[ME.name]?ME.name:"")};
+ if(hit)return hit[0];if(S.team[ME.name])return ME.name;
+ const vn=(ME.name||"").split(" ")[0];const same=Object.keys(S.team).filter(n=>n==vn||n.split(" ")[0]==vn);return same.length==1?same[0]:""};
 const meName=()=>mePerson()||(ME?ME.name:"");
 function handoffDlg(d){const fbs=byRole("Fachberater");
  openDlg(`<h2>➜ An Fachberater übergeben</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))}</p><div class="f">
