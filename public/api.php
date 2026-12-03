@@ -35,6 +35,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
+        eingang_pruefen();
         out(load_all($gf));
     }
     if ($a === 'katalog') {
@@ -65,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         out(chat_users());
     }
     if ($a === 'chat_status') {
-        out(['me' => $uid, 'kanaele' => chat_status($uid)]);
+        out(['me' => $uid, 'kanaele' => chat_status($uid), 'eingang' => eingang_kurz()]);
     }
     if ($a === 'shop') {
         out(shop_daten());
@@ -191,6 +192,12 @@ try {
                 out(['error' => 'Nur die Geschäftsführung darf die Shop-Anbindung einstellen.'], 403);
             }
             out(shop_config_save(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
+        case 'eingang_uebernehmen':
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(eingang_uebernehmen((int)($in['id'] ?? 0), (string)($in['wer'] ?? ''), $uid));
+        case 'eingang_angelegt':
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(eingang_angelegt((int)($in['id'] ?? 0), (int)($in['deal'] ?? 0), $uid));
         case 'chat_neu':
             out(chat_neu(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'chat_mitglieder':

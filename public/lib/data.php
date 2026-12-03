@@ -115,6 +115,14 @@ function schema(): array
             'kname' => ['kontakt_name', 's', false, 200], 'ktel' => ['kontakt_tel', 's', false, 60],
             'prio' => ['prio', 'e', false, ['', '1', '2', '3']],
         ],
+        'eingang' => [ // Anfrage-Eingang: rohe Anfragen (Mail, Formular, Telefon …) – erfassen ≠ übernehmen
+            'firma' => ['firma_id', 'g', true, null], 'quelle' => ['quelle', 'e', true, ['E-Mail', 'Kontaktformular', 'Telefon', 'Onlineshop', 'Persönlich', 'Sonstiges']],
+            'text' => ['text', 's', false, 20000], 'name' => ['name', 's', false, 200], 'tel' => ['tel', 's', false, 60], 'mail' => ['mail', 's', false, 200],
+            'plz' => ['plz', 's', false, 12], 'ort' => ['ort', 's', false, 120], 'betreff' => ['betreff', 's', false, 300], 'erfasst_von' => ['erfasst_von', 's', false, 120],
+            'zugewiesen_an' => ['zugewiesen_an', 's', false, 120], 'zugewiesen_von' => ['zugewiesen_von', 's', false, 120], 'zugewiesen_am' => ['zugewiesen_am', 's', false, 30],
+            'status' => ['status', 'e', true, ['neu', 'zugewiesen', 'uebernommen', 'angelegt', 'verworfen']],
+            'deal' => ['deal_id', 'o', false, 'deals'], 'notiz' => ['notiz', 's', false, 2000],
+        ],
         'pinfos' => [ // Infos zum Bauvorhaben (z. B. vom Architekten): wer soll anfragen, wer hat den Zuschlag
             'firma' => ['firma_id', 'g', true, null], 'projekt' => ['projekt_id', 'i', true, 'projekte'],
             'name' => ['name', 's', true, 200], 'kunde' => ['kunde_id', 'o', false, 'kunden'], 'tel' => ['tel', 's', false, 60],
@@ -230,6 +238,10 @@ function ensure_schema(): void
         migrate_v25($pdo);
         $v = 25;
     }
+    if ($v === 25) {
+        migrate_v26($pdo);
+        $v = 26;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -276,8 +288,143 @@ function ensure_schema(): void
     migrate_v23($pdo);
     migrate_v24($pdo);
     migrate_v25($pdo);
+    migrate_v26($pdo);
 }
 
+/** v26: Anfrage-Eingang (erfassen → übernehmen/zuweisen → anlegen) */
+function migrate_v26(PDO $pdo): void
+{
+    $pdo->exec("CREATE TABLE IF NOT EXISTS eingang (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, firma_id INTEGER NOT NULL DEFAULT 1, quelle TEXT NOT NULL DEFAULT 'E-Mail',
+        text TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', tel TEXT NOT NULL DEFAULT '', mail TEXT NOT NULL DEFAULT '',
+        plz TEXT NOT NULL DEFAULT '', ort TEXT NOT NULL DEFAULT '', betreff TEXT NOT NULL DEFAULT '', erfasst_von TEXT NOT NULL DEFAULT '',
+        zugewiesen_an TEXT NOT NULL DEFAULT '', zugewiesen_von TEXT NOT NULL DEFAULT '', zugewiesen_am TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'neu',      -- neu | zugewiesen | uebernommen | angelegt | verworfen
+        uebernommen_von TEXT NOT NULL DEFAULT '', uebernommen_am TEXT, aufgabe_id INTEGER, deal_id INTEGER, angelegt_am TEXT,
+        eskaliert_am TEXT, notiz TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS eingang_status ON eingang (status)');
+    $pdo->exec('PRAGMA user_version = 26');
+}
+
+/** Arbeitsminuten (Mo–Fr 8–17 Uhr, Ortszeit) zwischen zwei Zeitpunkten */
+function arbeitsminuten(int $von, int $bis): int
+{
+    $min = 0;
+    $tz = new DateTimeZone('Europe/Vienna');
+    $d = (new DateTimeImmutable('@' . $von))->setTimezone($tz)->setTime(0, 0);
+    $ende = (new DateTimeImmutable('@' . $bis))->setTimezone($tz);
+    for ($i = 0; $i < 60 && $d <= $ende; $i++, $d = $d->modify('+1 day')) {
+        if ((int)$d->format('N') >= 6) {
+            continue;
+        }
+        $a = max($von, $d->setTime(8, 0)->getTimestamp());
+        $b = min($bis, $d->setTime(17, 0)->getTimestamp());
+        if ($b > $a) {
+            $min += intdiv($b - $a, 60);
+        }
+    }
+    return $min;
+}
+
+/** Übernehmen (oder zugewiesene Anfrage annehmen): atomar – wer zuerst klickt, hat sie. Legt „Erstkontakt“ (24 Arbeitsstunden) an. */
+function eingang_uebernehmen(int $id, string $wer, int $uid): array
+{
+    $pdo = db();
+    $wer = trim(mb_substr($wer, 0, 120)) ?: user_name($pdo, $uid);
+    if (!hat_rolle($uid, ['Fachberater', 'Geschäftsführung'])) {
+        throw new InputError('Übernehmen kann nur der Verkauf (Fachberater). Du kannst die Anfrage zuweisen.');
+    }
+    $pdo->beginTransaction();
+    $st = $pdo->prepare('SELECT * FROM eingang WHERE id = ? AND deleted_at IS NULL');
+    $st->execute([$id]);
+    $e = $st->fetch();
+    if (!$e) {
+        $pdo->rollBack();
+        throw new InputError('Anfrage nicht gefunden.');
+    }
+    if (!in_array($e['status'], ['neu', 'zugewiesen'], true)) {
+        $pdo->rollBack();
+        throw new InputError($e['uebernommen_von'] ? "Zu spät – {$e['uebernommen_von']} hat diese Anfrage schon übernommen." : 'Diese Anfrage ist nicht mehr offen.');
+    }
+    if ($e['status'] === 'zugewiesen' && $e['zugewiesen_an'] !== '' && strcasecmp($e['zugewiesen_an'], $wer) !== 0 && !hat_rolle($uid, ['Geschäftsführung'])) {
+        $pdo->rollBack();
+        throw new InputError("Diese Anfrage ist {$e['zugewiesen_an']} zugewiesen.");
+    }
+    $pdo->prepare("UPDATE eingang SET status = 'uebernommen', uebernommen_von = ?, uebernommen_am = datetime('now'), updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
+        ->execute([$wer, $uid, $id]);
+    $titel = '📞 Erstkontakt: ' . ($e['name'] ?: 'neue Anfrage') . ($e['ort'] ? ' (' . trim($e['plz'] . ' ' . $e['ort']) . ')' : '') . ' – innerhalb 24 Std. melden und anlegen';
+    $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, von, kat, prio, abteilung, notiz, kontakt_name, kontakt_tel, created_by)
+        VALUES (?, ?, date('now', '+1 day'), 0, ?, 'Anfrage-Eingang', 'job', '1', '', ?, ?, ?, ?)")
+        ->execute([$titel, $wer, (int)$e['firma_id'], 'Aus dem Anfrage-Eingang #' . $id . ". Kunden kontaktieren und im Eingang „Jetzt anlegen“ klicken.
+
+" . mb_substr($e['text'], 0, 1500), $e['name'], $e['tel'], $uid]);
+    $pdo->prepare('UPDATE eingang SET aufgabe_id = ? WHERE id = ?')->execute([(int)$pdo->lastInsertId(), $id]);
+    $pdo->commit();
+    audit($uid, 'eingang_uebernommen', "$id:$wer");
+    return ['ok' => true];
+}
+
+/** Anfrage ist sauber angelegt → Eingang erledigt, Erstkontakt-Aufgabe abhaken */
+function eingang_angelegt(int $id, int $dealId, int $uid): array
+{
+    $st = db()->prepare('SELECT aufgabe_id FROM eingang WHERE id = ?');
+    $st->execute([$id]);
+    $aid = (int)$st->fetchColumn();
+    db()->prepare("UPDATE eingang SET status = 'angelegt', deal_id = ?, angelegt_am = datetime('now'), updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
+        ->execute([$dealId ?: null, $uid, $id]);
+    if ($aid) {
+        db()->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = 'Anfrage angelegt' WHERE id = ? AND erledigt = 0")->execute([$aid]);
+    }
+    return ['ok' => true];
+}
+
+/**
+ * Regeln des Eingangs (läuft beim Laden):
+ *  – nicht übernommen nach 2 Arbeitsstunden → Hinweis an Innendienst + GF (einmal)
+ *  – übernommen, aber nach 24 Arbeitsstunden nicht angelegt und Erstkontakt offen → zurück in den Eingang, GF bekommt Info
+ */
+function eingang_pruefen(): void
+{
+    $pdo = db();
+    $jetzt = time();
+    foreach ($pdo->query("SELECT * FROM eingang WHERE deleted_at IS NULL AND status IN ('neu','zugewiesen') AND eskaliert_am IS NULL")->fetchAll() as $e) {
+        if (arbeitsminuten(strtotime($e['created_at'] . ' UTC'), $jetzt) < 120) {
+            continue;
+        }
+        $pdo->prepare("UPDATE eingang SET eskaliert_am = datetime('now') WHERE id = ?")->execute([(int)$e['id']]);
+        $t = '⏰ Anfrage wartet seit über 2 Std.: ' . ($e['name'] ?: $e['betreff'] ?: 'Eingang #' . $e['id']) . ' – bitte zuweisen';
+        $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, von, kat, prio, typ, notiz) VALUES (?, 'Innendienst', date('now'), 0, ?, 'Anfrage-Eingang', 'job', '1', 'Info', ?)")
+            ->execute([$t, (int)$e['firma_id'], 'Im Eingang (Laufende Projekte → Eingang) einem Fachberater zuweisen.']);
+        mail_rolle('Geschäftsführung', $t, $t . "
+
+Bitte im BRM-ERP unter „Laufende Projekte → Eingang“ zuweisen.");
+    }
+    foreach ($pdo->query("SELECT e.*, a.erledigt AS a_fertig FROM eingang e LEFT JOIN aufgaben a ON a.id = e.aufgabe_id WHERE e.deleted_at IS NULL AND e.status = 'uebernommen'")->fetchAll() as $e) {
+        if ((int)$e['a_fertig'] === 1 || arbeitsminuten(strtotime($e['uebernommen_am'] . ' UTC'), $jetzt) < 24 * 60) {
+            continue;
+        }
+        $notiz = trim($e['notiz'] . "
+Zurück in den Eingang: {$e['uebernommen_von']} hat sich nicht innerhalb von 24 Arbeitsstunden gemeldet (" . date('d.m.Y') . ').');
+        $pdo->prepare("UPDATE eingang SET status = 'neu', uebernommen_von = '', uebernommen_am = NULL, zugewiesen_an = '', eskaliert_am = NULL, notiz = ? WHERE id = ?")
+            ->execute([$notiz, (int)$e['id']]);
+        if ($e['aufgabe_id']) {
+            $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = 'Zurück in den Eingang (nicht gemeldet)' WHERE id = ?")->execute([(int)$e['aufgabe_id']]);
+        }
+        $t = "↩ Anfrage zurück im Eingang – {$e['uebernommen_von']} hat sich nicht gemeldet: " . ($e['name'] ?: 'Eingang #' . $e['id']);
+        $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, von, kat, prio, typ) VALUES (?, 'Geschäftsführung', date('now'), 0, ?, 'Anfrage-Eingang', 'job', '1', 'Info')")
+            ->execute([$t, (int)$e['firma_id']]);
+        mail_gf($t, $t);
+    }
+}
+
+/** Kurzinfo für die Benachrichtigung (über den Chat-Abgleich alle 20 Sek.) */
+function eingang_kurz(): array
+{
+    $r = db()->query("SELECT COUNT(*) AS n, MAX(id) AS last FROM eingang WHERE deleted_at IS NULL AND status = 'neu'")->fetch();
+    $l = db()->query("SELECT id, name, ort, plz, betreff, quelle FROM eingang WHERE deleted_at IS NULL ORDER BY id DESC LIMIT 1")->fetch() ?: [];
+    return ['neu' => (int)$r['n'], 'last_id' => (int)($l['id'] ?? 0), 'text' => trim(($l['name'] ?? '') . ' ' . trim(($l['plz'] ?? '') . ' ' . ($l['ort'] ?? ''))) ?: ($l['betreff'] ?? '')];
+}
 /** v25: Etappe 2 „Geld“ – Teilrechnung, Anzahlung, Zahlung, GF-Freigabe, Schlussrechnung; „AB gesendet“ → „Teilrechnung erstellen“ */
 function migrate_v25(PDO $pdo): void
 {
@@ -1040,6 +1187,13 @@ function load_all(bool $gf = false): array
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
         'ergebnis' => $r['ergebnis'], 'notiz' => $r['notiz'], 'wer' => $r['wer'], 'datum' => $r['datum'], 'created' => $r['created_at'], 'aktion' => $r['aktion'] ?? '',
     ], $q('SELECT * FROM verlauf WHERE deleted_at IS NULL ORDER BY datum, id'));
+    $out['eingang'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'quelle' => $r['quelle'], 'text' => $r['text'], 'name' => $r['name'], 'tel' => $r['tel'], 'mail' => $r['mail'],
+        'plz' => $r['plz'], 'ort' => $r['ort'], 'betreff' => $r['betreff'], 'erfasst_von' => $r['erfasst_von'], 'zugewiesen_an' => $r['zugewiesen_an'],
+        'zugewiesen_von' => $r['zugewiesen_von'], 'zugewiesen_am' => $r['zugewiesen_am'], 'status' => $r['status'], 'uebernommen_von' => $r['uebernommen_von'],
+        'uebernommen_am' => $r['uebernommen_am'], 'deal' => (int)($r['deal_id'] ?? 0), 'notiz' => $r['notiz'], 'eskaliert_am' => $r['eskaliert_am'],
+        'aufgabe' => (int)($r['aufgabe_id'] ?? 0), 'created' => $r['created_at'], 'angelegt_am' => $r['angelegt_am'],
+    ], $q("SELECT * FROM eingang WHERE deleted_at IS NULL AND (status IN ('neu','zugewiesen','uebernommen') OR created_at > datetime('now','-120 days')) ORDER BY id DESC"));
     $out['pinfos'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'projekt' => (int)$r['projekt_id'], 'name' => $r['name'], 'kunde' => (int)($r['kunde_id'] ?? 0),
         'tel' => $r['tel'], 'rolle' => $r['rolle'], 'art' => $r['art'], 'quelle' => $r['quelle'], 'datum' => $r['datum'], 'notiz' => $r['notiz'], 'created' => $r['created_at'],
