@@ -21,6 +21,8 @@ nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;hei
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
 nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
+.nsuche{flex:none;margin:0 0 12px;padding:10px 12px;border-radius:9px;border:1px solid #ffffff33;background:#ffffff12;color:#cfe3f3;text-align:left;font:inherit;font-size:14px;cursor:text}.nsuche:hover{background:#ffffff22}
+.deal[data-proj]{cursor:pointer}
 .karte{position:relative;height:420px;overflow:hidden;background:#dfe7ec;touch-action:none;user-select:none;cursor:grab}.karte:active{cursor:grabbing}.k-tiles img{position:absolute;width:256px;height:256px;max-width:none}
 .k-pin{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0006;padding:0;cursor:pointer;font-size:13px;line-height:12px;text-indent:6px;white-space:nowrap}
 .k-pin.lauf,.bvdot.lauf{background:#2f7fd8}.k-pin.won,.bvdot.won{background:#22a35a}.k-pin.aus,.bvdot.aus{background:#8a5a2b}.k-pin.zu,.bvdot.zu{background:#a9b4bd}.k-pin:hover{transform:scale(1.25);z-index:3}
@@ -301,7 +303,7 @@ function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e)
 function nav(){const cur=view();const cnt={verkauf:V.deals.filter(d=>!ZU.includes(d.stage)).length,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()).length,chat:CHAT_UNREAD||null};
  const fo=FIRMA&&firmaObj();const g0=gruppeVon(cur);
  const items=fo?GRUPPEN.filter(g=>g[0]!="uebersicht"||istGF()):[["firmen","🏢","Firmenübersicht",["firmen"]],["kontakte","👥","Alle Kontakte",["kontakte"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
- document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+items.map(([k,ic,l,vs])=>`<a href="#${k}" class="${vs.includes(cur)||(!g0&&k==cur)?"on":""}${k=="einstellungen"?" nend":""}"><span>${ic} ${l}</span>${cnt[k]?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
+ document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 8px;flex:none">⚡ 40-Sek-Pitch</button><button type="button" class="nsuche" data-suche>🔎 Projekt oder Kontakt suchen …</button>`:"")+items.map(([k,ic,l,vs])=>`<a href="#${k}" class="${vs.includes(cur)||(!g0&&k==cur)?"on":""}${k=="einstellungen"?" nend":""}"><span>${ic} ${l}</span>${cnt[k]?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
 const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"arbeitsplatz";
@@ -369,7 +371,8 @@ verkauf(){const w=ansichtWer(),alle=w=="*";const mine=d=>alle||d.betreuer==w;
  const knapp=d=>{const p=dealProj(d);if(!p||!p.lieferwunsch||!AKTIV.includes(d.stage))return "";const wo=Math.floor((new Date(p.lieferwunsch)-new Date(today()))/864e5/7);
   return wo<KAP().vorlauf?`<div class="note" style="color:var(--pink);font-weight:600">⏱ Lieferwunsch ${fdate(p.lieferwunsch)} – nur noch ${Math.max(0,wo)} Wo., Vorlauf ${KAP().vorlauf} Wo.</div>`:""};
  const card=d=>{const p=dealProj(d);const alt=d.projekt&&V.deals.filter(x=>x.projekt==d.projekt&&AKTIV.includes(x.stage)).length>1;const won=WON.includes(d.stage);
-  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}">${won?"":`<button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="float:right;margin:-2px 0 0 6px;min-height:0;padding:4px 8px">📞</button>`}${prioTag(d)?`<div>${prioTag(d)}</div>`:""}<b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>
+  const zurMappe=d.projekt&&projekt(d.projekt);
+  return `<div class="deal" draggable="true" data-deal="${d.id}" ${zurMappe?`data-proj="${d.projekt}" title="Projektmappe öffnen"`:`data-edit="deal" data-id="${d.id}"`}><span style="float:right;display:flex;gap:4px;margin:-2px 0 0 6px">${won?"":`<button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="min-height:0;padding:4px 8px">📞</button>`}${zurMappe?`<button type="button" class="btn s" data-dedit="${d.id}" title="Anfrage bearbeiten" style="min-height:0;padding:4px 8px">✏️</button>`:""}</span>${prioTag(d)?`<div>${prioTag(d)}</div>`:""}<b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>
   <div style="display:flex;justify-content:space-between;gap:6px;margin-top:4px"><span class="num" style="text-align:left">${d.wert?eur(d.wert):(sw=>sw&&sw.wert?`<span title="Schätzwert aus der Projektkartei">≈ ${eur(sw.wert)}</span>`:'<span class="note">Wert offen</span>')(p?schaetzwert(p):null)}</span><span class="note">${d.m2?num(d.m2)+" m²":""}${!won&&d.stage!="Kurz vor Abschluss"?" · "+prob(d)+"%":""}</span></div>${knapp(d)}
   ${!won&&d.next_action?`<div class="note" style="margin-top:4px;${overdue(d)?"color:var(--pink);font-weight:600":""}">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`:""}${alt?'<div class="note" title="Mehrere Anfragen zum selben Bauvorhaben">⇄ mehrere Anfragen zum Bauvorhaben</div>':""}</div>`};
  const PH=[...AKTIV,...WON];
@@ -665,7 +668,7 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
  const aus=ausschreibung(p.id);const row=(l,v)=>v?`<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="note">${l}</span><span style="text-align:right">${v}</span></div>`:"";
  const holz=os.flatMap(o=>o.pos.filter(x=>x.typ=="holz"&&(x.art||"haupt")=="haupt").map(x=>({o,x})));
  return head(esc(p.name),esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")+(p.phase?" · "+esc(p.phase):""),
-  `<span class="tools" style="margin:0"><a class="btn" href="#projekte">← Liste</a><button class="btn p" data-pedit="${p.id}">Bearbeiten</button></span>`)+
+  `<span class="tools" style="margin:0"><a class="btn" href="#projekte">← Liste</a><button class="btn" data-pedit="${p.id}">Bearbeiten</button><button class="btn p" data-panfr="${p.id}">➕ Weitere Anfrage zu diesem Projekt</button></span>`)+mappeBeteiligte(p)+
  (aus>=2?`<div class="card" style="border-left:6px solid var(--pink)"><b>Ausschreibung läuft vermutlich:</b> ${aus} Handwerker haben in den letzten 45 Tagen angefragt. Keine zusätzlichen Muster nötig – Angebot auf Basis der Projektdaten erstellen.</div>`:"")+
  (ms.length?`<div class="card">${musterHint(p.id,0)}</div>`:"")+
  `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Stand",BVS[pStatus(p)][1])}${pStatus(p)=="aus"?row("Referenzfoto",fotoFahne(p)+` <button type="button" class="btn s" data-foto="${p.id}" data-an="${p.foto_status=="fotografiert"?0:1}">${p.foto_status=="fotografiert"?"zurücksetzen":"✅ fotografiert"}</button>`):""}${row("Foto-Erlaubnis",esc((FOTO_ERL.find(x=>x[0]==(p.foto_erlaubnis||""))||[])[1]))}${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
@@ -676,10 +679,52 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
  <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
  <div class="card"><h2>💬 Projekt-Chat <span class="note" style="font-weight:400">– das ganze Team kann mitlesen</span></h2><div id="mchat"></div></div>
  <div class="card"><h2>Aufgabenverlauf</h2><div id="mtverl"></div></div>
- <div class="card"><h2>Beteiligte & Anfragen (${ds.length})</h2>${ds.length?`<table class="stack"><thead><tr><th>Wer</th><th>Rolle</th><th>Kontakt</th><th>Anfrage</th><th>Stand</th><th>Fachberater</th><th></th></tr></thead><tbody>${ds.map(d=>{const k=kunde(d.kunde)||{};return `<tr class="c" data-edit="deal" data-id="${d.id}"><td><b>${esc(kn(d.kunde))}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"")}</td><td class="note">${esc([k.tel,k.mail].filter(Boolean).join(" · "))}</td><td>${fdate((d.created||"").slice(0,10))}${empfName(d)?`<div class="note">★ über ${esc(empfName(d))}</div>`:""}</td><td><span class="tag">${esc(d.stage)}</span></td><td>${esc((d.betreuer||"").split(" ")[0])}</td><td><button type="button" class="btn s" data-quickcall="${d.id}">📞</button></td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Anfragen.</p>'}</div>
  <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
  <div class="card"><h2>Angebote (${os.length})</h2>${os.length?`<ul class="list">${os.map(o=>`<li class="c" data-oopen="${o.id}" style="cursor:pointer"><span><b>${esc(o.nr)}</b> · ${esc(kn(o.kunde))}</span><span class="who">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Angebote.</p>'}</div></div>
  <div class="card"><h2>Gesprächsverlauf (alle Beteiligten)</h2>${vs.length?`<ul class="list">${vs.slice(0,30).map(v=>`<li><span>${VICON[v.art]||""} <b>${esc(v.ergebnis||v.art)}</b> · ${esc(kn(v.kunde))}${v.notiz?`<div class="note">${esc(v.notiz)}</div>`:""}</span><span class="who">${fdate(v.datum)} · ${esc((v.wer||"").split(" ")[0])}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Gespräche erfasst.</p>'}</div>`};
+
+
+/* ---- Projektmappe: wer ist am Bauvorhaben beteiligt – Anfrage, Muster, Angebot, letzter Kontakt ---- */
+function mappeBeteiligte(p){const ds=V.deals.filter(d=>d.projekt==p.id),ms=V.muster.filter(m=>m.projekt==p.id),os=V.auftraege.filter(o=>o.projekt==p.id);
+ const M=new Map();const add=(kid,rolle,name)=>{if(!kid&&!name)return;const key=kid?"k"+kid:"n"+nrm(name);if(!M.has(key))M.set(key,{kid,name:kid?kn(kid):name,rollen:new Set()});if(rolle)M.get(key).rollen.add(rolle)};
+ if(p.bauherr_id)add(p.bauherr_id,"Bauherr");else add(0,"Bauherr",p.bauherr);if(p.architekt_id)add(p.architekt_id,"Architekt");else add(0,"Architekt",p.architekt);if(p.handwerker_id)add(p.handwerker_id,"Handwerker");
+ ds.forEach(d=>add(d.kunde));ms.forEach(m=>add(m.kunde));os.forEach(o=>add(o.kunde));
+ // nur Name gemerkt, aber derselbe Kontakt ist schon dabei → zusammenführen
+ for(const[key,x]of[...M]){if(x.kid)continue;const hit=[...M.values()].find(y=>y.kid&&[kn(y.kid),kunde(y.kid)?.kontakt].some(n=>n&&nrm(n)==nrm(x.name)));if(hit){x.rollen.forEach(r=>hit.rollen.add(r));M.delete(key)}}
+ const rows=[...M.values()].map(x=>{const k=x.kid?kunde(x.kid):null;const dd=ds.filter(d=>d.kunde==x.kid).sort((a,b)=>(b.created||"").localeCompare(a.created||""));const ZL=["Verloren","Über andere Anfrage"];const d=dd.find(d=>!ZL.includes(d.stage))||dd[0];
+  const mm=ms.filter(m=>m.kunde==x.kid),oo=os.filter(o=>o.kunde==x.kid);
+  const letzte=[...D.verlauf.filter(v=>x.kid&&(v.kunde==x.kid||dd.some(z=>z.id==v.deal))).map(v=>v.datum),...D.aufgaben.filter(a=>x.kid&&a.kunde==x.kid&&a.done).map(a=>(a.erledigt_am||"").slice(0,10))].filter(Boolean).sort().pop();
+  return {x,k,d,mm,oo,letzte,rolle:[...x.rollen].map(r=>r=="Handwerker"&&k?.rolle?k.rolle:r).join(", ")||k?.rolle||""}}).sort((a,b)=>(!!b.d)-(!!a.d)||(a.d&&b.d?(b.d.created||"").localeCompare(a.d.created||""):0));
+ const ohne=rows.filter(r=>!r.d).length,mitM=rows.filter(r=>r.mm.length).length,mitA=rows.filter(r=>r.oo.length).length;
+ const tel=r=>r.k?.tel?`<a class="btn s" href="tel:${esc(r.k.tel)}" title="${esc(r.k.tel)}">📞</a>`:"";
+ const zeile=r=>`<tr><td><b>${r.x.kid?`<a href="#" data-kontakt="${r.x.kid}" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a>`:esc(r.x.name)}</b>${r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}</td>
+  <td>${esc(r.rolle||"–")}</td>
+  <td>${r.d?`<span class="tag ${WON.includes(r.d.stage)?"ok":ZU.includes(r.d.stage)?"":"pink"}">${esc(r.d.stage)}</span><div class="note">${fdate((r.d.created||"").slice(0,10))}${r.d.betreuer?" · "+esc(r.d.betreuer.split(" ")[0]):""}</div>`:`<span class="tag">noch keine Anfrage</span>${r.x.kid?`<div><button type="button" class="btn s" data-panfr="${p.id}" data-pkid="${r.x.kid}" style="margin-top:4px">➕ Anfrage anlegen</button></div>`:""}`}</td>
+  <td>${r.mm.length?r.mm.map(m=>`✓ <span class="note">${esc(m.artikel.replace(/^Musterset:\s*/,""))} · ${fdate(m.datum)}</span>`).join("<br>"):'<span class="note">–</span>'}</td>
+  <td>${r.oo.length?r.oo.map(o=>`<a href="#" data-oopen="${o.id}">✓ ${esc(o.nr)}</a> <span class="note">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span>`).join("<br>"):'<span class="note">–</span>'}</td>
+  <td>${r.letzte?fdate(r.letzte):'<span class="note">–</span>'}</td>
+  <td style="white-space:nowrap">${r.d&&!["Verloren","Über andere Anfrage"].includes(r.d.stage)?`<button type="button" class="btn s" data-quickcall="${r.d.id}" title="Anruf erfassen">📞</button>`:tel(r)} ${r.d?`<button type="button" class="btn s" data-dedit="${r.d.id}" title="Anfrage bearbeiten">✏️</button>`:""}</td></tr>`;
+ return `<div class="card"><h2>Wer ist am Projekt beteiligt? <span class="note" style="font-weight:400">${rows.length} Beteiligte · ${rows.length-ohne} mit Anfrage · ${mitM} mit Muster · ${mitA} mit Angebot</span></h2>
+  ${ohne?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:8px 12px;border-radius:9px;margin-bottom:8px">💡 <b>${ohne} Beteiligte${ohne>1?"":"r"} ohne eigene Anfrage</b> – Verkaufschance: direkt ansprechen.</div>`:""}
+  ${rows.length?`<table class="stack"><thead><tr><th>Person</th><th>Rolle</th><th>Anfrage</th><th>Muster</th><th>Angebot</th><th>Letzter Kontakt</th><th></th></tr></thead><tbody>${rows.map(zeile).join("")}</tbody></table>`:'<p class="empty">Noch niemand erfasst.</p>'}</div>`}
+/** Pitch für ein bestehendes Bauvorhaben: Projekt verknüpft, Produkt/m² übernommen (für diese Anfrage änderbar) */
+function pitchProjekt(pid,kid){if(kid)pitchMitKontakt(kid,"projekt");else{if(dlg.open)dlg.close();pitch()}const f=dlg.querySelector("form"),pr=projekt(pid);if(!f||!pr)return;
+ if(f._linkP)f._linkP(pid);if(!val(f,"produkt")&&pr.produkt)f.elements.produkt.value=pr.produkt;if(!+f.elements.m2.value&&pr.flaeche)f.elements.m2.value=pr.flaeche;
+ if(pr.anwendung&&!f.elements.anwendung.value){const b=f.querySelector(`[data-a="${pr.anwendung}"]`);if(b)b.click()}
+ f.querySelector("h2").textContent="⚡ Weitere Anfrage – "+pr.name;(f.elements.vorname||f.elements.firma).focus()}
+/* ---- Schnellsuche (beim Telefonieren): Bauvorhaben und Kontakte nach Name, Ort, PLZ, Telefon ---- */
+function suche(){const td=s=>(s||"").replace(/\D/g,"").replace(/^(00|0)/,"");
+ openDlg(`<h2>🔎 Projekt oder Kontakt suchen</h2><input data-sq placeholder="Kunde, Architekt, Baufirma, PLZ, Ort, Projektadresse oder Telefon …" autocomplete="off" style="width:100%"><div data-sres style="max-height:60vh;overflow:auto;margin-top:10px"></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Schließen</button></div>`,()=>{});
+ const f=dlg.querySelector("form"),qi=f.querySelector("[data-sq]"),res=f.querySelector("[data-sres]");
+ const zeig=()=>{const t=qi.value.trim().toLowerCase(),tz=td(t);if(t.length<2){res.innerHTML='<p class="note">Mindestens 2 Zeichen eingeben.</p>';return}
+  const telHit=k=>tz.length>=4&&[k.tel,k.tel2,k.mobil].some(x=>td(x).includes(tz));
+  const ks=D.kunden.filter(k=>[k.firma,k.kontakt,k.vorname,k.nachname,k.ort,k.plz,k.adresse,k.mail].join(" ").toLowerCase().includes(t)||telHit(k)).slice(0,30);
+  const ps=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauherr,p.architekt].join(" ").toLowerCase().includes(t)||[p.bauherr_id,p.architekt_id,p.handwerker_id].some(id=>id&&ks.some(k=>k.id==id))||[...V.deals.filter(d=>d.projekt==p.id).map(d=>d.kunde),...V.muster.filter(m=>m.projekt==p.id).map(m=>m.kunde),...V.auftraege.filter(o=>o.projekt==p.id).map(o=>o.kunde)].some(id=>ks.some(k=>k.id==id))).slice(0,10);
+  const pz=p=>{const st=pStatus(p),n=V.deals.filter(d=>d.projekt==p.id).length;return `<button type="button" class="btn" data-sp="${p.id}" style="display:block;width:100%;text-align:left;margin:4px 0"><span class="bvdot ${st}"></span> <b>${esc(p.name)}</b> <span class="note">${esc([p.plz,p.ort].filter(Boolean).join(" "))} · ${BVS[st][1].slice(3)} · ${n} Anfrage${n==1?"":"n"}</span></button>`};
+  res.innerHTML=(ps.length?`<div class="note chat-h">Bauvorhaben</div>${ps.map(pz).join("")}`:"")+(ks.length?`<div class="note chat-h">Kontakte</div>${ks.slice(0,10).map(k=>`<button type="button" class="btn" data-sk="${k.id}" style="display:block;width:100%;text-align:left;margin:4px 0">👤 <b>${esc(k.firma)}</b> <span class="note">${esc([k.rolle,k.ort,k.tel].filter(Boolean).join(" · "))}</span></button>`).join("")}`:"")||'<p class="note">Nichts gefunden. Neue Anfrage? → ⚡ Pitch</p>'};
+ res.onclick=e=>{const a=e.target.closest("[data-sp]"),b=e.target.closest("[data-sk]");if(a){dlg.close();MAPPE=+a.dataset.sp;if(location.hash=="#mappe")render();else location.hash="mappe"}if(b){dlg.close();editKontakt(kunde(+b.dataset.sk))}};
+ qi.oninput=zeig;zeig();qi.focus()}
 
 /* ---- Produktionskapazität (EN Wood): Belegung je Woche, freie m², frühester Liefertermin ---- */
 const KAP=()=>({m2_monat:10000,vorlauf:10,...(S.kapazitaet||{})});
@@ -756,6 +801,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  const rg=e.target.closest("[data-rgrp]");if(rg){rgrp=rg.dataset.rgrp;render();return}
  const tz=e.target.closest("[data-topz]");if(tz){TOPZ=tz.dataset.topz;render();return}
  const ck=e.target.closest("[data-ck]");if(ck){CHAT_K=ck.dataset.ck;render();return}
+ const pa=e.target.closest("[data-panfr]");if(pa){pitchProjekt(+pa.dataset.panfr,+pa.dataset.pkid||0);return}
+ if(e.target.closest("[data-suche]")){suche();return}
  const bv=e.target.closest("[data-bvf]");if(bv){const k=bv.dataset.bvf;if(k=="foto"){BVF=BVF.has("foto")?new Set(["lauf","won","aus"]):new Set(["foto"])}else{BVF.delete("foto");BVF.has(k)?BVF.delete(k):BVF.add(k);if(!BVF.size)BVF.add(k)}render();return}
  const ff=e.target.closest("[data-foto]");if(ff){const P=projekt(+ff.dataset.foto);const an=ff.dataset.an=="1";store("projekte",{...P,foto_status:an?"fotografiert":"",foto_am:an?today():""},an?"Als fotografiert markiert ✅":"Foto-Fahne zurückgesetzt 🚩");return}
  const zp=e.target.closest("[data-zuprojekt]");if(zp){const ta=D.aufgaben.find(a=>a.id==+zp.dataset.zuauf);pitchMitKontakt(+zp.dataset.zuprojekt,"projekt",ta?ta.notiz:"");return}
@@ -1118,6 +1165,8 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   try{const id=await kontaktAnlegen({firma:val(f,"n"),tel:val(f,"tel"),mail:val(f,"mail"),rolle:f.elements.rolle.value,ort:val(f,"ort")});await saveRec("aufgaben",{...a,kunde:id,kname:"",ktel:""});if(SERVER)await reload();else save();render();toast("Kontakt angelegt & verlinkt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});
  dlg.querySelectorAll("[data-kl]").forEach(x=>x.onclick=async()=>{dlg.close();try{await saveRec("aufgaben",{...a,kunde:+x.dataset.kl,kname:"",ktel:""});if(SERVER)await reload();else save();render();toast("Kontakt verlinkt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})},true);
 document.addEventListener("click",e=>{const q=e.target.closest&&e.target.closest("[data-akq]");if(!q)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==q.dataset.d);if(d)aktionDlg(d,q.dataset.akq)},true);
+/* ✏️ Anfrage bearbeiten (auf Karten, die sonst die Projektmappe öffnen) */
+document.addEventListener("click",e=>{const de=e.target.closest&&e.target.closest("[data-dedit]");if(!de)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==+de.dataset.dedit);if(d)FORMS.deal(d)});
 document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();
  const d=D.deals.find(x=>x.id==+qc.dataset.quickcall);if(d)callDlg(d,"Anruf")},true);
 document.addEventListener("click",async e=>{const t=e.target;
@@ -1958,9 +2007,10 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    .map(([r,id])=>{const ps=kStats(id).laufend.filter(p=>!seen.has(p.id)&&(V.projekte.some(x=>x.id==p.id)));ps.forEach(p=>seen.add(p.id));return {r,id,ps}}).filter(x=>x.ps.length);
   const card=(p,why)=>{const ds=V.deals.filter(d=>d.projekt==p.id);const ms=V.muster.filter(m=>m.projekt==p.id);
    const bet=[...new Map(ds.map(d=>[d.kunde,d])).values()];
-   return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #0a254022"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span><b>${esc(p.name)}</b><br><span class="note">${esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")}</span>${why?`<br><span class="note">Treffer: ${why.join(", ")}</span>`:""}</span><button type="button" class="btn s ${why?"p":""}" data-link="${p.id}">Auswählen</button></div>
+   return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #0a254022"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span><b>${esc(p.name)}</b><br><span class="note">${esc([p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"Adresse fehlt")}</span>${why?`<br><span class="note">Treffer: ${why.join(", ")}</span>`:""}</span><button type="button" class="btn s ${why?"p":""}" data-link="${p.id}">Als weitere Anfrage zu diesem Projekt</button></div>
    <div class="note" style="color:var(--ink)">Bauherr: <b>${esc(p.bauherr||"–")}</b> · Architekt: <b>${esc(p.architekt||"–")}</b>${p.fachberater?" · zuständig: "+esc(p.fachberater):""}</div>
    ${bet.length?`<div class="note">Beteiligte / Anfragen: ${bet.map(d=>{const k=kunde(d.kunde)||{};return "<b>"+esc(kn(d.kunde))+"</b>"+(k.rolle?" ("+esc(k.rolle)+")":"")+" – "+esc(d.stage)+(d.betreuer?", "+esc(d.betreuer.split(" ")[0]):"")}).join("; ")}</div>`:'<div class="note">Noch keine Anfragen erfasst.</div>'}
+   ${V.auftraege.some(o=>o.projekt==p.id)?`<div class="note" style="color:var(--ink)">Angebote: ${V.auftraege.filter(o=>o.projekt==p.id).map(o=>esc(o.nr)+" an "+esc(kn(o.kunde))+" ("+esc(o.status)+")").join("; ")}</div>`:""}
    ${ms.length?`<div class="note" style="color:var(--pink)">Muster bereits erhalten: ${ms.map(m=>esc(m.artikel)+" an "+esc(kn(m.kunde))+" am "+fdate(m.datum)).join("; ")}</div>`:""}
    ${p.produkt||p.masse?`<div class="note" style="color:var(--ink)">Gewählt: <b>${esc([p.produkt,p.profil,p.masse?p.masse+" mm":""].filter(Boolean).join(" · "))}</b></div>`:""}
    ${p.flaeche||p.lieferwunsch?`<div class="note">${p.flaeche?num(p.flaeche)+" m²":""}${p.lieferwunsch?" · Lieferwunsch "+fdate(p.lieferwunsch):""}${D.dateien.some(x=>x.entity=="projekte"&&x.entity_id==p.id)?" · 📎 Pläne vorhanden":""}</div>`:""}</div>`};
@@ -1968,19 +2018,20 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    ${bet.map(x=>`<div style="margin-bottom:10px"><b>Laufende Projekte von ${esc(kn(x.id))} (${esc(x.r)}) – zu welchem gehört die Anfrage?</b>${x.ps.map(p=>card(p,null)).join("")}<div class="note" style="margin-top:6px">Keines davon? Dann unten ein neues Bauvorhaben eintragen.</div></div>`).join("")}
    ${hits.length?`<b>Wahrscheinlich dasselbe Bauvorhaben:</b>${hits.map(({p,why})=>card(p,why)).join("")}`:""}
    ${plzP.length?`<div style="${hits.length?"margin-top:12px":""}"><b>Laufende Bauvorhaben in PLZ ${esc(v.plz)} (${plzP.length}):</b>${plzP.map(p=>card(p,null)).join("")}</div>`:""}
-   <div class="note" style="margin-top:6px">Gehört die Anfrage dazu? „Auswählen“ – sonst einfach weiter ausfüllen, dann wird ein neues Bauvorhaben angelegt.</div></div>`:"";
-  pm.querySelectorAll("[data-link]").forEach(b=>b.onclick=()=>{const p=projekt(+b.dataset.link);f.elements.pid.value=p.id;
+   <div class="note" style="margin-top:6px">Gehört die Anfrage dazu? „Als weitere Anfrage zu diesem Projekt“ – sonst einfach weiter ausfüllen, dann wird ein neues Bauvorhaben angelegt.</div></div>`:"";
+  pm.querySelectorAll("[data-link]").forEach(b=>b.onclick=()=>linkP(+b.dataset.link))};
+ const linkP=id=>{const p=projekt(id);f.elements.pid.value=p.id;
    for(const[n,k]of[["pname","name"],["padresse","adresse"],["pplz","plz"],["port","ort"]])f.elements[n].value=p[k]||"";if(p.land)f.elements.pland.value=p.land;
    for(const[n,k]of[["pbauherr_id","bauherr_id"],["parchitekt_id","architekt_id"],["phandwerker_id","handwerker_id"]]){const b=f.querySelector(`[data-kp="${n}"]`);if(p[k]&&b&&b._pick&&!+f.elements[n].value)b._pick(p[k])}
    for(const[n,k,t]of[["pbauherr_id","bauherr_id","bauherr"],["parchitekt_id","architekt_id","architekt"]]){if(p[k]||!p[t]||+f.elements[n].value)continue;const b=f.querySelector(`[data-kp="${n}"]`);
     const hit=D.kunden.filter(x=>nrm(x.firma)==nrm(p[t])||nrm(x.kontakt)==nrm(p[t]));if(hit.length==1&&b&&b._pick)b._pick(hit[0].id);else{f.elements[n.replace("_id","_name")].value=p[t];if(b&&b._pick){const q=b.querySelector("[data-kpq]");q.value="";q.dispatchEvent(new Event("input"))}}}
    if(p.kein_handwerker&&!p.handwerker_id)f.elements.kein_hw.checked=true;
    const aus=ausschreibung(p.id);
-   pm.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Mit <b>${esc(p.name)}</b> verknüpft – die neue Anfrage wird diesem Bauvorhaben zugeordnet und zählt im Forecast nicht doppelt. <button type="button" class="btn s" id="unlink">Aufheben</button>
+   pm.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Mit <b>${esc(p.name)}</b> verknüpft – die neue Anfrage wird diesem Bauvorhaben zugeordnet und zählt im Forecast nicht doppelt. Produkt und m² unten gelten nur für diese Anfrage (z. B. für sein Angebot) – die Projektdaten bleiben unverändert. <button type="button" class="btn s" id="unlink">Aufheben</button>
    ${p.produkt||p.masse?`<div class="note" style="color:var(--ink);margin-top:6px">Gewählt: <b>${esc([p.produkt,p.profil,p.masse?p.masse+" mm":""].filter(Boolean).join(" · "))}</b>${p.flaeche?" · "+num(p.flaeche)+" m²":""}</div>`:""}
    ${D.dateien.some(x=>x.entity=="projekte"&&x.entity_id==p.id)?`<div class="note">📎 Pläne/Dateien vorhanden – in der Projektmappe</div>`:""}
    ${aus>=1?`<div class="note" style="color:var(--pink)">${aus==1?"Ein Handwerker hat":"Schon "+aus+" Handwerker haben"} zu diesem Bauvorhaben angefragt – ${aus==1?"evtl. läuft":"läuft vermutlich"} eine Ausschreibung.</div>`:""}</div>${musterHint(p.id,0)}`;
-   pm.querySelector("#unlink").onclick=()=>{f.elements.pid.value="";run()}})};
+   pm.querySelector("#unlink").onclick=()=>{f.elements.pid.value="";run()}};f._linkP=linkP;
  for(const n of["pname","padresse","pplz","m2"])f.elements[n].addEventListener("input",run);pitchWire(f,run)}
 
 /* Speichert einen Datensatz und liefert seine ID (Server oder Vorschau) */
@@ -2089,6 +2140,7 @@ document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&dr
   if(n){openDlg(`<h2>Auftrag gewonnen?</h2><p>„${esc(d.titel)}“ geht in die Phase <b>${esc(st)}</b>. Zum selben Bauvorhaben gibt es noch <b>${n} offene Anfrage${n>1?"n":""}</b>. Anfragen anderer Handwerker werden als „verloren – anderer Handwerker“ geschlossen, alle anderen (Bauherr, Architekt …) als „über andere Anfrage“. Die Geschäftsführung bekommt eine Info.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Ja, weiter</button></div>`,nach);return}}
  nach()}});
 document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".col.over").forEach(x=>x.classList.remove("over"))});
+document.addEventListener("keydown",e=>{if(dlg.open)return;const tag=(e.target.tagName||"").toLowerCase();if(((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k")||(e.key=="/"&&!["input","textarea","select"].includes(tag))){e.preventDefault();suche()}});
 addEventListener("hashchange",()=>{q="";filt="";frolle="";rgrp="";filtFirma="";nlOnly=false;render();scrollTo(0,0)});
 render();
 if(SERVER)reload().then(render).catch(e=>{if(e.message!="login")toast("⚠ "+e.message)});
