@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/data.php';
+require __DIR__ . '/lib/kalkulation.php';
 
 boot();
 
@@ -24,14 +25,19 @@ if ((int)$user['must_change'] === 1) {
 }
 
 ensure_schema();
+ensure_kalk_schema();
 daily_backup();
 
 $a = (string)($_GET['a'] ?? '');
 $uid = (int)$user['id'];
+$gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (SEC-02)
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         out(load_all());
+    }
+    if ($a === 'katalog') {
+        out(katalog($gf));
     }
     if ($a === 'settings') {
         out(load_settings() ?? new stdClass());
@@ -66,6 +72,31 @@ try {
             }
             save_settings((string)file_get_contents('php://input'), $uid);
             out(['ok' => true]);
+        case 'calc':
+            $in = json_decode((string)file_get_contents('php://input'), true);
+            out(kalkulieren(is_array($in) ? $in : [], $gf));
+        case 'preise_import':
+        case 'preis_save':
+        case 'preis_delete':
+            if (!$gf) {
+                out(['error' => 'Nur die Geschäftsführung darf Einkaufspreise bearbeiten.'], 403);
+            }
+            if ($a === 'preise_import') {
+                out(preise_import((string)file_get_contents('php://input'), $uid));
+            }
+            if ($a === 'preis_delete') {
+                db()->prepare('UPDATE preise SET deleted_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')->execute([$uid, (int)($_GET['id'] ?? 0)]);
+                audit($uid, 'preis_delete', (string)(int)($_GET['id'] ?? 0));
+                out(['ok' => true]);
+            }
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $line = implode(';', [$in['holz'] ?? '', $in['profil'] ?? '', $in['seite'] ?? '', $in['ausfuehrung'] ?? '', (string)(int)($in['breite'] ?? 0),
+                (string)(int)($in['staerke'] ?? 0), (string)($in['ek_lfm'] ?? ''), (string)($in['gueltig_ab'] ?? ''), 'manuell']);
+            $r = preise_import($line, $uid);
+            if (!$r['importiert']) {
+                out(['error' => 'Nicht gespeichert: ' . ($r['uebersprungen'][0] ?? 'ungültig')], 422);
+            }
+            out($r);
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid));
         default:
