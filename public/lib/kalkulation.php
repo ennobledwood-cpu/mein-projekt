@@ -140,6 +140,7 @@ function kalkulieren(array $in, bool $gf): array
     }
     $hinweise = [];
     $sperre = [];
+    $warn = [];
 
     // --- Mengen (WOOD-02): Breiten in Metern
     $b = $breite / 1000;
@@ -174,15 +175,23 @@ function kalkulieren(array $in, bool $gf): array
     $gesamt = (float)($in['gesamt_m2'] ?? 0) > 0 ? (float)$in['gesamt_m2'] : $brettM2;
     $faktor = staffel_faktor($gesamt);
     if ($faktor === 0.0) {
-        $sperre[] = 'Unter 25 m² Brettmaß kein Projektgeschäft – Lagerpakete separat (PRICE-07).';
-        $faktor = null;
+        if (regel_sperrt('min_25')) {
+            $sperre[] = 'Unter 25 m² Brettmaß kein Projektgeschäft – Lagerpakete separat (PRICE-07).';
+            $faktor = null;
+        } else {
+            $warn[] = 'Unter 25 m² Brettmaß – eigentlich kein Projektgeschäft. Gerechnet mit Faktor 2,20; bitte prüfen.';
+            $faktor = 2.20;
+        }
     }
     if ($faktor === null && $gesamt > 500) {
         if ($gf && (float)($in['faktor_manuell'] ?? 0) > 0) {
             $faktor = (float)$in['faktor_manuell'];
             $hinweise[] = 'Über 500 m²: individueller Faktor der GF verwendet.';
-        } else {
+        } elseif (regel_sperrt('ueber_500')) {
             $sperre[] = 'Über 500 m²: Faktor individuell durch die Geschäftsführung.';
+        } else {
+            $faktor = 1.75;
+            $warn[] = 'Über 500 m²: vorläufig mit Faktor 1,75 gerechnet – Preis mit der Geschäftsführung abstimmen.';
         }
     }
     $rabatt = KUNDENGRUPPEN[$gruppe];
@@ -204,7 +213,9 @@ function kalkulieren(array $in, bool $gf): array
         $netto = $vk * (1 - $skonto) * (1 - $prov);            // Nettoerloes nach Skonto und Provision
         $db = $netto - $ekM2 - $kosten;
         $ok = round($db, 2) >= MINDEST_DB;
-        if (!$ok) {
+        if (!$ok && !regel_sperrt('mindest_db')) {
+            $warn[] = sprintf('Deckungsbeitrag %s €/m² liegt unter dem Mindest-DB von 20,00 €/m² – bitte prüfen.', number_format($db, 2, ',', '.'));
+        } elseif (!$ok) {
             $sperre[] = sprintf('Deckungsbeitrag %s €/m² liegt unter dem Mindest-DB von 20,00 €/m² – Freigabe gesperrt, auch für die GF (PRICE-02).', number_format($db, 2, ',', '.'));
         }
         $res += ['vk_m2' => $vk, 'summe' => round($vk * $brettM2, 2), 'mindest_db_ok' => $ok];
@@ -215,6 +226,7 @@ function kalkulieren(array $in, bool $gf): array
         }
     }
     $res['sperre'] = $sperre;
+    $res['warnung'] = $warn;
     $res['freigabe'] = !$sperre && isset($res['vk_m2']);
     return $res;
 }

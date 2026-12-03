@@ -430,7 +430,7 @@ function build_positions(mixed $pos, array $row): array
             $txt = isset($r['produkt']) ? sprintf('%s %s %s %d×%d mm%s', $r['produkt'], $r['seite'], $r['profil'], $r['breite'], $r['staerke'],
                 $r['laenge'] ? ', Länge ' . number_format($r['laenge'] / 1000, 1, ',', '') . ' m' : '') : 'Holzposition';
             $zusatz = trim((string)($p['t2'] ?? ''));
-            $info = array_intersect_key($r, array_flip(['bretter', 'lfm', 'sicht_m2', 'profil_de', 'profil_en', 'gesamt_m2', 'laenge', 'faktor']));
+            $info = array_intersect_key($r, array_flip(['bretter', 'lfm', 'sicht_m2', 'profil_de', 'profil_en', 'gesamt_m2', 'laenge', 'faktor', 'warnung']));
             if ($r['sperre']) {
                 $sperren[] = 'Pos. ' . ($i + 1) . ': ' . $r['sperre'][0];
             }
@@ -484,13 +484,13 @@ function save_record(string $table, array $in, int $uid): int
     $row = clean_record($table, $in);
     if ($table === 'deals') {
         $aktiv = !in_array($row['stage'], ['Gewonnen', 'Verloren'], true);
-        if ($aktiv && ($row['next_action'] === '' || $row['next_date'] === null)) {
+        if ($aktiv && ($row['next_action'] === '' || $row['next_date'] === null) && regel_sperrt('next_action')) {
             throw new InputError('Jede aktive Verkaufschance braucht eine nächste Aktion mit Datum.');
         }
-        if ($row['stage'] === 'Verloren' && ($row['verlust_grund'] ?? '') === '') {
+        if ($row['stage'] === 'Verloren' && ($row['verlust_grund'] ?? '') === '' && regel_sperrt('verlust_grund')) {
             throw new InputError('Bitte einen Verlustgrund angeben.');
         }
-        if ($row['stage'] === 'Verloren' && $row['verlust_grund'] === 'Sonstiger Grund' && $row['verlust_notiz'] === '') {
+        if ($row['stage'] === 'Verloren' && $row['verlust_grund'] === 'Sonstiger Grund' && $row['verlust_notiz'] === '' && regel_sperrt('verlust_grund')) {
             throw new InputError('Bitte den sonstigen Grund kurz beschreiben.');
         }
     }
@@ -653,6 +653,25 @@ function send_file(int $id): never
     header('Cache-Control: private, max-age=3600');
     readfile($path);
     exit;
+}
+
+/* ---------- Geschaeftsregeln: Sperre oder nur Warnung (GF stellt ein) ---------- */
+const REGEL_DEFAULTS = ['mindest_db' => 'sperre', 'min_25' => 'warnung', 'ueber_500' => 'warnung', 'next_action' => 'warnung', 'verlust_grund' => 'warnung'];
+
+/** true = harte Sperre, false = nur Warnung */
+function regel_sperrt(string $key): bool
+{
+    static $r = null;
+    if ($r === null) {
+        $s = load_settings();
+        $r = REGEL_DEFAULTS;
+        foreach ((array)($s['regeln'] ?? []) as $k => $v) {
+            if (isset($r[$k]) && in_array($v, ['sperre', 'warnung'], true)) {
+                $r[$k] = $v;
+            }
+        }
+    }
+    return ($r[$key] ?? 'sperre') === 'sperre';
 }
 
 /* ---------- Einstellungen (Gesellschaften, Marken, Rollen) ---------- */

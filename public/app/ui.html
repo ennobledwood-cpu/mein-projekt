@@ -42,7 +42,7 @@ table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;colo
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr.c{cursor:pointer}tr.c:hover td{background:light-dark(#eef5fb,#12345a)}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:13px;padding:2px 9px;border-radius:20px;background:light-dark(#e3f2fd,#16406a);white-space:nowrap}
-.tag.pink{background:light-dark(#ffe3eb,#5a1f33)}.tag.ok{background:light-dark(#dcf5e8,#134a32)}
+.tag.pink{background:light-dark(#ffe3eb,#5a1f33)}.tag.ok{background:light-dark(#dcf5e8,#134a32)}.tag.warn{background:light-dark(#fff1cc,#5a4512)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px;min-height:44px;width:100%}
 .tools input{flex:1 1 220px;width:auto}.tools select{width:auto}
@@ -324,11 +324,18 @@ if(SERVER)api("settings").then(r=>{if(r&&r.gesellschaften){S=r;if(migrateS()&&ME
 /** Rechte einer Person: Vereinigung aller Rollen */
 function rightsOf(name){const t=S.team[name];const out={};if(!t)return out;
  for(const r of t.roles){const def=S.rollen[r]||{};for(const [a] of AREAS){out[a]=[...new Set(((out[a]||"")+(def[a]||"")).split(""))].join("")}}return out}
+const REGELN=[["mindest_db","Mindest-Deckungsbeitrag 20 €/m²","Angebot kann nicht versendet/angenommen werden, solange eine Holzposition darunter liegt."],
+ ["min_25","Unter 25 m² kein Projektgeschäft","Bei Warnung wird mit Faktor 2,20 gerechnet."],
+ ["ueber_500","Über 500 m² Faktor durch die GF","Bei Warnung wird vorläufig mit Faktor 1,75 gerechnet."],
+ ["next_action","Verkaufschance braucht nächste Aktion mit Datum",""],
+ ["verlust_grund","„Verloren“ nur mit Verlustgrund",""]];
+const REGEL_DEF={mindest_db:"sperre",min_25:"warnung",ueber_500:"warnung",next_action:"warnung",verlust_grund:"warnung"};
+const regelSperrt=k=>((S.regeln||{})[k]||REGEL_DEF[k])=="sperre";
 const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
 
 R.einstellungen=function(){
- const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"]];
+ const tabs=[["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"]];
  const ro=!canAdmin();
  let body="";
  if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
@@ -340,6 +347,8 @@ R.einstellungen=function(){
   <p class="note">Marken und Labels (z. B. ENNOFLOOR, I Love Briketts) darf jede freigegebene Firma verkaufen. Die Rechnung stellt immer die Firma, in der der Vorgang angelegt ist – die Marke bestimmt nie den Verkäufer (ARCH-07).</p>`;
  if(stab=="hersteller")body=`<div class="card"><table class="stack"><thead><tr><th>Name</th><th>Art</th><th>Notiz</th></tr></thead><tbody>${S.hersteller.map(h=>`<tr ${ro?"":`class="c" data-sedit="hersteller" data-id="${h.id}"`}><td><b>${esc(h.name)}</b></td><td>${esc(h.typ)}</td><td class="note">${esc(h.notiz)}</td></tr>`).join("")}</tbody></table></div>
   <p class="note">Hersteller und Lieferanten sind getrennt von Marke und Verkaufsgesellschaft (ARCH-02).</p>`;
+ if(stab=="regeln")body=`<div class="card"><table class="stack"><thead><tr><th>Regel</th><th>Verhalten</th></tr></thead><tbody>${REGELN.map(([k,l,n])=>`<tr><td><b>${esc(l)}</b>${n?`<div class="note">${esc(n)}</div>`:""}</td><td><select data-regel="${k}" ${ro?"disabled":""} style="max-width:220px"><option value="warnung" ${!regelSperrt(k)?"selected":""}>Nur Warnung</option><option value="sperre" ${regelSperrt(k)?"selected":""}>Sperre</option></select></td></tr>`).join("")}</tbody></table></div>
+  <p class="note">„Nur Warnung“: das System weist darauf hin, lässt aber weiterarbeiten. „Sperre“: Speichern bzw. Versand ist nicht möglich. Fehlende Preise bleiben immer gesperrt, weil ohne Preis nicht gerechnet werden kann.</p>`;
  if(stab=="rechte"){const def=S.rollen[srole]||{};
   body=`<div class="tools">${Object.keys(S.rollen).map(r=>`<button class="btn s ${r==srole?"p":""}" data-srole="${esc(r)}">${esc(r)}</button>`).join("")}</div>
   <div class="card"><h2>${esc(srole)}</h2><p class="note" style="margin-top:-6px">${esc(def._note||"")}</p>
@@ -350,7 +359,7 @@ R.einstellungen=function(){
   <div class="card"><h2>Wer hat diese Rolle?</h2><p>${Object.entries(S.team).filter(([,t])=>t.roles.includes(srole)).map(([n])=>esc(n)).join(", ")||'<span class="note">Niemand</span>'}</p><a href="#team" class="note">Rollen pro Person im Bereich Team vergeben →</a></div>
   <p class="note">Rollen sind kombinierbar – eine Person bekommt die Summe ihrer Rollen. Im Echtbetrieb prüft der Server jede Anfrage, nicht nur die Oberfläche (SEC-04).</p>`}
  return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
-  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&stab!="gesellschaften"&&stab!="rechte"?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
+  `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
 
 R.firmen=function(){
  const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!["Gewonnen","Verloren"].includes(d.stage));
@@ -412,6 +421,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[dat
  else if(b.dataset.snew){editSetting(b.dataset.snew,null)}
  else if(b.hasAttribute("data-sreset")){S.rollen[srole]=structuredClone(ROLE_DEFAULTS[srole]||{});saveS("Rolle zurückgesetzt")}
  else if(b.dataset.tedit){editTeam(b.dataset.tedit)}});
+document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.regel)return;S.regeln={...REGEL_DEF,...(S.regeln||{}),[c.dataset.regel]:c.value};saveS("Regel gespeichert")});
 document.addEventListener("change",e=>{const c=e.target;if(!c.dataset.right)return;const[a,k]=c.dataset.right.split(":");const def=S.rollen[srole]||(S.rollen[srole]={});
  let v=def[a]||"";v=c.checked?v+k:v.replace(k,"");
  if(c.checked&&k!="r"&&!v.includes("r"))v+="r";if(!c.checked&&k=="r")v="";
@@ -466,7 +476,7 @@ R.kalkulator=function(){
   <div class="card" style="border-left:6px solid ${r.freigabe?"var(--ok)":"var(--pink)"}"><div class="note">${esc(r.sku)}</div>
    <div style="font-size:clamp(34px,5vw,48px);font-weight:300;line-height:1.1;margin:6px 0">${r.vk_m2!=null?e2(r.vk_m2)+'<span style="font-size:18px"> / m² netto</span>':"–"}</div>
    <div>${r.vk_m2!=null?"Position: <b>"+e2(r.summe)+"</b> netto für "+num(r.brett_m2)+" m² Brettmaß":""}</div>
-   <div style="margin-top:10px">${r.vk_m2!=null?'<button class="btn p s" data-k2o style="float:right">In Angebot übernehmen</button>':""}${r.freigabe?'<span class="tag ok">✓ Preis freigabefähig</span>':r.sperre.map(s=>`<div class="tag pink" style="white-space:normal;margin:3px 0;display:block">⛔ ${esc(s)}</div>`).join("")}</div></div>
+   <div style="margin-top:10px">${r.vk_m2!=null?'<button class="btn p s" data-k2o style="float:right">In Angebot übernehmen</button>':""}${(r.warnung||[]).map(w=>`<div class="tag warn" style="white-space:normal;margin:3px 0;display:block">⚠ ${esc(w)}</div>`).join("")}${r.freigabe?'<span class="tag ok">✓ Preis freigabefähig</span>':r.sperre.map(s=>`<div class="tag pink" style="white-space:normal;margin:3px 0;display:block">⛔ ${esc(s)}</div>`).join("")}</div></div>
   <div class="card"><h2>Mengen</h2>${row("Profil",esc(r.profil+" – "+r.profil_de))}${row("Für EN Wood",esc(r.profil_en))}${r.bretter!=null?row("Bretter à "+(r.laenge/1000).toLocaleString("de-AT")+" m",r.bretter):""}${row("Laufmeter",num(r.lfm)+" lfm")}${row("Brettmaß",num(r.brett_m2)+" m²",1)}${r.sicht_m2!=null?row("Sichtfläche",num(r.sicht_m2)+" m²"):""}${row("Staffelmenge Projekt",num(r.gesamt_m2)+" m²")}${r.hinweise.map(h=>`<p class="note">${esc(h)}</p>`).join("")}</div>
   ${gf&&r.ek_lfm!=null?`<div class="card"><h2>Kalkulation <span class="tag">nur Geschäftsführung</span></h2>${row("SH-Referenz EK",e2(r.ek_sh_lfm)+" / lfm")}${row("SH-Basis",e2(r.sh_basis_m2)+" / m²")}${row("× Mengenfaktor",r.faktor.toLocaleString("de-AT"))}${row("− Kundenrabatt",(r.rabatt*100).toLocaleString("de-AT")+" %")}${row("+ Profilaufschlag (ohne Rabatt)",e2(r.aufschlag))}${row("= Verkaufspreis",e2(r.vk_m2)+" / m²",1)}
    ${row("Tatsächlicher EK "+esc(r.profil),e2(r.ek_lfm)+" / lfm = "+e2(r.ek_m2)+" / m²")}${row("DB vor weiteren Kosten",e2(r.db_m2)+" / m²",1)}${r.skonto||r.provision||r.kosten_m2?row("DB nach Skonto/Provision/Kosten",e2(r.db_netto_m2)+" / m²",1):""}${row("DB Position",e2(r.db_summe))}${row("Mindest-DB",e2(20)+" / m²")}</div>`:""}`}
@@ -561,7 +571,7 @@ R.angebot=function(){const o=OFFER;if(!o)return head("Angebot","Kein Angebot ge�
  const rows=o.pos.map((p,i)=>{const art=p.art||"haupt";const sum=(+p.m||0)*(+p.p||0);const info=p.info||{};
   return `<tr style="${art!="haupt"?"background:light-dark(#f6f8fb,#0b2540)":""}"><td>${i+1}</td>
   <td>${ed?`<select data-pa="${i}" style="min-height:34px;padding:4px 8px;font-size:14px;min-width:130px">${opts(Object.entries(ART),art)}</select>`:`<span class="tag">${ART[art]}</span>`}${art=="alternative"?`<div class="note">zu Pos. ${ed?`<select data-pr="${i}" style="min-height:30px;padding:2px 6px;font-size:13px;width:auto">${o.pos.map((x,j)=>j!=i&&(x.art||"haupt")=="haupt"?`<option value="${j}" ${p.ref==j?"selected":""}>${j+1}</option>`:"").join("")}</select>`:(p.ref!=null?p.ref+1:"–")}</div>`:""}</td>
-  <td><b>${esc(p.t)}</b>${p.typ=="holz"?`<div class="note">${esc(p.sku||"")}${info.bretter?" · "+info.bretter+" Bretter":""}${info.lfm?" · "+num(info.lfm)+" lfm":""}${info.sicht_m2?" · Sichtfläche "+num(info.sicht_m2)+" m²":""}</div>`:""}${p.gesperrt?`<div class="tag pink" style="white-space:normal;display:block;margin-top:4px">⛔ ${esc(p.gesperrt)}</div>`:""}</td>
+  <td><b>${esc(p.t)}</b>${p.typ=="holz"?`<div class="note">${esc(p.sku||"")}${info.bretter?" · "+info.bretter+" Bretter":""}${info.lfm?" · "+num(info.lfm)+" lfm":""}${info.sicht_m2?" · Sichtfläche "+num(info.sicht_m2)+" m²":""}</div>`:""}${(info.warnung||[]).map(w=>`<div class="tag warn" style="white-space:normal;display:block;margin-top:4px">⚠ ${esc(w)}</div>`).join("")}${p.gesperrt?`<div class="tag pink" style="white-space:normal;display:block;margin-top:4px">⛔ ${esc(p.gesperrt)}</div>`:""}</td>
   <td class="num">${num(p.m)} ${esc(p.einheit||"")}</td><td class="num">${p.typ=="holz"&&!p.p&&!p.gesperrt?"…":eur2(p.p)}</td><td class="num"><b>${art=="haupt"?eur2(sum):`<span class="note">(${eur2(sum)})</span>`}</b></td>
   ${gf?`<td class="num">${p.db_m2!=null?`<span style="color:${p.db_m2>=20?"var(--ok)":"var(--pink)"}">${eur2(p.db_m2)}</span>`:""}</td>`:""}
   <td style="white-space:nowrap">${ed?`<button class="btn s" data-pe="${i}" aria-label="Bearbeiten">✎</button> <button class="btn s" data-pu="${i}" aria-label="nach oben" ${i?"":"disabled"}>↑</button> <button class="btn s" data-pd="${i}" aria-label="Entfernen">✕</button>`:""}</td></tr>`}).join("");
@@ -727,10 +737,10 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
    stage:f.elements.stage.value,wahrsch:+f.elements.wahrsch.value||0,next_action:val(f,"next_action"),next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,
    verlust:f.elements.verlust.value,verlust_notiz:val(f,"verlust_notiz"),quelle:val(f,"quelle")};
   if(!o.kunde){toast("⚠ Bitte zuerst einen Kunden anlegen");return}
-  if(!["Gewonnen","Verloren"].includes(o.stage)&&(!o.next_action||!o.next_date)){toast("⚠ Jede aktive Chance braucht eine nächste Aktion mit Datum");return}
-  if(o.stage=="Verloren"&&!o.verlust){toast("⚠ Bitte einen Verlustgrund wählen");return}
-  if(o.stage=="Verloren"&&o.verlust=="Sonstiger Grund"&&!o.verlust_notiz){toast("⚠ Bitte den sonstigen Grund beschreiben");return}
-  store("deals",d?{...o,id:d.id}:o,"Chance gespeichert")});
+  let warn="";
+  if(!["Gewonnen","Verloren"].includes(o.stage)&&(!o.next_action||!o.next_date)){if(regelSperrt("next_action")){toast("⚠ Jede aktive Chance braucht eine nächste Aktion mit Datum");return}warn=" – ⚠ ohne nächste Aktion"}
+  if(o.stage=="Verloren"&&(!o.verlust||(o.verlust=="Sonstiger Grund"&&!o.verlust_notiz))){if(regelSperrt("verlust_grund")){toast(o.verlust?"⚠ Bitte den sonstigen Grund beschreiben":"⚠ Bitte einen Verlustgrund wählen");return}warn=" – ⚠ ohne Verlustgrund"}
+  store("deals",d?{...o,id:d.id}:o,"Chance gespeichert"+warn)});
  const f=dlg.querySelector("form");const sync=()=>{const st=f.elements.stage.value;
   f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=st=="Verloren"||st=="Gewonnen"?"none":"");
   f.querySelector("[data-dlabel]").textContent=st=="Verschoben"?"Neuer Termin":"Datum";
