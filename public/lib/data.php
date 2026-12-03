@@ -942,7 +942,7 @@ const GESPERRT = [
         'quelle' => 'Quelle', 'quelle_detail' => 'Quelle (Detail)', 'kanal' => 'Kanal', 'empfehler_id' => 'Empfehler', 'empfehler_name' => 'Empfehler'],
     'projekte' => ['name' => 'Projektname', 'adresse' => 'Projektadresse', 'plz' => 'PLZ', 'ort' => 'Ort', 'bauherr' => 'Bauherr', 'architekt' => 'Architekt',
         'anwendung' => 'Anwendung', 'flaeche' => 'Fläche', 'produkt' => 'Produkt', 'profil' => 'Profil', 'masse' => 'Maße', 'entscheidung' => 'Entscheidung',
-        'lieferwunsch' => 'Lieferwunsch', 'baubeginn' => 'Baubeginn', 'notiz' => 'Notiz'],
+        'lieferwunsch' => 'Lieferwunsch', 'notiz' => 'Notiz'],
 ];
 
 /**
