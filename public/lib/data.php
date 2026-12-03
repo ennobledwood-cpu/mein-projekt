@@ -109,7 +109,7 @@ function schema(): array
             'bis' => ['bis', 'd', false, null], 'done' => ['erledigt', 'b', false, null],
             'deal' => ['deal_id', 'o', false, 'deals'], 'von' => ['von', 's', false, 120],
             'typ' => ['typ', 'e', false, ['', 'Übergabe', 'Delegiert', 'Info']], 'ergebnis' => ['ergebnis', 's', false, 2000],
-            'kat' => ['kat', 'e', false, ['', 'job', 'intern']],
+            'kat' => ['kat', 'e', false, ['', 'job', 'intern', 'privat']], // privat = „Mein To-do“: nur für den, der es angelegt hat
             'kunde' => ['kunde_id', 'o', false, 'kunden'], 'projekt' => ['projekt_id', 'o', false, 'projekte'], 'notiz' => ['notiz', 's', false, 3000],
             'thema' => ['thema', 'e', false, AUFGABEN_THEMEN], 'abteilung' => ['abteilung', 's', false, 60],
             'kname' => ['kontakt_name', 's', false, 200], 'ktel' => ['kontakt_tel', 's', false, 60],
@@ -1107,7 +1107,7 @@ function daily_backup(): void
 }
 
 /* ---------- Lesen ---------- */
-function load_all(bool $gf = false): array
+function load_all(bool $gf = false, int $uid = 0): array
 {
     $pdo = db();
     $q = fn(string $sql) => $pdo->query($sql)->fetchAll();
@@ -1182,7 +1182,8 @@ function load_all(bool $gf = false): array
         'thema' => $r['thema'] ?? '', 'abteilung' => $r['abteilung'] ?? '',
         'kname' => $r['kontakt_name'] ?? '', 'ktel' => $r['kontakt_tel'] ?? '',
         'prio' => (int)(($r['prio'] ?? '') ?: 2), 'am' => $r['created_at'] ?? null, 'erledigt_am' => $r['erledigt_am'] ?? null,
-    ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
+    ], array_values(array_filter($q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'),
+        fn($r) => ($r['kat'] ?? '') !== 'privat' || (int)$r['created_by'] === $uid))); // „Mein To-do“ sieht niemand sonst, auch nicht die GF
     $out['verlauf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
         'ergebnis' => $r['ergebnis'], 'notiz' => $r['notiz'], 'wer' => $r['wer'], 'datum' => $r['datum'], 'created' => $r['created_at'], 'aktion' => $r['aktion'] ?? '',
@@ -1407,6 +1408,9 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
                 $alt = $q->fetch();
                 aenderungen_protokollieren($pdo, $table, $id, $alt, $row, $uid);
             }
+            if ($table === 'aufgaben') {
+                privat_pruefen($id, $uid);
+            }
             if ($table === 'deals') {
                 // Geld-Felder, die ein Formular nicht mitschickt, bleiben erhalten
                 foreach (['anzahlung_pct' => 'anzahlung_pct', 'tr_nr' => 'tr_nr', 'tr_betrag' => 'tr_betrag', 'tr_datum' => 'tr_datum', 'zahlung_datum' => 'zahlung_datum',
@@ -1517,6 +1521,9 @@ function delete_record(string $table, int $id, int $uid): void
 {
     if (!isset(schema()[$table]) && $table !== 'dateien') {
         throw new InputError('Unbekannte Tabelle.');
+    }
+    if ($table === 'aufgaben') {
+        privat_pruefen($id, $uid);
     }
     if ($table === 'kunden') {
         $st = db()->prepare('SELECT COUNT(*) FROM kundenfirma WHERE kunde_id = ? AND deleted_at IS NULL');
@@ -1961,4 +1968,16 @@ function geocode_projekt(int $id): array
         return ['geo' => 'nf'];
     }
     return ['geo' => 'offline'];
+}
+
+
+/** „Mein To-do“ darf nur bearbeiten/löschen, wer es angelegt hat */
+function privat_pruefen(int $id, int $uid): void
+{
+    $st = db()->prepare('SELECT kat, created_by FROM aufgaben WHERE id = ?');
+    $st->execute([$id]);
+    $r = $st->fetch();
+    if ($r && $r['kat'] === 'privat' && (int)$r['created_by'] !== $uid) {
+        throw new InputError('Dieses To-do ist privat.');
+    }
 }

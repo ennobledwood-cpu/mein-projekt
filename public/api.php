@@ -36,7 +36,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         eingang_pruefen();
-        out(load_all($gf));
+        out(load_all($gf, $uid));
     }
     if ($a === 'katalog') {
         out(katalog($gf));
