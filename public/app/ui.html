@@ -53,6 +53,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .deal b{display:block}.deal small{color:var(--mut)}
 .alist li.arow{display:flex;flex-wrap:nowrap!important;justify-content:flex-start;gap:10px}.alist li.arow>.amain{flex:1 1 auto!important;min-width:0}.alist li.arow>.ad{flex:0 0 auto;margin-left:auto;text-align:right}.alist li.arow>.izw{margin-left:auto}
 .agh{text-align:left;gap:10px}.agh>span:first-child{flex:1}
+.board.phasen{overflow-x:auto}.board .col.kva{background:light-dark(#fff1f5,#3a1b26);outline:2px solid var(--pink)}.board .col.auftrag{border-left:3px dashed var(--line)}
 .atabs .btn{flex:1}.ainbox{border-left:6px solid var(--pink);border-radius:0 12px 12px 0;padding-top:4px;padding-bottom:4px}.izw{display:flex;gap:6px;align-items:center;flex:none}.izw .btn{min-height:0;padding:6px 10px}.izw select{width:auto;max-width:110px;min-height:0;padding:6px 8px}.agrp{border-bottom:1px solid var(--line)}.agrp:last-child{border-bottom:0}.agh{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:12px 2px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;min-height:0}
 .agh .cnt{font-size:13px;font-weight:500;color:var(--mut);background:var(--bg);border-radius:10px;padding:2px 10px}.agh .red,.ad.red{color:var(--pink)}
 .alist .arow{align-items:flex-start;position:relative;padding-left:10px}.alist .arow.p1::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:2px;background:var(--pink)}
@@ -83,7 +84,7 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 @media(max-width:860px){.brand{flex:none;white-space:nowrap;align-self:center}.fco{white-space:nowrap}.fco b{font-size:14px}nav>[data-pitch]{display:none}
  .fab{display:flex;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;align-items:center;gap:6px;padding:16px 20px;border-radius:999px;border:0;background:var(--pink);color:#fff;font-weight:600;font-size:17px;line-height:1;box-shadow:0 8px 24px #0a254055}
  main{padding-bottom:96px}.nofirma .fab{display:none}}
-@media(max-width:600px){.list li{flex-wrap:wrap;align-items:flex-start}.list li>span:not(.who){flex:1 1 calc(100% - 80px)}.list .who{white-space:normal;margin-left:32px;flex:1 1 auto}.ansicht{width:100%}.ansicht select{flex:1;max-width:none!important}dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(max-width:600px){.nomob{display:none!important}.kpis{grid-template-columns:1fr 1fr!important;gap:8px!important}.kpi{padding:10px 12px!important}.kpi .v{font-size:19px!important}.list li{flex-wrap:wrap;align-items:flex-start}.list li>span:not(.who){flex:1 1 calc(100% - 80px)}.list .who{white-space:normal;margin-left:32px;flex:1 1 auto}.ansicht{width:100%}.ansicht select{flex:1;max-width:none!important}dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}dialog form{padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
  dialog .act{position:sticky;bottom:0;background:var(--card);padding-top:10px;margin-bottom:-4px}
  .f input,.f select,.f textarea{font-size:16px}
  table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}.f{grid-template-columns:1fr}}
@@ -108,8 +109,9 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 {
 const TEAM=[["Hans","Administrator, Marketing"],["Bernhard Moser","Geschäftsführer"],["Elisabeth Burbach","Fachberaterin, Innendienst"],["Benno Thaler","Fachberater, Außendienst"],["Kristina Huber","Innendienst, Buchhaltung"],["Denise Havla","Innendienst, Beratung & Musterversand"],["Leonie Rettenbacher","Innendienst"],["Elisa Hirnsperger","Marketing, Foto"],["Andreas Paoli","Marketing"],["Meinhard Niederstätter","Web, Grafik"]];
 /* Vertriebsstufen + vorgeschlagene Wahrscheinlichkeit (SAL-02, konfigurierbare Vorschläge) */
-const STUFEN=[["Neu",5],["Erstkontakt",10],["Materialauswahl versendet",20],["Muster versendet",35],["Beratung",50],["Angebot",65],["Verhandlung",80],["Technische Klärung",90],["Mündlich bestätigt",95],["AB versendet",95],["Zahlung ausstehend",95],["Gewonnen",100],["Verschoben",null],["Verloren",0]];
-const STAGES=STUFEN.map(x=>x[0]);const AKTIV=STAGES.slice(0,11);const PROB=Object.fromEntries(STUFEN);
+const STUFEN=[["Neue Anfrage",10],["Bemusterung",30],["Angebot",50],["Kurz vor Abschluss",80],["AB gesendet",100],["In Produktion",100],["In Auslieferung",100],["Abgeschlossen",100],["Verschoben",null],["Verloren",0],["Über andere Anfrage",0]];
+const STAGES=STUFEN.map(x=>x[0]);const AKTIV=STAGES.slice(0,4);const WON=STAGES.slice(4,8);const ZU=[...WON,"Verloren","Über andere Anfrage"];const PROB=Object.fromEntries(STUFEN);
+const PHASE_INFO={"Neue Anfrage":"aus dem Pitch","Bemusterung":"Muster unterwegs","Angebot":"Angebot versendet","Kurz vor Abschluss":"wichtig – Termin im Blick","AB gesendet":"Anzahlung offen","In Produktion":"bei EN Wood","In Auslieferung":"am LKW – Schlussrechnung","Abgeschlossen":"bezahlt"};
 const VERLUST=["Preis","Anderes Holz","Andere Fassadenart","Mitbewerber","Lieferzeit","Technik","Oberfläche","Abgesagt","Sonstiger Grund"];
 const ANWENDUNG=["Fassade","Terrasse","Dach","Innenbereich","Sonstiges"];
 const PRODUKTE=["Karbonisierte Fichte","Karbonisierte Lärche","Karbonisiertes Kebony Character","Karbonisiertes Kebony Clear","Karbonisiertes Accoya","Veredelte Fichte (Sunburned, Summer Grey …)","Veredelte Lärche (Sunburned, Summer Grey …)","ENNOFLOOR"];
@@ -149,10 +151,10 @@ projekte:[
   {id:3,firma:1,name:"Gastgarten Seeblick",adresse:"Esplanade 4",plz:"5700",ort:"Zell am See",land:"AT",bauherr:"Restaurant Seeblick",architekt:"",phase:"Finalisierung",anwendung:"Terrasse",flaeche:120,lieferwunsch:"2027-03-01",fachberater:"Benno Thaler"}],
  deals:[
   {id:1,kunde:1,projekt:2,titel:"Fassade Hotel Alpenblick",produkt:"Karbonisierte Lärche 3S UTS 140",m2:420,wert:35140,stage:"Angebot",wahrsch:65,next_action:"Angebot nachfassen",next_date:"2026-12-05",betreuer:"Benno Thaler",quelle:"Website"},
-  {id:2,kunde:3,projekt:1,titel:"Fassade EFH Mondsee – über Architekt",produkt:"Karbonisierte Fichte 3S SH 145",m2:350,wert:24500,stage:"Beratung",wahrsch:50,next_action:"Beratungstermin vor Ort",next_date:"2026-12-09",betreuer:"Elisabeth Burbach",quelle:"Empfehlung"},
-  {id:3,kunde:4,projekt:1,titel:"Fassade EFH Mondsee – Bauherr direkt",produkt:"Karbonisierte Fichte 3S SH 145",m2:350,wert:24500,stage:"Muster versendet",wahrsch:35,next_action:"Rückmeldung zu den Mustern einholen",next_date:"2026-12-02",betreuer:"Elisabeth Burbach",quelle:"Telefon"},
-  {id:4,kunde:5,projekt:3,titel:"Terrasse Gastgarten",produkt:"Karbonisierte Lärche 3S SH 140",m2:120,wert:10040,stage:"Gewonnen",wahrsch:100,betreuer:"Benno Thaler"},
-  {id:5,kunde:2,titel:"Rahmenvertrag Tischlerei 2027",produkt:"Karbonisiertes Kebony Character",m2:300,wert:28000,stage:"Verhandlung",wahrsch:80,next_action:"Konditionen mit GF abstimmen",next_date:"2026-12-11",betreuer:"Bernhard Moser",quelle:"Bestandskunde"}],
+  {id:2,kunde:3,projekt:1,titel:"Fassade EFH Mondsee – über Architekt",produkt:"Karbonisierte Fichte 3S SH 145",m2:350,wert:24500,stage:"Bemusterung",wahrsch:30,next_action:"Beratungstermin vor Ort",next_date:"2026-12-09",betreuer:"Elisabeth Burbach",quelle:"Empfehlung"},
+  {id:3,kunde:4,projekt:1,titel:"Fassade EFH Mondsee – Bauherr direkt",produkt:"Karbonisierte Fichte 3S SH 145",m2:350,wert:24500,stage:"Bemusterung",wahrsch:30,next_action:"Rückmeldung zu den Mustern einholen",next_date:"2026-12-02",betreuer:"Elisabeth Burbach",quelle:"Telefon"},
+  {id:4,kunde:5,projekt:3,titel:"Terrasse Gastgarten",produkt:"Karbonisierte Lärche 3S SH 140",m2:120,wert:10040,stage:"AB gesendet",wahrsch:100,betreuer:"Benno Thaler"},
+  {id:5,kunde:2,titel:"Rahmenvertrag Tischlerei 2027",produkt:"Karbonisiertes Kebony Character",m2:300,wert:28000,stage:"Kurz vor Abschluss",wahrsch:80,next_action:"Konditionen mit GF abstimmen",next_date:"2026-12-11",betreuer:"Bernhard Moser",quelle:"Bestandskunde"}],
  auftraege:[{id:1,nr:"AN-EN-2026-001",kunde:1,datum:"2026-11-20",status:"Versendet",pos:[{t:"Karbonisierte Lärche 3S UTS 140×21 – Brettmaß m²",m:420,p:83.67}]},{id:2,nr:"AN-EN-2026-002",kunde:5,datum:"2026-11-02",status:"In Produktion",pos:[{t:"Karbonisierte Lärche 3S SH 140×21 – Brettmaß m²",m:120,p:83.67},{t:"Fracht",m:1,p:500}]}],
  muster:[{id:1,kunde:4,projekt:1,artikel:"Musterset karbonisierte Fichte, Sunburned, Summer Grey",datum:"2026-11-28",status:"Versendet"},{id:2,kunde:3,projekt:1,artikel:"Musterset karbonisierte Lärche",datum:"2026-12-02",status:"Offen"}],
  aufgaben:[{id:1,t:"Angebot Alpenblick nachfassen",wer:"Benno Thaler",bis:"2026-12-05",done:false},{id:2,t:"Muster Lärche an Lindner verschicken",wer:"Denise Havla",bis:"2026-12-03",done:false},{id:3,t:"Anzahlungsrechnung Gastgarten Seeblick in sevDesk",wer:"Kristina Huber",bis:"2026-12-10",done:false},{id:4,t:"Fotos Referenz Gastgarten Seeblick",wer:"Elisa Hirnsperger",bis:"2026-12-15",done:true}]
@@ -241,10 +243,10 @@ function forecast(deals){const by={};let sum=0;for(const d of deals.filter(d=>AK
 const projOpts=v=>'<option value="">– kein Bauvorhaben –</option>'+V.projekte.map(p=>`<option value="${p.id}" ${p.id==v?"selected":""}>${esc(p.name)}${p.ort?" · "+esc(p.ort):""}</option>`).join("");
 const overdue=d=>d.next_date&&d.next_date<today();
 /* SAL-05: spätestens 12 Wochen vor Lieferwunsch ohne gewonnenen Auftrag -> Anruf fällig */
-const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&["Gewonnen","Mündlich bestätigt","AB versendet","Zahlung ausstehend"].includes(d.stage));
+const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&(WON.includes(d.stage)||d.stage=="Kurz vor Abschluss"));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Meine Projekte",interessenten:"Interessenten",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
 let q="",filt="",atab="mine",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
@@ -255,7 +257,7 @@ function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.fir
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
-function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.filter(d=>!["Gewonnen","Verloren"].includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
+function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.filter(d=>!ZU.includes(d.stage)).length,auftraege:V.auftraege.length,muster:V.muster.filter(m=>m.status=="Offen").length,aufgaben:V.aufgaben.filter(a=>!a.done).length};
  const fo=FIRMA&&firmaObj();
  document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>k!="angebot"&&k!="mappe"&&(k!="kontakte"||canSeeAll())&&(k!="preise"||SERVER)&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur||(cur=="angebot"&&k=="auftraege")||(cur=="mappe"&&k=="projekte")?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
@@ -264,7 +266,7 @@ const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"arbeitsplat
 function head(t,s,btn){return `<div class="head"><div><h1>${t}</h1><p class="sub">${s}</p></div>${btn||""}</div>`}
 
 const R={
-uebersicht(){const open=V.deals.filter(d=>AKTIV.includes(d.stage));const won=V.deals.filter(d=>d.stage=="Gewonnen");const t=today();
+uebersicht(){const open=V.deals.filter(d=>AKTIV.includes(d.stage));const won=V.deals.filter(d=>WON.includes(d.stage));const t=today();
  const due=V.aufgaben.filter(a=>!a.done).sort((a,b)=>a.bis.localeCompare(b.bis));
  const next=open.filter(d=>d.next_date&&d.next_date<=addDays(t,7)).sort((a,b)=>a.next_date.localeCompare(b.next_date));
  const calls=V.projekte.filter(callDue);
@@ -308,19 +310,31 @@ projekte(){const list=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauhe
  <div class="card">${list.length?`<table class="stack"><thead><tr><th>Bauvorhaben</th><th>Bauherr / Architekt</th><th>Anwendung</th><th class="num">Fläche</th><th>Lieferwunsch</th><th>Anfragen</th><th>Muster</th></tr></thead><tbody>${list.map(p=>{const ds=V.deals.filter(d=>d.projekt==p.id);const ms=V.muster.filter(m=>m.projekt==p.id);
   return `<tr class="c" data-proj="${p.id}"><td><b>${esc(p.name)}</b><div class="note">${esc([p.plz,p.ort].filter(Boolean).join(" "))}${p.phase?" · "+esc(p.phase):""}</div></td><td>${esc(p.bauherr||"–")}${p.architekt?`<div class="note">${esc(p.architekt)}</div>`:""}${p.handwerker_id?`<div class="note">🔧 ${esc(kn(p.handwerker_id))}</div>`:p.kein_handwerker?'<div><span class="tag pink">🔧 Handwerker fehlt</span></div>':""}</td><td>${esc(p.anwendung||"")}</td><td class="num">${p.flaeche?num(p.flaeche)+" m²":""}</td><td>${fdate(p.lieferwunsch)}${callDue(p)?' <span class="tag pink">Anruf fällig</span>':""}</td><td>${ds.length}</td><td>${ms.length}</td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Bauvorhaben.</p>'}</div>`},
 
-verkauf(){const act=V.deals.filter(d=>AKTIV.includes(d.stage)),won=V.deals.filter(d=>d.stage=="Gewonnen");
- const card=d=>{const p=d.projekt&&projekt(d.projekt);const alt=d.projekt&&V.deals.filter(x=>x.projekt==d.projekt&&AKTIV.includes(x.stage)).length>1;
-  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="float:right;margin:-2px 0 0 6px;min-height:0;padding:4px 8px">📞</button>${prioTag(d)?`<div>${prioTag(d)}</div>`:""}<b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>${empfName(d)?`<div class="note">★ Empfehlung von ${esc(empfName(d))}</div>`:""}
-  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:4px"><span class="num" style="text-align:left">${eur(d.wert)}</span><span class="note">${d.m2?num(d.m2)+" m² · ":""}${prob(d)}%</span></div>
-  ${d.next_action?`<div class="note" style="margin-top:4px;${overdue(d)?"color:var(--pink);font-weight:600":""}">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`:""}${alt?'<div class="note" title="Mehrere Anfragen zum selben Bauvorhaben – zählt im Forecast nur einmal">⇄ alternative Anfrage</div>':""}</div>`};
- const vlist=st=>{const ds=V.deals.filter(d=>d.stage==st);return ds.length?`<ul class="list">${ds.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}</span><span class="who">${st=="Verloren"?esc(d.verlust||""):"neuer Termin "+fdate(d.next_date)}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'};
- return head("Verkaufschancen","Karten zwischen den Spalten ziehen – oder antippen zum Bearbeiten",'<button class="btn" data-pitch>⚡ 40-Sek-Pitch</button> <button class="btn p" data-new="deal">+ Neue Chance</button>')+`<div class="kpis">
- <div class="kpi"><div class="v">${eur(act.reduce((a,d)=>a+d.wert,0))}</div><div class="l">Pipeline ungewichtet (${act.length})</div></div>
- <div class="kpi"><div class="v">${eur(forecast(act))}</div><div class="l">gewichteter Forecast · Alternativen 1×</div></div>
- <div class="kpi"><div class="v">${num(act.reduce((a,d)=>a+(d.m2||0),0))} m²</div><div class="l">Fläche in offenen Chancen</div></div>
- <div class="kpi"><div class="v">${act.filter(overdue).length}</div><div class="l">überfällige nächste Aktionen</div></div></div>
- <div class="board" style="grid-template-columns:repeat(${AKTIV.length+1},minmax(220px,1fr))">${[...AKTIV,"Gewonnen"].map(s=>{const ds=V.deals.filter(d=>d.stage==s).sort((a,b)=>(prioTage(a)??999)-(prioTage(b)??999));return `<div class="col" data-stage="${s}"><h3><span>${s}</span><span class="note">${ds.length?eur(ds.reduce((a,d)=>a+d.wert,0)):""}</span></h3>${ds.map(card).join("")||'<p class="note" style="padding:6px">leer</p>'}</div>`}).join("")}</div>
- <div class="grid2" style="margin-top:18px"><div class="card"><h2>Verschoben (${V.deals.filter(d=>d.stage=="Verschoben").length})</h2>${vlist("Verschoben")}</div><div class="card"><h2>Verloren (${V.deals.filter(d=>d.stage=="Verloren").length}) <a class="note" href="#auswertung" style="font-weight:400">Auswertung →</a></h2>${vlist("Verloren")}</div></div>`},
+verkauf(){const w=ansichtWer(),alle=w=="*";const mine=d=>alle||d.betreuer==w;
+ const ds=V.deals.filter(mine),act=ds.filter(d=>AKTIV.includes(d.stage)),kva=ds.filter(d=>d.stage=="Kurz vor Abschluss"),lauf=ds.filter(d=>WON.slice(0,3).includes(d.stage));
+ const sortPh=(s,arr)=>arr.sort(s=="Kurz vor Abschluss"?(a,b)=>((dealProj(a)||{}).lieferwunsch||"9999").localeCompare((dealProj(b)||{}).lieferwunsch||"9999")||(b.wert||0)-(a.wert||0):(a,b)=>(prioTage(a)??999)-(prioTage(b)??999)||(a.next_date||"9").localeCompare(b.next_date||"9"));
+ const knapp=d=>{const p=dealProj(d);if(!p||!p.lieferwunsch||!AKTIV.includes(d.stage))return "";const wo=Math.floor((new Date(p.lieferwunsch)-new Date(today()))/864e5/7);
+  return wo<KAP().vorlauf?`<div class="note" style="color:var(--pink);font-weight:600">⏱ Lieferwunsch ${fdate(p.lieferwunsch)} – nur noch ${Math.max(0,wo)} Wo., Vorlauf ${KAP().vorlauf} Wo.</div>`:""};
+ const card=d=>{const p=dealProj(d);const alt=d.projekt&&V.deals.filter(x=>x.projekt==d.projekt&&AKTIV.includes(x.stage)).length>1;const won=WON.includes(d.stage);
+  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}">${won?"":`<button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="float:right;margin:-2px 0 0 6px;min-height:0;padding:4px 8px">📞</button>`}${prioTag(d)?`<div>${prioTag(d)}</div>`:""}<b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>
+  <div style="display:flex;justify-content:space-between;gap:6px;margin-top:4px"><span class="num" style="text-align:left">${d.wert?eur(d.wert):(sw=>sw&&sw.wert?`<span title="Schätzwert aus der Projektkartei">≈ ${eur(sw.wert)}</span>`:'<span class="note">Wert offen</span>')(p?schaetzwert(p):null)}</span><span class="note">${d.m2?num(d.m2)+" m²":""}${!won&&d.stage!="Kurz vor Abschluss"?" · "+prob(d)+"%":""}</span></div>${knapp(d)}
+  ${!won&&d.next_action?`<div class="note" style="margin-top:4px;${overdue(d)?"color:var(--pink);font-weight:600":""}">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`:""}${alt?'<div class="note" title="Mehrere Anfragen zum selben Bauvorhaben">⇄ mehrere Anfragen zum Bauvorhaben</div>':""}</div>`};
+ const PH=[...AKTIV,...WON];
+ const vlist=st=>{const xs=ds.filter(d=>d.stage==st);return xs.length?`<ul class="list">${xs.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}</span><span class="who">${st=="Verschoben"?"neuer Termin "+fdate(d.next_date):esc(d.verlust||"")}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'};
+ const schmal=innerWidth<=700,open=aOffen();
+ const board=schmal?`<div class="card">${PH.map(s=>{const xs=sortPh(s,ds.filter(d=>d.stage==s));if(!xs.length)return "";const k="ph_"+s;const on=open.has(k)||(!open.has("x_"+k)&&["Kurz vor Abschluss","Neue Anfrage"].includes(s));
+   return `<div class="agrp"><button type="button" class="agh" data-phgrp="${esc(s)}"><span class="${s=="Kurz vor Abschluss"?"red":""}">${PH.indexOf(s)+1} · ${esc(s)}</span><span class="cnt">${xs.length} <span class="chev">${on?"▾":"▸"}</span></span></button>${on?`<div style="display:grid;gap:8px;padding-bottom:10px">${xs.map(card).join("")}</div>`:""}</div>`}).join("")||'<p class="empty">Keine laufenden Projekte.</p>'}</div>`
+  :`<div class="board phasen" style="grid-template-columns:repeat(${PH.length},minmax(200px,1fr))">${PH.map((s,i)=>{const xs=sortPh(s,ds.filter(d=>d.stage==s));
+   return `<div class="col ${s=="Kurz vor Abschluss"?"kva":""} ${i==4?"auftrag":""}" data-stage="${s}"><h3><span>${i+1} · ${s}</span><span class="note">${xs.length?eur(xs.reduce((a,d)=>a+(d.wert||0),0)):""}</span></h3><div class="note" style="margin:-4px 0 6px">${PHASE_INFO[s]||""}</div>${xs.map(card).join("")||'<p class="note" style="padding:6px">leer</p>'}</div>`}).join("")}</div>`;
+ return head("Meine Projekte",innerWidth<=700?"":"Verkauf (1–4) von Hand schieben, Auftrag (5–8) folgt den Belegen",
+  `<span class="tools" style="margin:0">${ansichtSel()}<button class="btn nomob" data-pitch>⚡ Pitch</button></span>`)+`<div class="kpis">
+ <div class="kpi"><div class="v">${eur(act.reduce((a,d)=>a+(d.wert||0),0))}</div><div class="l">im Verkauf (${act.length})</div></div>
+ <div class="kpi"><div class="v">${eur(kva.reduce((a,d)=>a+(d.wert||0),0))}</div><div class="l">kurz vor Abschluss (${kva.length})</div></div>
+ <div class="kpi"><div class="v">${eur(forecast(act))}</div><div class="l">gewichteter Forecast</div></div>
+ <div class="kpi"><div class="v">${lauf.length}</div><div class="l">Aufträge in Arbeit</div></div></div>
+ ${board}
+ <div class="grid2" style="margin-top:18px"><div class="card"><h2>Verschoben (${ds.filter(d=>d.stage=="Verschoben").length})</h2>${vlist("Verschoben")}</div><div class="card"><h2>Verloren (${ds.filter(d=>d.stage=="Verloren").length}) <a class="note" href="#auswertung" style="font-weight:400">Auswertung →</a></h2>${vlist("Verloren")}</div></div>
+ <p class="note">Interessenten ohne Projekt stehen unter <a href="#interessenten">Interessenten</a> – sie zählen nicht im Forecast.</p>`},
 
 auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfolgen, später an sevDesk übergeben",'<button class="btn p" data-new="auftrag">+ Neues Angebot</button>')+`<div class="card"><table class="stack"><thead><tr><th>Nummer</th><th>Kunde</th><th>Datum</th><th>Status</th><th class="num">Netto</th></tr></thead><tbody>${V.auftraege.map(o=>`<tr class="c" data-edit="auftrag" data-id="${o.id}"><td><b>${esc(o.nr)}</b></td><td>${esc(kn(o.kunde))}</td><td>${fdate(o.datum)}</td><td><span class="tag ${["Angenommen","In Produktion","Ausgeliefert"].includes(o.status)?"ok":o.status=="Abgelehnt"?"pink":""}">${esc(o.status)}</span></td><td class="num">${eur(sum(o))}</td></tr>`).join("")}</tbody></table></div><p class="note">Die Übergabe an sevDesk ist noch nicht verbunden – das kommt im Schritt mit der API.</p>`},
 
@@ -487,21 +501,42 @@ function gfCard(){const offen=V.deals.filter(d=>AKTIV.includes(d.stage));
  ${prio.length?`<div class="note" style="margin-top:10px">Lieferwunsch in 12 Wochen oder weniger – Chance noch offen</div><ul class="list">${prio.map(d=>li(d,fdate(dealProj(d).lieferwunsch))).join("")}</ul>`:""}
  ${oft.length?`<div class="note" style="margin-top:10px">Mehrfach nicht erledigt (ab ${NICHT_GRENZE}×)</div><ul class="list">${oft.map(d=>li(d,`<span class="tag pink">${nichtErledigtZahl(d)}×</span>`)).join("")}</ul>`:""}
  ${ueber.length?`<div class="note" style="margin-top:10px">Nächste Aktion seit über 14 Tagen überfällig</div><ul class="list">${ueber.map(d=>li(d,`<span class="tag pink">seit ${fdate(d.next_date)}</span>`)).join("")}</ul>`:""}</div>`}
+/* ---- Interessenten ohne Projekt: Produktinteresse, Muster, Wiedervorlage; „Wird jetzt ein Projekt“ ---- */
+R.interessenten=function(){const ids=new Set(V.kf.filter(r=>r.typ=="Interessent").map(r=>r.kunde));
+ const xs=[...ids].map(kunde).filter(k=>k&&!D.deals.some(d=>d.kunde==k.id&&!["Verloren","Über andere Anfrage"].includes(d.stage)));
+ const info=k=>{const ms=D.muster.filter(m=>m.kunde==k.id).sort((a,b)=>(b.datum||"").localeCompare(a.datum||""));const ts=D.aufgaben.filter(a=>a.kunde==k.id&&!a.done).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
+  const letzte=[...D.verlauf.filter(v=>v.kunde==k.id).map(v=>v.datum),...D.aufgaben.filter(a=>a.kunde==k.id&&a.done).map(a=>(a.erledigt_am||"").slice(0,10))].filter(Boolean).sort().pop();
+  return {m:ms[0],wv:ts[0],letzte}};
+ const rows=xs.map(k=>({k,...info(k)})).sort((a,b)=>((a.wv||{}).bis||"9999").localeCompare((b.wv||{}).bis||"9999"));const t=today();
+ return head("Interessenten","Interesse an den Produkten, aber noch kein konkretes Projekt – zählen nicht im Forecast",`<button class="btn p" data-pitchint>+ Interessent</button>`)+
+ `<div class="card">${rows.length?`<ul class="list">${rows.map(({k,m,wv,letzte})=>`<li><span style="flex:1;min-width:0"><a href="#" data-kontakt="${k.id}"><b>${esc(k.firma)}</b></a>${k.kontakt?" · "+esc(k.kontakt):""} <span class="note">${esc([k.rolle,k.ort].filter(Boolean).join(" · "))}</span>
+  ${k.interessen?`<div>${k.interessen.split(/\s*,\s*/).filter(Boolean).map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</div>`:""}
+  <div class="note">${m?`📦 ${esc(m.artikel)} · ${fdate(m.datum)} (${esc(m.status)})`:"Noch keine Muster"}${letzte?" · letzter Kontakt "+fdate(letzte):""}</div>
+  <div class="note" style="${wv&&wv.bis<=t?"color:var(--pink);font-weight:600":""}">${wv?`↻ Wiedervorlage ${fdate(wv.bis)} · ${esc((wv.wer||"").split(" ")[0])}`:"⚠ keine Wiedervorlage"}</div></span>
+  <span class="who" style="display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end">${k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}<button type="button" class="btn s p" data-zuprojekt="${k.id}">Wird jetzt ein Projekt</button></span></li>`).join("")}</ul>`
+  :'<p class="empty">Noch keine Interessenten. Im Pitch „Allgemeines Interesse“ wählen.</p>'}</div>`};
+function pitchMitKontakt(id,modus){pitch();const f=dlg.querySelector("form");const k=kunde(id);
+ if(modus)f.querySelector(`[data-ia="${modus}"]`).click();if(!k)return;f.elements.kid.value=k.id;
+ const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();
+ for(const n of["anrede","titel","vorname","nachname","mail"])if(f.elements[n])f.elements[n].value=k[n]||"";f.elements.firma.value=k.firma;f.elements.tel.value=k.tel||"";
+ f.elements.kadresse.value=k.adresse||"";f.elements.kplz.value=k.plz||"";f.elements.kort.value=k.ort||"";f.elements.kland.value=k.land||"AT";f.elements.ksprache.value=k.sprache||"DE";
+ f.elements.rolle.value=k.rolle||"";f.elements.rolle.dispatchEvent(new Event("change"));if(k.interessen&&modus=="projekt")f.elements.produkt.value=k.interessen;
+ dlg.querySelector("#dups").innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt <b>${esc(k.firma)}</b> – Muster, Verlauf und Interessen bleiben erhalten.${modus=="projekt"?" Jetzt Bauvorhaben ergänzen.":""}</div>`}
 const EMPF_GRENZE=2;
 R.empfehler=function(){const ds=D.deals.filter(d=>d.empfehler||d.empfehler_name);const g=new Map();
  for(const d of ds){const k=d.empfehler?"k"+d.empfehler:"n"+nrm(d.empfehler_name);const x=g.get(k)||{id:d.empfehler||0,name:d.empfehler?kn(d.empfehler):d.empfehler_name,deals:[]};x.deals.push(d);g.set(k,x)}
  const rows=[...g.values()].sort((a,b)=>b.deals.length-a.deals.length);const kand=rows.filter(r=>r.id&&r.deals.length>=EMPF_GRENZE&&!istPartner(r.id));
- const row=r=>{const won=r.deals.filter(d=>d.stage=="Gewonnen"),k=r.id?kunde(r.id):null;
+ const row=r=>{const won=r.deals.filter(d=>WON.includes(d.stage)),k=r.id?kunde(r.id):null;
   return `<tr ${r.id?`class="c" data-kontakt="${r.id}"`:""}><td><b>${esc(r.name)}</b>${k?`<div class="note">${esc([k.rolle,k.ort].filter(Boolean).join(" · "))}</div>`:'<div class="note"><i>noch kein Kontakt</i></div>'}</td>
   <td>${r.id&&istPartner(r.id)?'<span class="tag ok">Partner</span>':r.id&&r.deals.length>=EMPF_GRENZE?'<span class="tag pink">als Partner ansprechen?</span>':""}</td><td class="num">${r.deals.length}</td><td class="num">${won.length}</td>
   <td class="num">${num(r.deals.reduce((a,d)=>a+(d.m2||0),0))} m²</td><td class="num">${eur(won.reduce((a,d)=>a+(d.wert||0),0))}</td><td>${k&&k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}</td></tr>`};
  return head("Empfehler","Wer bringt uns Anfragen – Grundlage für das Partner- und Empfehlungsprogramm")+
- (kand.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>Als Partner ansprechen? <span class="tag pink">${kand.length}</span></h2><p class="note" style="margin-top:-6px">Ab ${EMPF_GRENZE} Empfehlungen und noch kein Partner.</p><ul class="list">${kand.map(r=>`<li class="c" data-kontakt="${r.id}" style="cursor:pointer"><span><b>${esc(r.name)}</b><div class="note">${r.deals.length} Empfehlungen · ${r.deals.filter(d=>d.stage=="Gewonnen").length} gewonnen · ${esc((kunde(r.id)||{}).rolle||"")}</div></span><span class="who">${(kunde(r.id)||{}).tel?`<a class="btn s" href="tel:${esc(kunde(r.id).tel)}">📞</a>`:""}</span></li>`).join("")}</ul></div>`:"")+
+ (kand.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>Als Partner ansprechen? <span class="tag pink">${kand.length}</span></h2><p class="note" style="margin-top:-6px">Ab ${EMPF_GRENZE} Empfehlungen und noch kein Partner.</p><ul class="list">${kand.map(r=>`<li class="c" data-kontakt="${r.id}" style="cursor:pointer"><span><b>${esc(r.name)}</b><div class="note">${r.deals.length} Empfehlungen · ${r.deals.filter(d=>WON.includes(d.stage)).length} gewonnen · ${esc((kunde(r.id)||{}).rolle||"")}</div></span><span class="who">${(kunde(r.id)||{}).tel?`<a class="btn s" href="tel:${esc(kunde(r.id).tel)}">📞</a>`:""}</span></li>`).join("")}</ul></div>`:"")+
  `<div class="card">${rows.length?`<table class="stack"><thead><tr><th>Empfehler</th><th>Status</th><th class="num">Empfehlungen</th><th class="num">gewonnen</th><th class="num">Fläche</th><th class="num">Umsatz gewonnen</th><th></th></tr></thead><tbody>${rows.map(row).join("")}</tbody></table>`:'<p class="empty">Noch keine Empfehlungen erfasst. Im 40-Sek-Pitch bei „Wie aufmerksam geworden?“ → Empfehlung.</p>'}
  <p class="note">Alle Firmen zusammen. Provisionen werden nicht automatisch ausgezahlt – nur einmal jährlich nach Freigabe durch die GF.</p></div>`};
 let awVon="",awBis="",awProd="",awFb="",awAlle=false;
 R.auswertung=function(){const src=awAlle?D.deals:V.deals;const lost=src.filter(d=>d.stage=="Verloren"&&(!awVon||(d.geschlossen_am||"")>=awVon)&&(!awBis||(d.geschlossen_am||"9999")<=awBis)&&(!awProd||(d.produkt||"").includes(awProd))&&(!awFb||d.betreuer==awFb));
- const won=src.filter(d=>d.stage=="Gewonnen"&&(!awVon||(d.geschlossen_am||"")>=awVon)&&(!awBis||(d.geschlossen_am||"9999")<=awBis)&&(!awProd||(d.produkt||"").includes(awProd))&&(!awFb||d.betreuer==awFb));
+ const won=src.filter(d=>WON.includes(d.stage)&&(!awVon||(d.geschlossen_am||"")>=awVon)&&(!awBis||(d.geschlossen_am||"9999")<=awBis)&&(!awProd||(d.produkt||"").includes(awProd))&&(!awFb||d.betreuer==awFb));
  const g={};for(const d of lost){const k=d.verlust||"ohne Grund";g[k]=g[k]||{n:0,m2:0,wert:0};g[k].n++;g[k].m2+=d.m2||0;g[k].wert+=d.wert||0}
  const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n);const max=Math.max(1,...rows.map(r=>r[1].n));
  const prods=[...new Set(src.map(d=>d.produkt).filter(Boolean))].sort();const fbs=[...new Set(src.map(d=>d.betreuer).filter(Boolean))].sort();
@@ -611,7 +646,7 @@ R.produktion=function(){const b=belegung(),cap=proWoche(),ws=wochen(20);const t=
  <p class="note">Fest = angenommene Aufträge und Aufträge in Produktion. Vorgemerkt = versendete Angebote mit gewünschter Woche. Gilt für alle Firmen gemeinsam (eine Produktion bei EN Wood).</p></div>`};
 
 R.firmen=function(){
- const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!["Gewonnen","Verloren"].includes(d.stage));
+ const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!ZU.includes(d.stage));
   return{open:open.reduce((a,d)=>a+d.wert,0),nOpen:open.length,ang:D.auftraege.filter(o=>f(o)&&["Entwurf","Versendet"].includes(o.status)).length,
    mus:D.muster.filter(m=>f(m)&&m.status=="Offen").length,auf:D.aufgaben.filter(a=>f(a)&&!a.done).length,kun:D.kf.filter(f).length}};
  const gs=S.gesellschaften;
@@ -663,6 +698,10 @@ function editTeam(n){const t=S.team[n]||(S.team[n]={roles:[],marken:[]});openDlg
  t.login=val(f,"login");t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if(b){atab=b.dataset.atab;render();return}
+ const zp=e.target.closest("[data-zuprojekt]");if(zp){pitchMitKontakt(+zp.dataset.zuprojekt,"projekt");return}
+ if(e.target.closest("[data-pitchint]")){pitchMitKontakt(0,"interesse");return}
+ const ph=e.target.closest("[data-phgrp]");if(ph){const k="ph_"+ph.dataset.phgrp,o=aOffen();const on=o.has(k)||(!o.has("x_"+k)&&["Kurz vor Abschluss","Neue Anfrage"].includes(ph.dataset.phgrp));
+  if(on){o.delete(k);o.add("x_"+k)}else{o.add(k);o.delete("x_"+k)}try{localStorage.setItem("brm_agrp",JSON.stringify([...o]))}catch(_){}render();return}
  const g=e.target.closest("[data-agrp]");if(g){aToggle(g.dataset.agrp);render();return}
  if(e.target.closest("[data-aneu]")){(atab=="intern"?FORMS.todo:FORMS.aufgabe)();return}
  const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
@@ -888,7 +927,10 @@ function openOffer(o){OFFER=structuredClone(o);oState="";location.hash="angebot"
 async function saveOffer(msg,quiet){if(!OFFER)return false;if(!OFFER.kunde){oState="Bitte zuerst einen Kunden wählen";render();return false}
  oState="Speichert …";if(!quiet)render();
  try{const id=await saveRec("auftraege",{...OFFER,firma:OFFER.firma||FIRMA});if(!SERVER)save();await reload();scope();
-  const fresh=D.auftraege.find(a=>a.id==id);if(fresh)OFFER=structuredClone(fresh);oState="Gespeichert ✓";render();if(msg)toast(msg);return true}
+  const fresh=D.auftraege.find(a=>a.id==id);if(fresh)OFFER=structuredClone(fresh);
+  if(OFFER.status=="Versendet"){const dd=V.deals.filter(d=>d.kunde==OFFER.kunde&&(!OFFER.projekt||!d.projekt||d.projekt==OFFER.projekt)&&["Neue Anfrage","Bemusterung"].includes(d.stage));
+   for(const d of dd)await saveRec("deals",{...d,stage:"Angebot",wahrsch:PROB["Angebot"]});if(dd.length){await reload();scope();toast("Projekt in Phase „Angebot“ verschoben")}}
+  oState="Gespeichert ✓";render();if(msg)toast(msg);return true}
  catch(e){oState="";if(e.message!="login")toast("⚠ "+e.message);render();return false}}
 const oAuto=()=>{clearTimeout(oTimer);oState="Änderungen …";oTimer=setTimeout(()=>saveOffer(),700)};
 
@@ -1058,7 +1100,7 @@ async function aktionSave(d,upd,ak){const u={...d,...upd};
  if(SERVER){await saveRec("deals",{...u,_aktion:ak});return}
  const fm=x=>x?x.slice(8,10)+"."+x.slice(5,7)+".":"";const st=ak.status=="nicht"?"nicht erledigt":"erledigt";const had=d.next_action||d.next_date;const txt=[];
  if(had)txt.push(`Aktion „${d.next_action||"–"}“${d.next_date?" (fällig "+fm(d.next_date)+")":""}: ${st}${ak.grund?" – "+ak.grund:""}`);if(ak.notiz)txt.push(ak.notiz);
- if(!["Gewonnen","Verloren"].includes(u.stage))txt.push("Nächste Aktion: "+u.next_action+" am "+fdate(u.next_date));
+ if(!ZU.includes(u.stage))txt.push("Nächste Aktion: "+u.next_action+" am "+fdate(u.next_date));
  await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art:ak.art||"Aktion",ergebnis:ak.ergebnis||(st=="erledigt"?"Erledigt":"Nicht erledigt"),notiz:txt.join("\n"),wer:meName(),datum:today(),aktion:had?st:""});
  await saveRec("deals",u);save()}
 const aktionGesperrt=d=>!!(d&&(d.next_action||d.next_date));
@@ -1091,7 +1133,7 @@ function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
    const upd={};
    if(kein){upd.stage="Verloren";upd.verlust="Abgesagt";upd.verlust_notiz=val(f,"notiz")||"Kein Interesse (Anruf)"}
    else{upd.next_action=val(f,"next_action");upd.next_date=f.elements.next_date.value;if(!upd.next_action||!upd.next_date){toast("⚠ Bitte den nächsten Kontakt mit Datum angeben");return}
-    if(erg=="Verschoben")upd.stage="Verschoben";else if(d.stage=="Verschoben")upd.stage="Erstkontakt"}
+    if(erg=="Verschoben")upd.stage="Verschoben";else if(d.stage=="Verschoben")upd.stage="Neue Anfrage";if(erg=="Muster gewünscht"&&d.stage=="Neue Anfrage")upd.stage="Bemusterung"}
    const nicht=NICHT_ERG.includes(erg);
    await aktionSave(d,upd,{status:nicht?"nicht":"erledigt",grund:nicht?erg:"",art:"Anruf",ergebnis:erg,notiz:val(f,"notiz")});
    if(SERVER)await reload();render();toast("Anruf gespeichert"+(erg=="Muster gewünscht"?" – Musterversand angelegt":"")+(kein?" – Chance auf Verloren":" · nächster Kontakt "+fdate(upd.next_date)));
@@ -1112,7 +1154,7 @@ const meineAbt=()=>abtVon(meName());
 let ANSICHT=(()=>{try{return localStorage.getItem("brm_ansicht")||""}catch(e){return ""}})();
 const setAnsicht=v=>{ANSICHT=v;try{localStorage.setItem("brm_ansicht",v)}catch(e){}};
 const ansichtWer=()=>ANSICHT=="*"?"*":(ANSICHT&&S.team[ANSICHT]?ANSICHT:meName());
-const ansichtSel=()=>{const w=ansichtWer();return `<label class="ansicht" style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Ansicht<select data-ansicht style="max-width:240px"><option value="*" ${w=="*"?"selected":""}>Alle Aufgaben – ganzes Team</option>${[meName(),...Object.keys(S.team).filter(n=>n!=meName())].filter(n=>S.team[n]).map(n=>`<option value="${esc(n)}" ${n==w?"selected":""}>${esc(n)}${n==meName()?" (ich)":""}</option>`).join("")}</select></label>`};
+const ansichtSel=()=>{const w=ansichtWer();return `<label class="ansicht" style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Ansicht<select data-ansicht style="max-width:240px"><option value="*" ${w=="*"?"selected":""}>Alle – ganzes Team</option>${[meName(),...Object.keys(S.team).filter(n=>n!=meName())].filter(n=>S.team[n]).map(n=>`<option value="${esc(n)}" ${n==w?"selected":""}>${esc(n)}${n==meName()?" (ich)":""}</option>`).join("")}</select></label>`};
 const werOpts=v=>`<optgroup label="Person">${teamOpts(isAbt(v)?"":v)}</optgroup><optgroup label="Abteilung">${ABTEILUNGEN.map(([a])=>`<option value="${a}" ${a==v?"selected":""}>Abteilung ${a}</option>`).join("")}</optgroup>`;
 const THEMEN=[["Erstgespräch","🗣️"],["Rückruf","📞"],["Besprechung","👥"],["Videocall","🎥"],["Musterversand","📦"],["Projektdaten aktualisieren","🏠"],["Buchhaltung","🧾"],["Sonstiges","•"]];
 const themaTag=t=>t?`<span class="tag">${(THEMEN.find(x=>x[0]==t)||["","•"])[1]} ${esc(t)}</span> `:"";
@@ -1146,7 +1188,7 @@ const projBeteiligt=(p,id)=>p&&(p.bauherr_id==id||p.architekt_id==id||p.handwerk
 function kStats(id){const ds=D.deals.filter(d=>d.kunde==id||projBeteiligt(d.projekt?projekt(d.projekt):null,id));
  const ps=new Set([...D.projekte.filter(p=>projBeteiligt(p,id)).map(p=>p.id),...ds.map(d=>d.projekt).filter(Boolean)]);
  const lauf=[...ps].map(projekt).filter(p=>p&&D.deals.some(d=>d.projekt==p.id&&(AKTIV.includes(d.stage)||d.stage=="Verschoben")));
- return {anfragen:ds.length,laufend:lauf,gewonnen:ds.filter(d=>d.stage=="Gewonnen").length}}
+ return {anfragen:ds.length,laufend:lauf,gewonnen:ds.filter(d=>WON.includes(d.stage)).length}}
 const empfZahl=id=>D.deals.filter(d=>d.empfehler==id).length;
 function kontaktZeile(k){const ps=kontaktProj(k.id),ad=kontaktDeals(k.id).filter(d=>AKTIV.includes(d.stage)).sort((a,b)=>(b.id-a.id))[0];const ez=empfZahl(k.id);
  return `<b>${esc(k.firma)}</b>${k.kontakt?" · "+esc(k.kontakt):""}${istPartner(k.id)?' <span class="tag ok">Partner</span>':""}${ez?` <span class="tag">⭐ ${ez} Empfehlung${ez>1?"en":""}</span>`:""}<div class="note">${[k.rolle,k.ort,k.tel].filter(Boolean).map(esc).join(" · ")||"keine weiteren Angaben"}</div>
@@ -1344,7 +1386,7 @@ kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ
    await saveRec("kf",rel?{...rel,...r,kunde:id}:{...r,kunde:id,firma:FIRMA});
    if(!SERVER)save();await reload();render();toast("Kunde gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
  kontaktWire(dlg.querySelector("form"));if(!rel)dupWatch();if(rel){filesBlock("kunden",rel.kunde);aufgVerlauf(dlg.querySelector("#tverl"),"k"+rel.kunde,a=>a.kunde==rel.kunde)}},
-deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:ME?ME.name:""};
+deal(d){const x=d||{stage:"Neue Anfrage",wahrsch:10,next_date:addDays(today(),2),betreuer:ME?ME.name:""};
  openDlg(`<h2>${d?"Verkaufschance":"Neue Verkaufschance"}</h2><div class="f">
  <label class="w">Titel<input name="titel" required value="${esc(x.titel)}" placeholder="z. B. Fassade EFH Mondsee"></label>
  ${kpHtml({name:"kunde",val:x.kunde,label:"Kunde"})}<label class="w">Bauvorhaben<select name="projekt">${projOpts(x.projekt)}</select></label>
@@ -1369,12 +1411,12 @@ ${d&&aktionGesperrt(d)?`<div class="w" data-need><div class="note" style="margin
    verlust:f.elements.verlust.value,verlust_notiz:val(f,"verlust_notiz"),kanal:d?d.kanal||"":""};
   if(!o.kunde){toast("⚠ Bitte zuerst einen Kunden anlegen");return}
   let warn="";
-  if(!["Gewonnen","Verloren"].includes(o.stage)&&(!o.next_action||!o.next_date)){if(regelSperrt("next_action")){toast("⚠ Jede aktive Chance braucht eine nächste Aktion mit Datum");return}warn=" – ⚠ ohne nächste Aktion"}
+  if(!ZU.includes(o.stage)&&(!o.next_action||!o.next_date)){if(regelSperrt("next_action")){toast("⚠ Jede aktive Chance braucht eine nächste Aktion mit Datum");return}warn=" – ⚠ ohne nächste Aktion"}
   if(o.stage=="Verloren"&&(!o.verlust||(o.verlust=="Sonstiger Grund"&&!o.verlust_notiz))){if(regelSperrt("verlust_grund")){toast(o.verlust?"⚠ Bitte den sonstigen Grund beschreiben":"⚠ Bitte einen Verlustgrund wählen");return}warn=" – ⚠ ohne Verlustgrund"}
   try{const src=await srcRead(f);delete src._todo;Object.assign(o,src)}catch(e){if(e.message!="login")toast("⚠ "+e.message);return}
   store("deals",d?{...o,id:d.id}:o,"Chance gespeichert"+warn)});
  const f=dlg.querySelector("form");srcWire(f);kpWire(f,{name:"kunde",label:"Kunde",proj:'[name="projekt"]',lock:!!d});if(d){lockFields(f,d,DEAL_LOCK);f.querySelectorAll("[data-ak]").forEach(b=>b.onclick=()=>{dlg.close();aktionDlg(d,b.dataset.ak)})}f.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{dlg.close();const c=b.dataset.call;c=="uebergabe"?handoffDlg(d):c=="delegieren"?delegDlg(d):callDlg(d,c)});const sync=()=>{const st=f.elements.stage.value;
-  f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=st=="Verloren"||st=="Gewonnen"?"none":"");
+  f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=ZU.includes(st)?"none":"");
   f.querySelector("[data-dlabel]").textContent=st=="Verschoben"?"Neuer Termin":"Datum";
   f.querySelector("#stagehint").textContent=st=="Verschoben"?"Verschoben: bitte den neuen Termin für die nächste Aktion setzen.":st=="Verloren"?"Verloren: Grund ist Pflicht. Die Chance kann später wieder geöffnet werden.":""};
  f.elements.stage.onchange=()=>{const pv=PROB[f.elements.stage.value];if(pv!=null)f.elements.wahrsch.value=pv;sync()};sync()},
@@ -1510,17 +1552,22 @@ const kontaktFelder=x=>`<label class="w" style="display:flex;gap:8px;align-items
  <label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}" ${t==(x.rolle||"")?"selected":""}>${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
  ${telHtml("tel",x.tel||"",x.land||"AT")}<label>E-Mail<input name="mail" type="email" value="${esc(x.mail||"")}"></label>
  <label class="w">Straße / Hausnummer<input name="adresse" value="${esc(x.adresse||"")}"></label><label>PLZ<input name="plz" value="${esc(x.plz||"")}" inputmode="numeric"></label><label>Ort<input name="ort" value="${esc(x.ort||"")}"></label>
- <label>Land<select name="land">${landOpts(x.land||"AT")}</select></label><label>Sprache<select name="sprache">${sprOpts(x.sprache||"DE")}</select></label>`;
+ <label>Land<select name="land">${landOpts(x.land||"AT")}</select></label><label>Sprache<select name="sprache">${sprOpts(x.sprache||"DE")}</select></label>
+ <label class="w">Produktinteressen <span class="note">(mit Komma getrennt)</span><input name="interessen" value="${esc(x.interessen||"")}" placeholder="z. B. Karbonisierte Lärche, Kebony"></label>`;
 /** verdrahtet Firma/Privat, Namenssync, Vorwahl und PLZ in Kontaktformularen */
 function kontaktWire(f){const cb=f.elements.ist_firma;const tg=()=>{const fi=cb.checked;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none"};
  cb.addEventListener("change",()=>{tg();sync()});const sync=personWire(f,()=>cb.checked);tg();telWire(f,"tel","land");plzWire(f,"plz","ort","land")}
-const kontaktLesen=f=>({...personLesen(f),firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked});
+const kontaktLesen=f=>({...personLesen(f),firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked,interessen:f.elements.interessen?val(f,"interessen"):""});
 /* Lieferadresse für Muster aus dem Pitch */
 const adrFehlt=f=>[["kadresse","Straße"],["kplz","PLZ"],["kort","Ort"]].filter(([n])=>!val(f,n)).map(([,l])=>l);
 const landName=c=>(LAENDER.find(x=>x[0]==c)||[c,c])[1];
 const lieferAdr=f=>[f.elements.ist_firma.value?val(f,"firma"):[f.elements.anrede.value,personName(personLesen(f))].filter(Boolean).join(" "),f.elements.ist_firma.value&&personName(personLesen(f))?"z. H. "+[f.elements.anrede.value,personName(personLesen(f))].filter(Boolean).join(" "):"",val(f,"kadresse"),[val(f,"kplz"),val(f,"kort")].filter(Boolean).join(" "),landName(f.elements.kland.value)].filter(Boolean).join("\n");
 const HW_ROLLEN=["Holzbaumeister / Zimmerer","Tischler","Handwerker","Montagepartner"];
 function pitchWire(f,run){
+ const ia=f.querySelector("[data-artanf]");if(ia)ia.querySelectorAll("[data-ia]").forEach(b=>b.onclick=()=>{const intr=b.dataset.ia=="interesse";f.elements.art_anfrage.value=b.dataset.ia;
+  ia.querySelectorAll("[data-ia]").forEach(x=>x.classList.toggle("p",x==b));f.querySelectorAll("[data-nurprojekt]").forEach(x=>x.style.display=intr?"none":"");
+  if(intr){f.elements.next.value="Rückruf";f.elements.next_date.value=addDays(today(),30)}else f.elements.next_date.value=addDays(today(),1);
+  f.querySelector('button[value="ok"]').textContent=intr?"Interessent speichern":"Pitch speichern"});
  // Privatperson / Firma
  const pa=f.querySelector("[data-part]");pa.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{f.elements.ist_firma.value=b.dataset.pa;pa.querySelectorAll("[data-pa]").forEach(x=>x.classList.toggle("p",x==b));
   const fi=!!b.dataset.pa;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none";
@@ -1563,6 +1610,8 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="note" style="margin:6px 0">Wie kam die Anfrage?</div><div class="tools" style="margin:0 0 8px" data-kanal>${["Telefon","E-Mail","Kontaktformular","Onlineshop","Persönlich"].map(k=>`<button type="button" class="btn s ${k=="Telefon"?"p":""}" data-k2="${k}">${{Telefon:"📞 ",["E-Mail"]:"✉️ ",Kontaktformular:"🌐 ",Onlineshop:"🛒 ",Persönlich:"🤝 "}[k]}${k}</button>`).join("")}</div>
  <div data-paste style="display:none"><label class="note" style="display:grid;gap:4px">E-Mail / Formular hier einfügen – das System liest Name, Telefon, E-Mail, PLZ, Fläche und Anwendung heraus<textarea name="rohtext" rows="4" placeholder="Text der Anfrage einfügen …"></textarea></label>
   <button type="button" class="btn s p" data-parse style="margin:6px 0 4px">Daten übernehmen</button><div class="note" data-parsed></div></div>
+ <div class="note" style="margin:6px 0">Worum geht es?</div><input type="hidden" name="art_anfrage" value="projekt">
+ <div class="tools" style="margin:0 0 8px" data-artanf><button type="button" class="btn s p" data-ia="projekt">🏠 Projektanfrage</button><button type="button" class="btn s" data-ia="interesse">💡 Allgemeines Interesse (noch kein Projekt)</button></div>
  <div class="note" style="margin:6px 0">Wer fragt an?</div><input type="hidden" name="ist_firma" value="">
  <div class="tools" style="margin:0 0 8px" data-part><button type="button" class="btn s p" data-pa="">👤 Privatperson</button><button type="button" class="btn s" data-pa="1">🏢 Firma</button></div><div class="f">
  <label class="w" data-fn style="display:none">Firmenname<input name="firma" autocomplete="off" placeholder="z. B. Zimmerei Huber GmbH"></label>
@@ -1572,7 +1621,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  ${telHtml("tel","","AT")}<label>E-Mail<input name="mail" type="email"></label>
  <label class="w">Straße / Hausnummer <span class="note">(für Muster und Angebot)</span><input name="kadresse" autocomplete="off"></label><label>PLZ<input name="kplz" inputmode="numeric"></label><label>Ort<input name="kort"></label>
  <label>Land<select name="kland">${landOpts("AT")}</select></label><label>Sprache<select name="ksprache">${sprOpts("DE")}</select></label></div>
- <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Bauvorhaben</div><div class="f">
+ <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)" data-nurprojekt>Bauvorhaben</div><div class="f" data-nurprojekt>
  <label class="w">Projektname<input name="pname" placeholder="z. B. EFH Mondsee"></label>
  <label class="w">Projektadresse<input name="padresse"></label><label>PLZ<input name="pplz" inputmode="numeric"></label><label>Ort<input name="port"></label>
  <label>Land der Baustelle<select name="pland">${landOpts("AT")}</select></label>
@@ -1586,7 +1635,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="w" data-welt></div><div class="w" data-prods></div>
  <label class="w">Produkte <span class="note">(mehrere möglich – antippen oder frei eingeben, mit Komma getrennt)</span><input name="produkt" autocomplete="off" placeholder="wird durch Auswahl gesetzt"></label>
  <div class="w" data-mbox><input type="hidden" name="mlist"><button type="button" class="btn s" data-mopen>📦 An Musterversand übergeben …</button><div data-mpanel></div></div>
- <label>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date"></label><label>Entscheidung erwartet<input name="entscheidung" type="date"></label></div>
+ <label data-nurprojekt>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label data-nurprojekt>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date"></label><label data-nurprojekt>Entscheidung erwartet<input name="entscheidung" type="date"></label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
  <label class="w">Notiz<textarea name="notiz" rows="2"></textarea></label>
  ${srcHtml({})}<label>Fachberater<select name="betreuer">${teamOpts(TEAM[1][0])}</select></label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="uebergabe" style="width:22px;min-height:22px"> Direkt an Fachberater übergeben</label>
@@ -1601,6 +1650,14 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    let id;if(kid){const K=kunde(kid);const m={...K};for(const[k,v]of Object.entries(kd))if(v&&(!K[k]||k=="firma"))m[k]=v;id=await saveRec("kunden",m)}else id=await saveRec("kunden",kd);
    if(SERVER)await reload();
    if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});
+   if(f.elements.art_anfrage.value=="interesse"){const K=kunde(id)||{};const intr=[...new Set([...(K.interessen||"").split(/\s*,\s*/),...(g("produkt")||"").split(/\s*,\s*/)].filter(Boolean))].join(", ");
+    if(intr!=(K.interessen||""))await saveRec("kunden",{...K,interessen:intr});
+    if(mlist.length)await saveRec("muster",{firma:FIRMA,kunde:id,projekt:0,artikel:"Musterset: "+mlist.join(", "),datum:today(),status:"Offen",adresse:lieferAdr(f)});
+    const src=await srcRead(f);
+    await saveRec("aufgaben",{thema:"Rückruf",abteilung:"",t:"Interessent nachfassen – steht ein Projekt an? ("+kd.firma+")",bis:f.elements.next_date.value||addDays(today(),30),done:false,kat:"job",von:meName(),
+     notiz:[intr?"Interesse: "+intr:"",src.quelle?"Quelle: "+src.quelle+(src.quelle_detail?" – "+src.quelle_detail:""):"",g("notiz")].filter(Boolean).join(" · "),kunde:id,kname:"",ktel:"",prio:"2",projekt:0,deal:0,firma:FIRMA,wer:f.elements.betreuer.value,typ:"",ergebnis:""});
+    if(g("rohtext")||g("notiz"))await saveRec("verlauf",{firma:FIRMA,deal:0,kunde:id,art:f.elements.kanal.value=="Telefon"?"Anruf":f.elements.kanal.value=="Persönlich"?"Termin":"E-Mail",ergebnis:"Interesse",notiz:[g("notiz"),g("rohtext")].filter(Boolean).join("\n\n"),wer:meName(),datum:today()});
+    if(!SERVER)save();await reload();render();toast("Interessent gespeichert"+(mlist.length?" · Muster angelegt":"")+" · Wiedervorlage "+fdate(f.elements.next_date.value||addDays(today(),30)));return}
    const bh=f.elements.ist_bauherr.checked?id:+f.elements.pbauherr_id.value||0,ar=f.elements.ist_architekt.checked?id:+f.elements.parchitekt_id.value||0,hw=f.elements.ist_handwerker.checked?id:+f.elements.phandwerker_id.value||0,keinHw=!hw&&f.elements.kein_hw.checked;
    const merkN={bh:bh?"":(f.elements.ist_bauherr.checked?"":val(f,"pbauherr_name")),ar:ar?"":(f.elements.ist_architekt.checked?"":val(f,"parchitekt_name")),hw:hw?"":(f.elements.ist_handwerker.checked?"":val(f,"phandwerker_name"))};
    const nm=x=>x?(x==id?kd.firma:kn(x)):"";
@@ -1612,7 +1669,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(mlist.length)await saveRec("muster",{firma:FIRMA,kunde:id,projekt:proj||0,artikel:"Musterset: "+mlist.join(", "),datum:today(),status:"Offen",adresse:lieferAdr(f)});
    const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
-   const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:"Erstkontakt",wahrsch:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name,kanal:f.elements.kanal.value});
+   const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:mlist.length?"Bemusterung":"Neue Anfrage",wahrsch:mlist.length?30:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name,kanal:f.elements.kanal.value});
    if(g("rohtext")||g("notiz"))await saveRec("verlauf",{firma:FIRMA,deal:did,kunde:id,art:f.elements.kanal.value=="Telefon"?"Anruf":f.elements.kanal.value=="Persönlich"?"Termin":"E-Mail",ergebnis:"Anfrage ("+f.elements.kanal.value+")",notiz:[g("notiz"),g("rohtext")].filter(Boolean).join("\n\n— Originaltext —\n"),wer:me,datum:today()});
    const ueb=f.elements.uebergabe.checked&&f.elements.betreuer.value!=me;
    await saveRec("aufgaben",ueb?{firma:FIRMA,t:"Übergabe: "+titel+" ("+g("firma")+") – "+f.elements.next.value+(g("notiz")?" – "+g("notiz"):""),wer:f.elements.betreuer.value,von:me,bis:f.elements.next_date.value,done:false,typ:"Übergabe",ergebnis:"",deal:did}
@@ -1757,7 +1814,11 @@ document.addEventListener("input",e=>{if(e.target.id=="q"){q=e.target.value;cons
 let drag=null;
 document.addEventListener("dragstart",e=>{const d=e.target.closest?.("[data-deal]");if(d){drag=+d.dataset.deal;e.dataTransfer.effectAllowed="move"}});
 document.addEventListener("dragover",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();document.querySelectorAll(".col.over").forEach(x=>x!=c&&x.classList.remove("over"));c.classList.add("over")}});
-document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();const d=D.deals.find(x=>x.id==drag),st=c.dataset.stage;drag=null;if(d.stage!=st)store("deals",{...d,stage:st,wahrsch:PROB[st]??prob(d)},"Verschoben nach „"+st+"“")}});
+document.addEventListener("drop",e=>{const c=e.target.closest?.(".col");if(c&&drag){e.preventDefault();const d=D.deals.find(x=>x.id==drag),st=c.dataset.stage;drag=null;if(d.stage==st)return;
+ const nach=()=>store("deals",{...d,stage:st,wahrsch:PROB[st]??prob(d)},"Verschoben nach „"+st+"“");
+ if(WON.includes(st)&&!WON.includes(d.stage)&&d.projekt){const n=D.deals.filter(x=>x.projekt==d.projekt&&x.id!=d.id&&(AKTIV.includes(x.stage)||x.stage=="Verschoben")).length;
+  if(n){openDlg(`<h2>Auftrag gewonnen?</h2><p>„${esc(d.titel)}“ geht in die Phase <b>${esc(st)}</b>. Zum selben Bauvorhaben gibt es noch <b>${n} offene Anfrage${n>1?"n":""}</b>. Anfragen anderer Handwerker werden als „verloren – anderer Handwerker“ geschlossen, alle anderen (Bauherr, Architekt …) als „über andere Anfrage“. Die Geschäftsführung bekommt eine Info.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Ja, weiter</button></div>`,nach);return}}
+ nach()}});
 document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".col.over").forEach(x=>x.classList.remove("over"))});
 addEventListener("hashchange",()=>{q="";filt="";frolle="";filtFirma="";nlOnly=false;render();scrollTo(0,0)});
 render();

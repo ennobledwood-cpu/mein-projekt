@@ -17,9 +17,14 @@ const DATEI_ARTEN = ['Bild', 'Plan', 'Unterlage', 'Sonstiges'];
 const BACKUP_KEEP = 30;
 // Kontaktrollen laut Pflichtenheft CRM-01 (leer = noch nicht zugeordnet)
 // Vertriebsstufen laut Pflichtenheft SAL-02
-const STUFEN = ['Neu', 'Erstkontakt', 'Materialauswahl versendet', 'Muster versendet', 'Beratung', 'Angebot', 'Verhandlung', 'Technische Klärung',
-    'Mündlich bestätigt', 'AB versendet', 'Zahlung ausstehend', 'Gewonnen', 'Verschoben', 'Verloren'];
-const VERLUSTGRUENDE = ['', 'Preis', 'Anderes Holz', 'Andere Fassadenart', 'Mitbewerber', 'Lieferzeit', 'Technik', 'Oberfläche', 'Abgesagt', 'Nicht erreichbar', 'Sonstiger Grund'];
+/** Projektphasen: 1–4 Verkauf (von Hand), 5–8 Auftrag (später automatisch über Belege), dazu Pause und Abschlüsse ohne Auftrag */
+const PHASEN_VERKAUF = ['Neue Anfrage', 'Bemusterung', 'Angebot', 'Kurz vor Abschluss'];
+const PHASEN_AUFTRAG = ['AB gesendet', 'In Produktion', 'In Auslieferung', 'Abgeschlossen'];
+const STUFEN = [...PHASEN_VERKAUF, ...PHASEN_AUFTRAG, 'Verschoben', 'Verloren', 'Über andere Anfrage'];
+const PHASEN_OFFEN = [...PHASEN_VERKAUF, 'Verschoben'];
+/** Nur diese Rollen sind Mitbewerber untereinander – alle anderen (Bauherr, Architekt …) gehören zum selben Auftrag */
+const HANDWERKER_ROLLEN = ['Holzbaumeister / Zimmerer', 'Tischler', 'Handwerker', 'Montagepartner', 'Dachdecker', 'Spengler'];
+const VERLUSTGRUENDE = ['', 'Preis', 'Anderes Holz', 'Andere Fassadenart', 'Mitbewerber', 'Anderer Handwerker', 'Lieferzeit', 'Technik', 'Oberfläche', 'Abgesagt', 'Nicht erreichbar', 'Sonstiger Grund'];
 const AUFGABEN_THEMEN = ['', 'Buchhaltung', 'Besprechung', 'Videocall', 'Erstgespräch', 'Rückruf', 'Musterversand', 'Projektdaten aktualisieren', 'Sonstiges'];
 const KONTAKT_ROLLEN = ['', 'Privatkunde', 'Architekt', 'Holzbaumeister / Zimmerer', 'Tischler', 'Handwerker', 'Händler', 'Bauträger',
     'Generalunternehmer', 'Gewerbekunde', 'Empfehlungspartner', 'Montagepartner', 'Showroompartner', 'Lieferant', 'Sonstige'];
@@ -40,6 +45,7 @@ function schema(): array
             'ist_firma' => ['ist_firma', 'b', false, null],
             'anrede' => ['anrede', 'e', false, ['', 'Herr', 'Frau']], 'titel' => ['titel', 's', false, 60],
             'vorname' => ['vorname', 's', false, 100], 'nachname' => ['nachname', 's', false, 100],
+            'interessen' => ['interessen', 's', false, 1000],
         ],
         // Kundenbeziehung je Firma: eigene Nummer, Adressen, Status, Einwilligung
         'kundenfirma' => [
@@ -189,6 +195,10 @@ function ensure_schema(): void
         migrate_v20($pdo);
         $v = 20;
     }
+    if ($v === 20) {
+        migrate_v21($pdo);
+        $v = 21;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -230,6 +240,81 @@ function ensure_schema(): void
     migrate_v18($pdo);
     migrate_v19($pdo);
     migrate_v20($pdo);
+    migrate_v21($pdo);
+}
+
+/** v21: 11 Verkaufsstufen → 8 Projektphasen; Produktinteressen am Kontakt (Interessenten ohne Projekt) */
+function migrate_v21(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $map = ['Neu' => 'Neue Anfrage', 'Erstkontakt' => 'Neue Anfrage', 'Materialauswahl versendet' => 'Bemusterung', 'Muster versendet' => 'Bemusterung',
+        'Beratung' => 'Bemusterung', 'Technische Klärung' => 'Angebot', 'Verhandlung' => 'Kurz vor Abschluss', 'Mündlich bestätigt' => 'Kurz vor Abschluss',
+        'AB versendet' => 'AB gesendet', 'Zahlung ausstehend' => 'AB gesendet', 'Gewonnen' => 'AB gesendet'];
+    $up = $pdo->prepare('UPDATE deals SET stage = ? WHERE stage = ?');
+    foreach ($map as $alt => $neu) {
+        $up->execute([$neu, $alt]);
+    }
+    // gewonnene Anfragen anhand des Auftragsstatus einordnen
+    $pdo->exec("UPDATE deals SET stage = 'In Produktion' WHERE stage = 'AB gesendet' AND EXISTS (SELECT 1 FROM auftraege a WHERE a.kunde_id = deals.kunde_id
+        AND (deals.projekt_id IS NULL OR a.projekt_id = deals.projekt_id) AND a.status = 'In Produktion' AND a.deleted_at IS NULL)");
+    $pdo->exec("UPDATE deals SET stage = 'Abgeschlossen' WHERE stage = 'AB gesendet' AND EXISTS (SELECT 1 FROM auftraege a WHERE a.kunde_id = deals.kunde_id
+        AND (deals.projekt_id IS NULL OR a.projekt_id = deals.projekt_id) AND a.status = 'Ausgeliefert' AND a.deleted_at IS NULL)");
+    if (!in_array('interessen', array_column($pdo->query('PRAGMA table_info(kunden)')->fetchAll(), 'name'), true)) {
+        $pdo->exec("ALTER TABLE kunden ADD COLUMN interessen TEXT NOT NULL DEFAULT ''");
+    }
+    $pdo->exec('PRAGMA user_version = 21');
+    $pdo->commit();
+}
+
+/**
+ * Auftrag gewonnen: übrige offene Anfragen zum selben Bauvorhaben schließen.
+ * Andere Handwerker (Rolle) → „Verloren / Anderer Handwerker“; alle anderen (Bauherr, Architekt …) → „Über andere Anfrage“ (weder Verlust noch Auftrag).
+ */
+function andere_anfragen_schliessen(PDO $pdo, array $d, int $id, int $uid): void
+{
+    $pid = (int)($d['projekt_id'] ?? 0);
+    if (!$pid) {
+        return;
+    }
+    $p = $pdo->prepare('SELECT * FROM projekte WHERE id = ?');
+    $p->execute([$pid]);
+    $p = $p->fetch();
+    $ph = implode(',', array_fill(0, count(PHASEN_OFFEN), '?'));
+    $st = $pdo->prepare("SELECT * FROM deals WHERE projekt_id = ? AND id != ? AND deleted_at IS NULL AND stage IN ($ph)");
+    $st->execute([$pid, $id, ...PHASEN_OFFEN]);
+    $andere = $st->fetchAll();
+    if (!$andere) {
+        return;
+    }
+    $k = $pdo->prepare('SELECT firma FROM kunden WHERE id = ?');
+    $k->execute([(int)$d['kunde_id']]);
+    $gewinner = (string)($k->fetchColumn() ?: '');
+    $wer = user_name($pdo, $uid);
+    $namen = [];
+    foreach ($andere as $x) {
+        $kr = $pdo->prepare('SELECT rolle FROM kunden WHERE id = ?');
+        $kr->execute([(int)$x['kunde_id']]);
+        $istHandwerker = in_array((string)$kr->fetchColumn(), HANDWERKER_ROLLEN, true);
+        $beteiligt = !$istHandwerker || ($p && in_array((int)$x['kunde_id'], [(int)($p['bauherr_id'] ?? 0), (int)($p['architekt_id'] ?? 0)], true));
+        $stage = $beteiligt ? 'Über andere Anfrage' : 'Verloren';
+        $pdo->prepare("UPDATE deals SET stage = ?, verlust_grund = ?, verlust_notiz = ?, geschlossen_am = date('now'), updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
+            ->execute([$stage, $beteiligt ? '' : 'Anderer Handwerker', 'Auftrag ging über: ' . $gewinner, $uid, (int)$x['id']]);
+        $pdo->prepare("INSERT INTO verlauf (firma_id, deal_id, kunde_id, art, ergebnis, notiz, wer, datum, created_by) VALUES (?, ?, ?, 'Notiz', ?, ?, ?, date('now','localtime'), ?)")
+            ->execute([$x['firma_id'], $x['id'], $x['kunde_id'], $beteiligt ? 'Über andere Anfrage' : 'Verloren – anderer Handwerker',
+                'Automatisch geschlossen: Der Auftrag zu diesem Bauvorhaben ging über ' . $gewinner . '.', $wer, $uid]);
+        if (!$beteiligt) {
+            $kk = $pdo->prepare('SELECT firma FROM kunden WHERE id = ?');
+            $kk->execute([(int)$x['kunde_id']]);
+            $namen[] = (string)$kk->fetchColumn();
+        }
+    }
+    if ($namen) {
+        $titel = 'Auftrag gewonnen – ' . count($namen) . ' Mitbewerber-Anfrage(n) geschlossen: ' . ($p['name'] ?? '');
+        $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, von, typ, kat, kunde_id, projekt_id, notiz, thema, abteilung, created_by)
+            VALUES (?, 'Geschäftsführung', date('now','localtime'), 0, ?, ?, ?, 'Info', 'job', ?, ?, ?, '', 'Geschäftsführung', ?)")
+            ->execute([$titel, $d['firma_id'], $id, $wer, $d['kunde_id'], $pid, 'Auftrag über ' . $gewinner . '. Geschlossen (anderer Handwerker): ' . implode(', ', $namen), $uid]);
+        mail_gf($titel, "Der Auftrag zum Bauvorhaben " . ($p['name'] ?? '') . " ging über $gewinner.\n\nAutomatisch als verloren (anderer Handwerker) geschlossen:\n- " . implode("\n- ", $namen) . "\n\nGeschlossen durch: $wer");
+    }
 }
 
 /** v20: Priorität und Erledigt-Zeitpunkt an Aufgaben, Art (Bild/Plan/Unterlage/Sonstiges) an Dateien */
@@ -698,6 +783,7 @@ function load_all(bool $gf = false): array
         'ort' => $r['ort'], 'tel' => $r['tel'], 'mail' => $r['mail'], 'plz' => $r['plz'] ?? '', 'land' => $r['land'] ?: 'AT',
         'sprache' => $r['sprache'] ?: 'DE', 'ist_firma' => (bool)($r['ist_firma'] ?? 0),
         'anrede' => $r['anrede'] ?? '', 'titel' => $r['titel'] ?? '', 'vorname' => $r['vorname'] ?? '', 'nachname' => $r['nachname'] ?? '',
+        'interessen' => $r['interessen'] ?? '',
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
     $out['kf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'firma' => (int)$r['firma_id'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'],
@@ -942,7 +1028,7 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
 {
     $row = clean_record($table, $in);
     if ($table === 'deals') {
-        $aktiv = !in_array($row['stage'], ['Gewonnen', 'Verloren'], true);
+        $aktiv = in_array($row['stage'], PHASEN_OFFEN, true);
         if ($aktiv && ($row['next_action'] === '' || $row['next_date'] === null) && regel_sperrt('next_action')) {
             throw new InputError('Jede aktive Verkaufschance braucht eine nächste Aktion mit Datum.');
         }
@@ -972,8 +1058,8 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             }
             if ($table === 'deals') {
                 naechste_aktion($pdo, $alt, $row, $in, $id, $uid);
-                if (in_array($row['stage'], ['Gewonnen', 'Verloren'], true)) {
-                    $row['geschlossen_am'] = in_array($alt['stage'], ['Gewonnen', 'Verloren'], true) ? ($alt['geschlossen_am'] ?? date('Y-m-d')) : date('Y-m-d');
+                if (!in_array($row['stage'], PHASEN_OFFEN, true)) {
+                    $row['geschlossen_am'] = !in_array($alt['stage'], PHASEN_OFFEN, true) ? ($alt['geschlossen_am'] ?? date('Y-m-d')) : date('Y-m-d');
                 } else {
                     $row['geschlossen_am'] = null;
                 }
@@ -983,6 +1069,9 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
                 ->execute([...array_values($row), $uid, $id]);
             if ($table === 'aufgaben') {
                 $pdo->prepare("UPDATE aufgaben SET erledigt_am = CASE WHEN erledigt = 1 THEN COALESCE(erledigt_am, datetime('now')) ELSE NULL END WHERE id = ?")->execute([$id]);
+            }
+            if ($table === 'deals' && $alt && in_array($row['stage'], PHASEN_AUFTRAG, true) && !in_array($alt['stage'], PHASEN_AUFTRAG, true)) {
+                andere_anfragen_schliessen($pdo, $row, $id, $uid);
             }
             if ($table === 'deals' && $alt && $row['stage'] === 'Verloren' && $alt['stage'] !== 'Verloren') {
                 gf_info_verloren($pdo, $row, $id, $uid);
@@ -1160,7 +1249,7 @@ function naechste_aktion(PDO $pdo, array $alt, array &$row, array $in, int $id, 
 {
     $gesetzt = ($alt['next_action'] ?? '') !== '' || ($alt['next_date'] ?? null) !== null;
     $ak = is_array($in['_aktion'] ?? null) ? $in['_aktion'] : null;
-    $offen = !in_array($row['stage'], ['Gewonnen', 'Verloren'], true);
+    $offen = in_array($row['stage'], PHASEN_OFFEN, true);
     if (!$ak) {
         if ($gesetzt) {
             $row['next_action'] = $alt['next_action'];
