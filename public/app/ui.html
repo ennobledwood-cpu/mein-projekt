@@ -756,21 +756,23 @@ function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
  ${call?`<div class="note" style="margin-bottom:6px">Wie ist es gelaufen?</div><input type="hidden" name="erg"><div class="tools" data-erg>${ERGEBNISSE.map(([e])=>`<button type="button" class="btn s" data-e="${esc(e)}">${esc(e)}</button>`).join("")}</div>`:""}
  <div class="f"><label class="w">${call?"Gesprächsnotiz":"Notiz"}<textarea name="notiz" rows="3" ${call?"":"required"} placeholder="Was wurde besprochen?"></textarea></label>
  <label class="w" data-nx>Nächster Kontakt<input name="next_action" value="${esc(d.next_action||"")}"></label><label data-nx><span data-nxl>Datum</span><input name="next_date" type="date" value="${esc(d.next_date||addDays(today(),2))}"></label>
+ <label class="w" data-must style="display:none">Welche Muster? (wird im Musterversand angelegt)<input name="muster" value="${esc(d.produkt||"")}" placeholder="z. B. Musterset Fichte Summer Grey + Great Black"></label>
  <p class="w note" data-kein style="display:none;color:var(--pink)">Die Chance wird auf „Verloren“ gesetzt (Grund: Abgesagt). Bitte in der Notiz kurz festhalten, warum.</p></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
   const erg=call?f.elements.erg.value:"";if(call&&!erg){toast("⚠ Bitte ein Ergebnis wählen");return}
   const kein=erg=="Kein Interesse";
   try{
    await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art,ergebnis:erg,notiz:val(f,"notiz"),wer:ME?ME.name:"",datum:today()});
+   if(erg=="Muster gewünscht")await saveRec("muster",{firma:d.firma||FIRMA,kunde:d.kunde,artikel:val(f,"muster")||"Musterset",projekt:d.projekt||0,datum:today(),status:"Offen"});
    const u={...d};
    if(kein){u.stage="Verloren";u.verlust="Abgesagt";u.verlust_notiz=val(f,"notiz")||"Kein Interesse (Anruf)"}
    else{u.next_action=val(f,"next_action");u.next_date=f.elements.next_date.value;if(erg=="Verschoben")u.stage="Verschoben";else if(u.stage=="Verschoben")u.stage="Erstkontakt"}
-   await store("deals",u,(call?"Anruf":"Notiz")+" gespeichert"+(kein?" – Chance auf Verloren":u.next_date?" · nächster Kontakt "+fdate(u.next_date):""))
+   await store("deals",u,(call?"Anruf":"Notiz")+" gespeichert"+(erg=="Muster gewünscht"?" – Musterversand angelegt":"")+(kein?" – Chance auf Verloren":u.next_date?" · nächster Kontakt "+fdate(u.next_date):""))
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
  const f=dlg.querySelector("form");const box=f.querySelector("[data-erg]");if(!box)return;
  box.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const[e,a,days]=ERGEBNISSE.find(x=>x[0]==b.dataset.e);f.elements.erg.value=e;
   box.querySelectorAll("[data-e]").forEach(x=>x.classList.toggle("p",x==b));const kein=e=="Kein Interesse";
-  f.querySelectorAll("[data-nx]").forEach(x=>x.style.display=kein?"none":"");f.querySelector("[data-kein]").style.display=kein?"":"none";
+  f.querySelectorAll("[data-nx]").forEach(x=>x.style.display=kein?"none":"");f.querySelector("[data-must]").style.display=e=="Muster gewünscht"?"":"none";f.querySelector("[data-kein]").style.display=kein?"":"none";
   if(a)f.elements.next_action.value=a;if(days)f.elements.next_date.value=addDays(today(),days);
   f.querySelector("[data-nxl]").textContent=e=="Termin vereinbart"?"Termin am":"Datum";if(e=="Termin vereinbart")f.elements.next_date.focus()})}
 /* ---- Übergabe Innendienst -> Fachberater, Delegation Fachberater -> Innendienst ---- */
