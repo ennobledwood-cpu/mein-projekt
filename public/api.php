@@ -39,6 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'katalog') {
         out(katalog($gf));
     }
+    if ($a === 'verkaufsliste') {
+        out(verkaufsliste($gf, (string)($_GET['gruppe'] ?? 'Privat'), (float)($_GET['prov'] ?? 0), !empty($_GET['skonto'])));
+    }
+    if ($a === 'preislisten' || $a === 'preisliste') {
+        if (!$gf) {
+            out(['error' => 'Nur für die Geschäftsführung.'], 403);
+        }
+        out($a === 'preislisten' ? preislisten() : liste_zeilen((int)($_GET['id'] ?? 0)));
+    }
     if ($a === 'settings') {
         out(load_settings() ?? new stdClass());
     }
@@ -84,25 +93,54 @@ try {
         case 'preise_import':
         case 'preis_save':
         case 'preis_delete':
+        case 'preisliste_entwurf':
+        case 'preisliste_freigeben':
+        case 'preisliste_verwerfen':
             if (!$gf) {
                 out(['error' => 'Nur die Geschäftsführung darf Einkaufspreise bearbeiten.'], 403);
             }
             if ($a === 'preise_import') {
                 out(preise_import((string)file_get_contents('php://input'), $uid));
             }
-            if ($a === 'preis_delete') {
-                db()->prepare('UPDATE preise SET deleted_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')->execute([$uid, (int)($_GET['id'] ?? 0)]);
-                audit($uid, 'preis_delete', (string)(int)($_GET['id'] ?? 0));
+            if ($a === 'preisliste_entwurf') {
+                out(liste_info(entwurf_holen($uid)));
+            }
+            if ($a === 'preisliste_freigeben') {
+                out(liste_freigeben(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
+            }
+            if ($a === 'preisliste_verwerfen') {
+                $e = liste_entwurf();
+                if ($e) {
+                    db()->prepare('DELETE FROM preise WHERE liste_id = ?')->execute([(int)$e['id']]);
+                    db()->prepare('DELETE FROM preislisten WHERE id = ?')->execute([(int)$e['id']]);
+                    audit($uid, 'preisliste_verworfen', (string)$e['nr']);
+                }
                 out(['ok' => true]);
             }
-            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
-            $line = implode(';', [$in['holz'] ?? '', $in['profil'] ?? '', $in['seite'] ?? '', $in['ausfuehrung'] ?? '', (string)(int)($in['breite'] ?? 0),
-                (string)(int)($in['staerke'] ?? 0), (string)($in['ek_lfm'] ?? ''), (string)($in['gueltig_ab'] ?? ''), 'manuell']);
-            $r = preise_import($line, $uid);
-            if (!$r['importiert']) {
-                out(['error' => 'Nicht gespeichert: ' . ($r['uebersprungen'][0] ?? 'ungültig')], 422);
+            $e = entwurf_holen($uid);
+            if ($a === 'preis_delete') {
+                // Ausführung aus dem Entwurf nehmen (= in der neuen Liste nicht mehr verfügbar)
+                $st = db()->prepare('SELECT * FROM preise WHERE id = ?');
+                $st->execute([(int)($_GET['id'] ?? 0)]);
+                $r = $st->fetch();
+                if ($r) {
+                    db()->prepare('DELETE FROM preise WHERE liste_id = ? AND holz = ? AND profil = ? AND seite = ? AND ausfuehrung = ? AND breite = ? AND staerke = ?')
+                        ->execute([(int)$e['id'], $r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke']]);
+                }
+                audit($uid, 'preis_delete', (string)(int)($_GET['id'] ?? 0));
+                out(['ok' => true, 'entwurf' => (int)$e['nr']]);
             }
-            out($r);
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            $ek = (float)str_replace(',', '.', (string)($in['ek_lfm'] ?? ''));
+            if ($ek <= 0 || !isset(PROFILE[$in['profil'] ?? '']) || !in_array($in['seite'] ?? '', ['3S', '4S'], true)
+                || !in_array($in['ausfuehrung'] ?? '', AUSFUEHRUNGEN, true) || trim((string)($in['holz'] ?? '')) === ''
+                || (int)($in['breite'] ?? 0) <= 0 || (int)($in['staerke'] ?? 0) <= 0) {
+                out(['error' => 'Bitte alle Felder richtig ausfüllen (Preis größer 0).'], 422);
+            }
+            entwurf_preis($e, trim((string)$in['holz']), (string)$in['profil'], (string)$in['seite'], (string)$in['ausfuehrung'], (int)$in['breite'],
+                (int)$in['staerke'], $ek, 'manuell', $uid);
+            audit($uid, 'preis_save', 'Entwurf ' . $e['nr']);
+            out(['ok' => true, 'entwurf' => (int)$e['nr']]);
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid));
         default:
