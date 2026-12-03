@@ -153,7 +153,14 @@ try {
             }
             out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
         case 'upload':
-            out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid));
+            out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid, (string)($_POST['art'] ?? '')));
+        case 'datei_art':
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            if (!in_array($in['art'] ?? '', DATEI_ARTEN, true)) {
+                out(['error' => 'Ungültige Art.'], 422);
+            }
+            db()->prepare('UPDATE dateien SET art = ? WHERE id = ? AND deleted_at IS NULL')->execute([$in['art'], (int)($in['id'] ?? 0)]);
+            out(['ok' => true]);
         default:
             out(['error' => 'Unbekannte Aktion.'], 404);
     }

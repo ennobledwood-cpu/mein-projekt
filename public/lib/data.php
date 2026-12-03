@@ -9,7 +9,11 @@ const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const ALLOWED_MIME = [
     'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
     'image/heic' => 'heic', 'image/heif' => 'heif', 'application/pdf' => 'pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx', 'application/msword' => 'doc',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx', 'application/vnd.ms-excel' => 'xls',
+    'image/vnd.dwg' => 'dwg', 'application/acad' => 'dwg', 'application/x-dwg' => 'dwg', 'image/x-dwg' => 'dwg',
 ];
+const DATEI_ARTEN = ['Bild', 'Plan', 'Unterlage', 'Sonstiges'];
 const BACKUP_KEEP = 30;
 // Kontaktrollen laut Pflichtenheft CRM-01 (leer = noch nicht zugeordnet)
 // Vertriebsstufen laut Pflichtenheft SAL-02
@@ -94,6 +98,7 @@ function schema(): array
             'kunde' => ['kunde_id', 'o', false, 'kunden'], 'projekt' => ['projekt_id', 'o', false, 'projekte'], 'notiz' => ['notiz', 's', false, 3000],
             'thema' => ['thema', 'e', false, AUFGABEN_THEMEN], 'abteilung' => ['abteilung', 's', false, 60],
             'kname' => ['kontakt_name', 's', false, 200], 'ktel' => ['kontakt_tel', 's', false, 60],
+            'prio' => ['prio', 'e', false, ['', '1', '2', '3']],
         ],
         'verlauf' => [
             'firma' => ['firma_id', 'g', true, null],
@@ -180,6 +185,10 @@ function ensure_schema(): void
         migrate_v19($pdo);
         $v = 19;
     }
+    if ($v === 19) {
+        migrate_v20($pdo);
+        $v = 20;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -220,6 +229,25 @@ function ensure_schema(): void
     migrate_v17($pdo);
     migrate_v18($pdo);
     migrate_v19($pdo);
+    migrate_v20($pdo);
+}
+
+/** v20: Priorität und Erledigt-Zeitpunkt an Aufgaben, Art (Bild/Plan/Unterlage/Sonstiges) an Dateien */
+function migrate_v20(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $add = function (string $t, string $c, string $def) use ($pdo) {
+        if (!in_array($c, array_column($pdo->query("PRAGMA table_info($t)")->fetchAll(), 'name'), true)) {
+            $pdo->exec("ALTER TABLE $t ADD COLUMN $c $def");
+        }
+    };
+    $add('aufgaben', 'prio', "TEXT NOT NULL DEFAULT '2'");
+    $add('aufgaben', 'erledigt_am', 'TEXT');
+    $add('dateien', 'art', "TEXT NOT NULL DEFAULT ''");
+    $pdo->exec("UPDATE aufgaben SET erledigt_am = COALESCE(updated_at, created_at) WHERE erledigt = 1 AND erledigt_am IS NULL");
+    $pdo->exec("UPDATE dateien SET art = CASE WHEN mime LIKE 'image/%' THEN 'Bild' ELSE 'Unterlage' END WHERE art = ''");
+    $pdo->exec('PRAGMA user_version = 20');
+    $pdo->commit();
 }
 
 const TITEL_VORNE = ['Ing.', 'DI', 'Dipl.-Ing.', 'DI(FH)', 'Mag.', 'Mag.a', 'Dr.', 'DDr.', 'Prof.', 'Arch.', 'Bmstr.', 'BM', 'Dkfm.'];
@@ -727,6 +755,7 @@ function load_all(bool $gf = false): array
         'kunde' => (int)($r['kunde_id'] ?? 0), 'projekt' => (int)($r['projekt_id'] ?? 0), 'notiz' => $r['notiz'] ?? '',
         'thema' => $r['thema'] ?? '', 'abteilung' => $r['abteilung'] ?? '',
         'kname' => $r['kontakt_name'] ?? '', 'ktel' => $r['kontakt_tel'] ?? '',
+        'prio' => (int)(($r['prio'] ?? '') ?: 2), 'am' => $r['created_at'] ?? null, 'erledigt_am' => $r['erledigt_am'] ?? null,
     ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
     $out['verlauf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
@@ -736,8 +765,8 @@ function load_all(bool $gf = false): array
         'wer' => $r['name'], 'am' => $r['created_at']], $q('SELECT * FROM aenderungen ORDER BY id DESC LIMIT 3000'));
     $out['dateien'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'entity' => $r['entity'], 'entity_id' => (int)$r['entity_id'], 'name' => $r['name'],
-        'mime' => $r['mime'], 'size' => (int)$r['size'],
-    ], $q('SELECT * FROM dateien WHERE deleted_at IS NULL ORDER BY id'));
+        'mime' => $r['mime'], 'size' => (int)$r['size'], 'art' => $r['art'] ?? '', 'am' => $r['created_at'] ?? null, 'von' => $r['von'] ?? '',
+    ], $q('SELECT d.*, u.name AS von FROM dateien d LEFT JOIN users u ON u.id = d.created_by WHERE d.deleted_at IS NULL ORDER BY d.id'));
     return $out;
 }
 
@@ -952,6 +981,9 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             $set = implode(', ', array_map(fn($c) => "$c = ?", array_keys($row)));
             $pdo->prepare("UPDATE $table SET $set, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
                 ->execute([...array_values($row), $uid, $id]);
+            if ($table === 'aufgaben') {
+                $pdo->prepare("UPDATE aufgaben SET erledigt_am = CASE WHEN erledigt = 1 THEN COALESCE(erledigt_am, datetime('now')) ELSE NULL END WHERE id = ?")->execute([$id]);
+            }
             if ($table === 'deals' && $alt && $row['stage'] === 'Verloren' && $alt['stage'] !== 'Verloren') {
                 gf_info_verloren($pdo, $row, $id, $uid);
             }
@@ -1049,8 +1081,9 @@ function upload_dir(): string
     return $dir;
 }
 
-function store_upload(string $entity, int $entityId, array $file, int $uid): array
+function store_upload(string $entity, int $entityId, array $file, int $uid, string $art = ''): array
 {
+    $art = in_array($art, DATEI_ARTEN, true) ? $art : '';
     if (!isset(schema()[$entity])) {
         throw new InputError('Unbekannte Zuordnung.');
     }
@@ -1075,11 +1108,15 @@ function store_upload(string $entity, int $entityId, array $file, int $uid): arr
     }
     @chmod(upload_dir() . '/' . $stored, 0600);
     $name = mb_substr(preg_replace('/[^\p{L}\p{N} ._()-]/u', '_', basename((string)$file['name'])) ?: 'datei', 0, 150);
-    db()->prepare('INSERT INTO dateien (entity, entity_id, name, mime, size, stored, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$entity, $entityId, $name, $mime, (int)$file['size'], $stored, $uid]);
+    if ($art === '') {
+        $art = str_starts_with($mime, 'image/') && !str_contains($mime, 'dwg') ? 'Bild' : (str_contains($mime, 'dwg') ? 'Plan' : 'Unterlage');
+    }
+    db()->prepare('INSERT INTO dateien (entity, entity_id, name, mime, size, stored, created_by, art) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$entity, $entityId, $name, $mime, (int)$file['size'], $stored, $uid, $art]);
     $id = (int)db()->lastInsertId();
     audit($uid, 'upload', "$entity:$entityId:$id");
-    return ['id' => $id, 'entity' => $entity, 'entity_id' => $entityId, 'name' => $name, 'mime' => $mime, 'size' => (int)$file['size']];
+    return ['id' => $id, 'entity' => $entity, 'entity_id' => $entityId, 'name' => $name, 'mime' => $mime, 'size' => (int)$file['size'], 'art' => $art,
+        'am' => gmdate('Y-m-d H:i:s'), 'von' => user_name(db(), $uid)];
 }
 
 function send_file(int $id): never

@@ -51,6 +51,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .col h3{font-size:15px;margin:2px 4px 10px;display:flex;justify-content:space-between}.col.over{outline:2px dashed var(--pink)}
 .deal{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:grab}
 .deal b{display:block}.deal small{color:var(--mut)}
+.flist{display:grid;gap:8px}.fitem{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px}.fitem img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}.fic{width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:26px;background:var(--bg);border-radius:8px;flex:none;text-decoration:none}
 .kplist{display:grid;gap:6px;margin-top:6px}.kpitem{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font:inherit;color:var(--ink)}.kpitem:hover{border-color:var(--sky)}
 .kpsel{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff7f9}.kpsel.ok{background:#f2fbf6}.kpnew{padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .locked{background:#eef1f5!important;color:var(--mut)!important}.lockbtn{position:absolute;top:-2px;right:0;border:0;background:none;cursor:pointer;font-size:13px;padding:0 4px;min-height:0;line-height:1;width:auto}
@@ -319,12 +320,12 @@ auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfo
 
 muster(){return head("Musterversand","Welche Muster an wen gehen",'<button class="btn p" data-new="muster">+ Musteranfrage</button>')+`<div class="card"><table class="stack"><thead><tr><th>Kunde</th><th>Bauvorhaben</th><th>Muster</th><th>Angefragt</th><th>Status</th><th></th></tr></thead><tbody>${V.muster.map(m=>`<tr><td><b>${esc(kn(m.kunde))}</b></td><td>${m.projekt&&projekt(m.projekt)?esc(projekt(m.projekt).name):"–"}</td><td>${esc(m.artikel)}${m.adresse?`<div class="note" style="white-space:pre-line">${esc(m.adresse)}</div>`:""}</td><td>${fdate(m.datum)}</td><td><span class="tag ${m.status=="Versendet"?"ok":"pink"}">${esc(m.status)}</span></td><td>${m.status=="Offen"?`<button class="btn s" data-ship="${m.id}">Als versendet markieren</button>`:""}</td></tr>`).join("")}</tbody></table></div>`},
 
-aufgaben(){const aw=ansichtWer();const mine=filt&&isAbt(filt)?filt:aw=="*"?"":aw;const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine||a.abteilung==mine)&&(!fthema||a.thema==fthema)).sort((a,b)=>a.done-b.done||(a.bis||"").localeCompare(b.bis||""));
+aufgaben(){const aw=ansichtWer();const mine=filt&&isAbt(filt)?filt:aw=="*"?"":aw;const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine||a.abteilung==mine)&&(!fthema||a.thema==fthema)).sort((a,b)=>a.done-b.done||prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const n=k=>V.aufgaben.filter(a=>(a.kat||"job")==k&&!a.done).length;const t=today();
  return head("Aufgaben",atab=="job"?"Jobaufgaben für Mitarbeiter und Abteilungen – mit Kunde, Bauvorhaben oder Chance verknüpft":"Interne To-dos: Büro, Organisation – nichts mit Kunden",`<button class="btn p" data-gonew>+ ${atab=="job"?"Neue Aufgabe":"Neues To-do"}</button>`)+
  `<div class="tools"><button class="btn ${atab=="job"?"p":""}" data-atab="job">Jobaufgaben (${n("job")})</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">Interne To-dos (${n("intern")})</button></div>
  <div class="tools"><select id="filt" style="max-width:260px"><option value="*">Alle Aufgaben – ganzes Team</option>${werOpts(mine)}</select>${atab=="job"?`<select id="fthema" style="max-width:240px"><option value="">Alle Themen</option>${THEMEN.map(([t,i])=>`<option value="${t}" ${t==fthema?"selected":""}>${i} ${t}</option>`).join("")}</select>`:""}</div>
- <div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}<b>${esc(a.t)}</b>${a.von&&a.von!=a.wer?` <span class="note">· von ${esc(a.von)}</span>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">🏢 ${esc(a.wer)}</span>`:esc(a.wer||"wer Zeit hat")} · <span ${!a.done&&a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)}</span></span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>
+ <div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${prioTagA(a)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}<b>${esc(a.t)}</b>${a.von&&a.von!=a.wer?` <span class="note">· von ${esc(a.von)}</span>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">🏢 ${esc(a.wer)}</span>`:esc(a.wer||"wer Zeit hat")} · <span ${!a.done&&a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)}</span></span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>
  <div class="card" id="newtask"><h2>${atab=="job"?"Neue Jobaufgabe anlegen":"Neues internes To-do"}</h2><form id="taskform" onsubmit="return false">${taskFormHtml(atab)}<div class="act" style="justify-content:flex-start"><button class="btn p" id="tasksave">${atab=="job"?"Aufgabe anlegen":"To-do anlegen"}</button></div></form></div>`},
 
 team(){return head("Team","Rollen im System – später mit Logins und Rechten")+`<div class="team">${TEAM.map(([n,r])=>`<div class="card person"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div><b>${esc(n)}</b><div class="note">${esc(r)}</div><div class="note">${V.aufgaben.filter(a=>a.wer==n&&!a.done).length} offene Aufgaben</div></div></div>`).join("")}</div>`}
@@ -496,14 +497,14 @@ R.auswertung=function(){const src=awAlle?D.deals:V.deals;const lost=src.filter(d
 R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName():w;const t=today();const in7=addDays(t,7);
  const offen=V.aufgaben.filter(a=>!a.done);
  const abt=alle?ABTEILUNGEN.map(([a])=>a):abtVon(me);const fuerMich=a=>alle||a.wer==me||abt.includes(a.wer);
- const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a));
+ const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a)).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const abtEin=job.filter(a=>isAbt(a.wer)&&a.typ!="Info");const ueb=job.filter(a=>a.typ=="Übergabe"&&!isAbt(a.wer));const rest=job.filter(a=>a.typ!="Übergabe"&&!isAbt(a.wer));
  const ueber=rest.filter(a=>a.bis&&a.bis<t),heute=rest.filter(a=>a.bis==t),bald=rest.filter(a=>a.bis>t&&a.bis<=in7);
  const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&(alle||d.betreuer==me));const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>(prioTage(a)!=null?0:1)-(prioTage(b)!=null?0:1)||a.next_date.localeCompare(b.next_date));
  const entsch=deals.filter(entschFaellig);const prio=deals.filter(d=>prioTage(d)!=null&&!(d.next_date&&d.next_date<=t)).sort((a,b)=>prioTage(a)-prioTage(b));
  const deleg=offen.filter(a=>a.typ=="Delegiert"&&(alle||a.von==me));
- const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
- const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${themaTag(a.thema)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
+ const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
+ const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${prioTagA(a)}${themaTag(a.thema)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
  const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list">${arr.map(a=>tl(a)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
  const hint=SERVER&&!mePerson()&&!ANSICHT?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
  return head("Mein Arbeitsplatz",alle?"Alle offenen Aufgaben des Teams":me==meName()?`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`:`Ansicht von ${esc(me)}`,ansichtSel())+hint+(istGF()&&(alle||me==meName())?gfCard():"")+
@@ -566,6 +567,7 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
   ${p.notiz?`<p style="white-space:pre-wrap;margin-top:10px">${esc(p.notiz)}</p>`:""}
   ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
  <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
+ <div class="card"><h2>Aufgabenverlauf</h2><div id="mtverl"></div></div>
  <div class="card"><h2>Beteiligte & Anfragen (${ds.length})</h2>${ds.length?`<table class="stack"><thead><tr><th>Wer</th><th>Rolle</th><th>Kontakt</th><th>Anfrage</th><th>Stand</th><th>Fachberater</th><th></th></tr></thead><tbody>${ds.map(d=>{const k=kunde(d.kunde)||{};return `<tr class="c" data-edit="deal" data-id="${d.id}"><td><b>${esc(kn(d.kunde))}</b>${k.kontakt?`<div class="note">${esc(k.kontakt)}</div>`:""}</td><td>${esc(k.rolle||"")}</td><td class="note">${esc([k.tel,k.mail].filter(Boolean).join(" · "))}</td><td>${fdate((d.created||"").slice(0,10))}${empfName(d)?`<div class="note">★ über ${esc(empfName(d))}</div>`:""}</td><td><span class="tag">${esc(d.stage)}</span></td><td>${esc((d.betreuer||"").split(" ")[0])}</td><td><button type="button" class="btn s" data-quickcall="${d.id}">📞</button></td></tr>`}).join("")}</tbody></table>`:'<p class="empty">Noch keine Anfragen.</p>'}</div>
  <div class="grid2"><div class="card"><h2>Muster (${ms.length})</h2>${ms.length?`<ul class="list">${ms.map(m=>`<li><span>${esc(m.artikel)}<div class="note">an ${esc(kn(m.kunde))}</div></span><span class="who">${esc(m.status)} · ${fdate(m.datum)}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Muster.</p>'}</div>
  <div class="card"><h2>Angebote (${os.length})</h2>${os.length?`<ul class="list">${os.map(o=>`<li class="c" data-oopen="${o.id}" style="cursor:pointer"><span><b>${esc(o.nr)}</b> · ${esc(kn(o.kunde))}</span><span class="who">${esc(o.status)} · ${eur(posSum(o,"haupt"))}</span></li>`).join("")}</ul>`:'<p class="empty">Noch keine Angebote.</p>'}</div></div>
@@ -1017,7 +1019,7 @@ function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["fi
  if(v=="angebot"&&OFFER){const ok=document.getElementById("okp");const ed=oEditable(OFFER);
   if(ok)kpWire(ok,{name:"okunde",label:"Kunde",fix:!ed,proj:'[data-o="projekt"]',onPick:id=>{if(OFFER.kunde==id)return;OFFER.kunde=id;if(!OFFER.id){const n=newOffer(id);OFFER.gruppe=n.gruppe}oAuto();render()}})}
  if(v=="aufgaben"){const tf=document.getElementById("taskform");if(tf){taskFormWire(tf);document.getElementById("tasksave").onclick=async()=>{if(!tf.reportValidity())return;await taskFormSave(tf,atab)}}}
- if(v=="mappe"&&MAPPE){const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el)}
+ if(v=="mappe"&&MAPPE){const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el);aufgVerlauf(document.getElementById("mtverl"),"p"+MAPPE,a=>a.projekt==MAPPE)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 
 /* ---- Gesprächsverlauf & Ergebnis nach dem Anruf ---- */
@@ -1098,11 +1100,12 @@ const zuweisHtml=a=>isAbt(a.wer)&&!a.done?`<div class="tools" style="margin:6px 
 async function zuweisen(id,an){const a=D.aufgaben.find(x=>x.id==id);if(!a||!an)return;
  try{await saveRec("aufgaben",{...a,abteilung:a.wer,wer:an});if(!SERVER)save();await reload();render();toast("Zugewiesen an "+an)}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}}
 /** Verknüpfungen einer Aufgabe: Kunde, Bauvorhaben, Verkaufschance */
-function taskLinks(a){const l=[];
- if(a.kunde&&kunde(a.kunde)){l.push(`<a class="note" href="#" data-kontakt="${a.kunde}">👤 ${esc(kn(a.kunde))}</a>`);if(kunde(a.kunde).tel)l.push(`<a class="note" href="tel:${esc(kunde(a.kunde).tel)}">📞 ${esc(kunde(a.kunde).tel)}</a>`)}
+function taskLinks(a,o){o=o||{};const l=[];
+ if(o.ohneKunde){}else if(a.kunde&&kunde(a.kunde)){l.push(`<a class="note" href="#" data-kontakt="${a.kunde}">👤 ${esc(kn(a.kunde))}</a>`);if(kunde(a.kunde).tel)l.push(`<a class="note" href="tel:${esc(kunde(a.kunde).tel)}">📞 ${esc(kunde(a.kunde).tel)}</a>`)}
  else if(a.kname){l.push(`<span class="note">👤 ${esc(a.kname)} <i>(noch kein Kontakt)</i></span>`);if(a.ktel)l.push(`<a class="note" href="tel:${esc(a.ktel)}">📞 ${esc(a.ktel)}</a>`);l.push(`<a class="note" href="#" data-kanl="${a.id}">+ Kontakt anlegen</a>`)}
- if(a.projekt&&projekt(a.projekt))l.push(`<a class="note" href="#" data-proj="${a.projekt}">🏠 ${esc(projekt(a.projekt).name)}</a>`);
- if(a.deal&&D.deals.some(d=>d.id==a.deal))l.push(`<a class="note" href="#" data-edit="deal" data-id="${a.deal}">💼 Chance öffnen</a>`);
+ if(a.projekt&&projekt(a.projekt)&&!o.ohneProjekt)l.push(`<a class="note" href="#" data-proj="${a.projekt}">🏠 ${esc(projekt(a.projekt).name)}</a>`);
+ if(a.deal&&D.deals.some(d=>d.id==a.deal))l.push(`<a class="note" href="#" data-edit="deal" data-id="${a.deal}">💼 Anfrage öffnen</a>`);
+ for(const x of D.dateien.filter(x=>x.entity=="aufgaben"&&x.entity_id==a.id))l.push(`<a class="note" href="api.php?a=file&id=${x.id}" target="_blank" rel="noopener">${ART_ICON[x.art]||"📎"} ${esc(x.name)}</a>`);
  return (a.abteilung&&!isAbt(a.wer)?`<div class="note">über Abteilung ${esc(a.abteilung)}</div>`:"")+(a.notiz?`<div class="note">${esc(a.notiz)}</div>`:"")+(l.length?`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:2px">${l.join("")}</div>`:"")}
 /** Formular „Aufgabe anlegen“ – für mehrere Mitarbeiter/Abteilungen auf einmal, mit Kunde/Bauvorhaben */
 /* ---- Kontaktsuche (Kontakt zuerst): Vorschläge beim Tippen, sonst anlegen oder nur vormerken ---- */
@@ -1171,23 +1174,45 @@ function kpWire(root,c){c=c||{};const n=c.name||"tkunde";const box=root&&root.qu
  root._kpPick=pick;box._pick=pick;draw()}
 async function kontaktAnlegen(o){const id=await saveRec("kunden",{firma:o.firma,kontakt:o.kontakt||"",rolle:o.rolle||"",tel:o.tel||"",mail:o.mail||"",adresse:o.adresse||"",ort:o.ort||"",plz:o.plz||"",land:o.land||"AT",sprache:o.sprache||"DE",ist_firma:!!o.ist_firma});
  await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:meName(),newsletter:false,notiz:""});if(SERVER)await reload();else save();scope();return id}
+const PRIOS=[[1,"dringend"],[2,"normal"],[3,"wenn Zeit ist"]];
+const prioTagA=a=>(a.prio||2)==1?'<span class="tag pink">1 · dringend</span> ':(a.prio||2)==3?'<span class="tag">3 · wenn Zeit</span> ':"";
+const prioSort=(a,b)=>(a.prio||2)-(b.prio||2);
+const ARTEN=["Bild","Plan","Unterlage","Sonstiges"],ART_ICON={Bild:"🖼",Plan:"📐",Unterlage:"📄",Sonstiges:"📎"};
+const artVon=file=>/^image\//.test(file.type)?"Bild":/\.dwg$/i.test(file.name)?"Plan":"Unterlage";
+const fdt=x=>{if(!x)return "";const d=new Date(x.replace(" ","T")+(/[zZ+]/.test(x.slice(10))?"":"Z"));return isNaN(d)?x:d.toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})};
+async function hochladen(ent,id,file,art){if(file.size>15*1024*1024){toast("⚠ "+file.name+" ist größer als 15 MB");return}const fd=new FormData();fd.append("entity",ent);fd.append("entity_id",id);fd.append("art",art||"");fd.append("file",file);
+ D.dateien.push(await api("upload",fd,true))}
 function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
  return `<div class="f">${kat=="intern"?"":`<div class="w"><div class="note" style="margin-bottom:6px">Thema</div><input type="hidden" name="thema"><div class="tools" style="margin:0" data-thema>${THEMEN.map(([t,i])=>`<button type="button" class="btn s" data-th="${t}">${i} ${t}</button>`).join("")}</div></div>${kpHtml({name:"tkunde",merk:true})}`}<label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
  <div class="w"><div class="note" style="margin-bottom:6px">Für wen? (mehrere möglich)</div><div class="tools" style="margin:0" data-wer>${kat=="intern"?`<button type="button" class="btn s" data-p="">Wer Zeit hat</button>`:""}${ppl.map(n=>`<button type="button" class="btn s ${n==me?"p":""}" data-p="${esc(n)}">${esc(n.split(" ")[0])}</button>`).join("")}</div>
  <div class="tools" style="margin:6px 0 0" data-wer>${ABTEILUNGEN.map(([a])=>`<button type="button" class="btn s" data-p="${a}">🏢 ${a}</button>`).join("")}</div></div>
  <label>Bis<input name="bis" type="date" value="${kat=="intern"?addDays(today(),3):today()}"></label>
- ${kat=="intern"?"":`<label>Bauvorhaben<select name="tprojekt">${projOpts(0)}</select></label><label>Verkaufschance<select name="tdeal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label>`}
- <label class="w">Notiz<textarea name="tnotiz" rows="2" placeholder="optional"></textarea></label></div>`}
+ ${kat=="intern"?"":`<label class="w">Bauvorhaben<select name="tprojekt">${projOpts(0)}</select></label><input type="hidden" name="tdeal" value="0"><div class="w" data-anfr></div>`}
+ <div class="w"><div class="note" style="margin-bottom:4px">Priorität</div><input type="hidden" name="prio" value="2"><div class="tools" style="margin:0" data-prio>${PRIOS.map(([n,l])=>`<button type="button" class="btn s ${n==2?"p":""}" data-pz="${n}">${n} · ${l}</button>`).join("")}</div></div>
+ <label class="w">Notiz<textarea name="tnotiz" rows="2" placeholder="optional"></textarea></label>
+ ${kat=="intern"?"":`<div class="w"><label class="btn s" style="display:inline-flex;align-items:center;cursor:pointer">📎 Foto / Plan / Unterlage anhängen<input type="file" data-tfile multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.dwg" hidden></label><div data-tfl></div></div>`}</div>`}
 function taskFormWire(f){f.querySelectorAll("[data-wer] [data-p]").forEach(b=>b.onclick=()=>b.classList.toggle("p"));
  f.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{const on=f.elements.thema.value==b.dataset.th;f.elements.thema.value=on?"":b.dataset.th;
   f.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("p",!on&&x==b));if(!on&&!val(f,"t"))f.elements.t.value=b.dataset.th+(b.dataset.th=="Rückruf"?" – ":": ");f.elements.t.focus()});
- kpWire(f,{name:"tkunde",merk:true,proj:'[name="tprojekt"]',deal:'[name="tdeal"]'});const sel=f.elements.tdeal;if(sel)sel.onchange=()=>{const d=D.deals.find(x=>x.id==+sel.value);if(d){if(d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt;if(!+f.elements.tkunde.value&&!f.elements.kname.value&&f._kpPick)f._kpPick(d.kunde)}}}
+ const anfr=f.querySelector("[data-anfr]");
+ const anfrage=()=>{if(!anfr)return;const k=+f.elements.tkunde.value,p=+f.elements.tprojekt.value;const ds=k?V.deals.filter(d=>d.kunde==k&&(AKTIV.includes(d.stage)||d.stage=="Verschoben")&&(!p||d.projekt==p)):[];
+  if(!ds.some(d=>d.id==+f.elements.tdeal.value))f.elements.tdeal.value=ds.length==1?ds[0].id:0;
+  anfr.innerHTML=ds.length==1?`<div class="note">💼 Wird mit der Anfrage <b>${esc(ds[0].titel)}</b> (${esc(ds[0].stage)}) verknüpft.</div>`:ds.length>1?`<label>Zu welcher Anfrage?<select data-anfsel><option value="0">– keine bestimmte –</option>${ds.map(d=>`<option value="${d.id}" ${d.id==+f.elements.tdeal.value?"selected":""}>${esc(d.titel)} · ${esc(d.stage)}${d.projekt&&projekt(d.projekt)?" · "+esc(projekt(d.projekt).name):""}</option>`).join("")}</select></label>`:"";
+  const sl=anfr.querySelector("[data-anfsel]");if(sl)sl.onchange=()=>{f.elements.tdeal.value=sl.value;const d=D.deals.find(x=>x.id==+sl.value);if(d&&d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt}};
+ kpWire(f,{name:"tkunde",merk:true,proj:'[name="tprojekt"]',deal:'[name="tdeal"]',onPick:anfrage});if(f.elements.tprojekt)f.elements.tprojekt.addEventListener("change",anfrage);anfrage();
+ f.querySelectorAll("[data-prio] [data-pz]").forEach(b=>b.onclick=()=>{f.elements.prio.value=b.dataset.pz;f.querySelectorAll("[data-prio] [data-pz]").forEach(x=>x.classList.toggle("p",x==b))});
+ f._files=[];const fi=f.querySelector("[data-tfile]"),fl=f.querySelector("[data-tfl]");
+ const drawF=()=>{fl.innerHTML=f._files.map((x,i)=>`<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${ART_ICON[x.art]} ${esc(x.file.name)}</span><select data-fart="${i}" style="width:130px">${ARTEN.map(a=>`<option ${a==x.art?"selected":""}>${a}</option>`).join("")}</select><button type="button" class="btn s" data-fx="${i}">✕</button></div>`).join("");
+  fl.querySelectorAll("[data-fart]").forEach(e=>e.onchange=()=>f._files[+e.dataset.fart].art=e.value);fl.querySelectorAll("[data-fx]").forEach(e=>e.onclick=()=>{f._files.splice(+e.dataset.fx,1);drawF()})};
+ if(fi){if(!SERVER)fi.closest("div").innerHTML='<p class="note">Dateien gibt es in der Online-Version mit Anmeldung.</p>';else fi.onchange=()=>{for(const file of fi.files)f._files.push({file,art:artVon(file)});fi.value="";drawF()}}}
 async function taskFormSave(f,kat){const wer=[...f.querySelectorAll("[data-wer] [data-p].p")].map(b=>b.dataset.p);
  if(!wer.length){toast("⚠ Bitte mindestens eine Person oder Abteilung wählen");return false}
  const k=f.elements.tkunde&&+f.elements.tkunde.value?kunde(+f.elements.tkunde.value):null;
  const kq=f.querySelector("[data-kpq]");if(!k&&kq&&kq.value.trim()&&!f.elements.kname.value){toast("⚠ Kontakt „"+kq.value.trim()+"“ bitte aus den Vorschlägen wählen, anlegen oder vormerken");return false}
- const base={thema:f.elements.thema?f.elements.thema.value:"",abteilung:"",t:val(f,"t"),bis:f.elements.bis.value||today(),done:false,kat,von:meName(),notiz:val(f,"tnotiz"),kunde:k?k.id:0,kname:f.elements.kname?f.elements.kname.value:"",ktel:f.elements.ktel?f.elements.ktel.value:"",projekt:f.elements.tprojekt?+f.elements.tprojekt.value||0:0,deal:f.elements.tdeal?+f.elements.tdeal.value||0:0,firma:FIRMA};
- try{for(const w of wer)await saveRec("aufgaben",{...base,wer:w,abteilung:isAbt(w)?w:"",von:w==meName()?"":meName()});if(!SERVER)save();await reload();render();
+ const base={thema:f.elements.thema?f.elements.thema.value:"",abteilung:"",t:val(f,"t"),bis:f.elements.bis.value||today(),done:false,kat,von:meName(),notiz:val(f,"tnotiz"),kunde:k?k.id:0,kname:f.elements.kname?f.elements.kname.value:"",ktel:f.elements.ktel?f.elements.ktel.value:"",prio:f.elements.prio?f.elements.prio.value:"2",projekt:f.elements.tprojekt?+f.elements.tprojekt.value||0:0,deal:f.elements.tdeal?+f.elements.tdeal.value||0:0,firma:FIRMA};
+ try{const ids=[];for(const w of wer)ids.push(await saveRec("aufgaben",{...base,wer:w,abteilung:isAbt(w)?w:"",von:w==meName()?"":meName()}));
+  if(f._files&&f._files.length&&SERVER){toast("Lade "+f._files.length+" Datei(en) hoch …");for(const id of ids)for(const x of f._files)await hochladen("aufgaben",id,x.file,x.art);f._files=[]}
+  if(!SERVER)save();await reload();render();
   toast((kat=="intern"?"To-do":"Aufgabe")+" angelegt"+(wer.length>1?" für "+wer.length+" Empfänger":""));return true}
  catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render();return false}}
 const byRole=r=>Object.keys(S.team).filter(n=>rolesOf(n).includes(r));
@@ -1265,7 +1290,7 @@ kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ
  <label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="newsletter" style="width:22px;min-height:22px" ${x.newsletter?"checked":""}> Newsletter-Einwilligung für diese Firma liegt vor${x.newsletter_at?` <span class="note">(seit ${fdate(x.newsletter_at.slice(0,10))})</span>`:""}</label>
  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
  ${others.length?`<p class="note">Auch Kunde bei: ${others.map(esc).join(", ")}</p>`:""}
- ${rel?'<div id="files"></div>':'<p class="note">Fotos und Dateien kannst du nach dem ersten Speichern hinzufügen.</p>'}
+ ${rel?'<div id="files"></div><div class="note" style="margin:14px 0 6px">Aufgabenverlauf</div><div id="tverl"></div>':'<p class="note">Fotos und Dateien kannst du nach dem ersten Speichern hinzufügen.</p>'}
  <div class="act">${rel?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Aus dieser Firma entfernen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
   if(del){destroy("kf",rel.id,"Kunde aus dieser Firma entfernt");return}
   const m=kontaktLesen(f);
@@ -1276,7 +1301,7 @@ kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ
    if(!rel&&V.kf.some(z=>z.kunde==id)){toast("⚠ Dieser Kontakt ist hier bereits Kunde");await reload();render();return}
    await saveRec("kf",rel?{...rel,...r,kunde:id}:{...r,kunde:id,firma:FIRMA});
    if(!SERVER)save();await reload();render();toast("Kunde gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- kontaktWire(dlg.querySelector("form"));if(!rel)dupWatch();if(rel)filesBlock("kunden",rel.kunde)},
+ kontaktWire(dlg.querySelector("form"));if(!rel)dupWatch();if(rel){filesBlock("kunden",rel.kunde);aufgVerlauf(dlg.querySelector("#tverl"),"k"+rel.kunde,a=>a.kunde==rel.kunde)}},
 deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:ME?ME.name:""};
  openDlg(`<h2>${d?"Verkaufschance":"Neue Verkaufschance"}</h2><div class="f">
  <label class="w">Titel<input name="titel" required value="${esc(x.titel)}" placeholder="z. B. Fassade EFH Mondsee"></label>
@@ -1617,19 +1642,47 @@ function dupWatch(){const f=dlg.querySelector("form"),box=dlg.querySelector("#du
 function editKontakt(k){const rs=D.kf.filter(r=>r.kunde==k.id);openDlg(`<h2>Kontakt</h2><div class="f">
  ${kontaktFelder(k)}</div>
  <div class="note" style="margin:14px 0 6px">Kunde bei</div>${rs.map(r=>{const g=S.gesellschaften.find(x=>x.id==r.firma);return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g?g.name:"?")}</b> · ${esc(r.typ)} · ${esc(r.kundennr||"")}</span><span class="note">${r.newsletter?"Newsletter ✓":"kein Newsletter"} · ${esc(r.betreuer||"")}</span></div>`}).join("")||'<p class="note">Noch bei keiner Firma Kunde.</p>'}
+ <div id="files"></div><div class="note" style="margin:14px 0 6px">Aufgabenverlauf</div><div id="tverl"></div>
  <div class="act">${rs.length?"":'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Kontakt löschen</button>'}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
  if(del){destroy("kunden",k.id,"Kontakt gelöscht");return}
- try{await saveRec("kunden",{id:k.id,...kontaktLesen(f)});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});kontaktWire(dlg.querySelector("form"))}
+ try{await saveRec("kunden",{id:k.id,...kontaktLesen(f)});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});kontaktWire(dlg.querySelector("form"));filesBlock("kunden",k.id);aufgVerlauf(dlg.querySelector("#tverl"),"k"+k.id,a=>a.kunde==k.id)}
 /* Fotos & Dateien zu einem Datensatz */
+/* Fotos & Dateien zu einem Datensatz – mit Art, Zeitstempel und Dateien aus verknüpften Aufgaben */
+const FB={};
 function filesBlock(ent,id,el){const box=el||dlg.querySelector("#files");if(!box)return;
  if(!SERVER){box.innerHTML='<p class="note">Fotos und Dateien gibt es in der Online-Version mit Anmeldung.</p>';return}
- const list=D.dateien.filter(f=>f.entity==ent&&f.entity_id==id);
- box.innerHTML=`<div class="note" style="margin:14px 0 6px">Fotos & Dateien</div><div class="thumbs">${list.map(f=>`<div class="th">${f.mime.startsWith("image/")&&!/hei[cf]/.test(f.mime)?`<a href="api.php?a=file&id=${f.id}" target="_blank" rel="noopener"><img src="api.php?a=file&id=${f.id}" alt="${esc(f.name)}" loading="lazy"></a>`:`<a class="doc" href="api.php?a=file&id=${f.id}&dl=1">${esc(f.name)}</a>`}<button type="button" class="btn s" data-fdel="${f.id}" aria-label="Datei löschen">✕</button></div>`).join("")}</div>
- <label class="btn s" style="margin-top:8px;display:inline-flex;align-items:center;cursor:pointer">+ Foto / Datei hochladen<input type="file" accept="image/*,application/pdf" multiple hidden></label>`;
- box.querySelector("input[type=file]").onchange=async e=>{for(const file of e.target.files){if(file.size>15*1024*1024){toast("⚠ "+file.name+" ist größer als 15 MB");continue}
-  const fd=new FormData();fd.append("entity",ent);fd.append("entity_id",id);fd.append("file",file);toast("Lade "+file.name+" hoch …");
-  try{D.dateien.push(await api("upload",fd,true));toast("Hochgeladen ✓")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}}filesBlock(ent,id,el)};
- box.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=async()=>{try{await api("delete&t=dateien&id="+b.dataset.fdel,{});D.dateien=D.dateien.filter(f=>f.id!=b.dataset.fdel);filesBlock(ent,id,el);toast("Datei gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}
+ const key=ent+id,st=FB[key]=FB[key]||{art:"",von:"",bis:""};
+ const taskIds=new Set(ent=="projekte"?D.aufgaben.filter(a=>a.projekt==id).map(a=>a.id):ent=="kunden"?D.aufgaben.filter(a=>a.kunde==id).map(a=>a.id):[]);
+ const alle=D.dateien.filter(f=>(f.entity==ent&&f.entity_id==id)||(f.entity=="aufgaben"&&taskIds.has(f.entity_id)));
+ const list=alle.filter(f=>(!st.art||f.art==st.art)&&(!st.von||(f.am||"").slice(0,10)>=st.von)&&(!st.bis||(f.am||"").slice(0,10)<=st.bis)).sort((a,b)=>(b.am||"").localeCompare(a.am||""));
+ const tname=f=>{const a=D.aufgaben.find(x=>x.id==f.entity_id);return a?a.t:""};
+ box.innerHTML=`<div class="note" style="margin:14px 0 6px">Fotos & Dateien (${alle.length})</div>
+ ${alle.length>3?`<div class="tools" style="margin:0 0 8px;gap:6px"><select data-fba style="width:auto"><option value="">Alle Arten</option>${ARTEN.map(a=>`<option ${a==st.art?"selected":""}>${a}</option>`).join("")}</select><label class="note">von <input type="date" data-fbv value="${st.von}" style="width:auto"></label><label class="note">bis <input type="date" data-fbb value="${st.bis}" style="width:auto"></label></div>`:""}
+ <div class="flist">${list.map(f=>`<div class="fitem">${f.mime.startsWith("image/")&&!/hei[cf]/.test(f.mime)?`<a href="api.php?a=file&id=${f.id}" target="_blank" rel="noopener"><img src="api.php?a=file&id=${f.id}" alt="${esc(f.name)}" loading="lazy"></a>`:`<a class="fic" href="api.php?a=file&id=${f.id}&dl=1">${ART_ICON[f.art]||"📎"}</a>`}
+  <div style="flex:1;min-width:0"><a href="api.php?a=file&id=${f.id}${f.mime.startsWith("image/")?"":"&dl=1"}" target="_blank" rel="noopener" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</a>
+  <div class="note">${f.entity=="aufgaben"?`${ART_ICON[f.art]||""} ${esc(f.art||"")}`:`<select data-fart="${f.id}" style="width:auto;min-height:0;padding:2px 6px;font-size:13px">${ARTEN.map(a=>`<option ${a==f.art?"selected":""}>${a}</option>`).join("")}</select>`} · ${fdt(f.am)}${f.von?" · "+esc(f.von.split(" ")[0]):""}</div>
+  ${f.entity=="aufgaben"?`<div class="note">aus Aufgabe: ${esc(tname(f))}</div>`:""}</div>
+  ${f.entity==ent?`<button type="button" class="btn s" data-fdel="${f.id}" aria-label="Datei löschen">✕</button>`:""}</div>`).join("")||'<p class="note">Keine Dateien'+(st.art||st.von||st.bis?" für diesen Filter":"")+".</p>"}</div>
+ <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><select data-fnart style="width:auto"><option value="">Art automatisch</option>${ARTEN.map(a=>`<option>${a}</option>`).join("")}</select>
+ <label class="btn s" style="display:inline-flex;align-items:center;cursor:pointer">+ Foto / Plan / Unterlage hochladen<input type="file" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.dwg" multiple hidden></label></div>`;
+ const re=()=>filesBlock(ent,id,el);
+ box.querySelector("input[type=file]").onchange=async e=>{const art=box.querySelector("[data-fnart]").value;for(const file of e.target.files){toast("Lade "+file.name+" hoch …");
+  try{await hochladen(ent,id,file,art||artVon(file));toast("Hochgeladen ✓")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}}re()};
+ const fa=box.querySelector("[data-fba]");if(fa){fa.onchange=()=>{st.art=fa.value;re()};box.querySelector("[data-fbv]").onchange=e=>{st.von=e.target.value;re()};box.querySelector("[data-fbb]").onchange=e=>{st.bis=e.target.value;re()}}
+ box.querySelectorAll("[data-fart]").forEach(x=>x.onchange=async()=>{try{await api("datei_art",{id:+x.dataset.fart,art:x.value});const d=D.dateien.find(z=>z.id==x.dataset.fart);if(d)d.art=x.value;toast("Art geändert")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});
+ box.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=async()=>{try{await api("delete&t=dateien&id="+b.dataset.fdel,{});D.dateien=D.dateien.filter(f=>f.id!=b.dataset.fdel);re();toast("Datei gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}
+/* Aufgabenverlauf zu Bauvorhaben oder Kontakt – alle Aufgaben mit Dateien, filterbar nach Zeitraum */
+const AV={};
+function aufgVerlauf(el,key,pred){if(!el)return;const st=AV[key]=AV[key]||{von:"",bis:""};
+ const xs=D.aufgaben.filter(a=>(a.kat||"job")=="job"&&pred(a)).filter(a=>{const d=(a.am||a.bis||"").slice(0,10);return (!st.von||d>=st.von)&&(!st.bis||d<=st.bis)}).sort((a,b)=>(b.am||b.bis||"").localeCompare(a.am||a.bis||""));
+ const n=D.aufgaben.filter(a=>(a.kat||"job")=="job"&&pred(a)).length;
+ el.innerHTML=`<div class="tools" style="margin:0 0 8px;gap:6px"><label class="note">von <input type="date" data-avv value="${st.von}" style="width:auto"></label><label class="note">bis <input type="date" data-avb value="${st.bis}" style="width:auto"></label>${st.von||st.bis?'<button type="button" class="btn s" data-avx>Filter löschen</button>':""}<span class="note">${xs.length} von ${n} Aufgaben</span></div>
+ ${xs.length?`<ul class="list">${xs.map(a=>`<li class="${a.done?"done":""}"><span style="flex:1">${prioTagA(a)}${themaTag(a.thema)}<b>${esc(a.t)}</b>
+  <div class="note">${a.am?"angelegt "+fdt(a.am):""}${a.von?" von "+esc(a.von.split(" ")[0]):""} → ${esc(a.wer||"wer Zeit hat")} · fällig ${fdate(a.bis)}</div>
+  ${a.done?`<div class="note" style="color:var(--ok,#2e7d32)">✓ erledigt${a.erledigt_am?" am "+fdt(a.erledigt_am):""}${a.ergebnis?" – "+esc(a.ergebnis):""}</div>`:'<div class="note" style="color:var(--pink)">offen</div>'}
+  ${taskLinks(a,{ohneKunde:key[0]=="k",ohneProjekt:key[0]=="p"})}</span></li>`).join("")}</ul>`:'<p class="empty">Keine Aufgaben'+(st.von||st.bis?" im gewählten Zeitraum":"")+".</p>"}`;
+ const re=()=>aufgVerlauf(el,key,pred);el.querySelector("[data-avv]").onchange=e=>{st.von=e.target.value;re()};el.querySelector("[data-avb]").onchange=e=>{st.bis=e.target.value;re()};
+ const x=el.querySelector("[data-avx]");if(x)x.onclick=()=>{st.von="";st.bis="";re()}}
 async function seedServer(){const b=document.getElementById("seed");b.disabled=true;b.textContent="Lege an …";const map={},pmap={};const F=FIRMA||1;
  try{for(const k of SEED.kunden){const{id,typ,betreuer,notiz,...o}=k;map[id]=(await api("save&t=kunden",o)).id}
   for(const r of SEED.kf.filter(r=>r.firma==1)){const{id,kundennr,...o}=r;o.kunde=map[o.kunde];o.firma=F;await api("save&t=kundenfirma",o)}
