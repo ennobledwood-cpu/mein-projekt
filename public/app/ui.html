@@ -129,9 +129,9 @@ projekte:[
 const KEY="brm-erp-v2";
 const ME=window.ERP_USER||null, SERVER=!!ME;
 let D;
-if(SERVER){D={kunden:[],kf:[],projekte:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[]}}
+if(SERVER){D={kunden:[],kf:[],projekte:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[],verlauf:[]}}
 else{try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D)D=structuredClone(SEED)}
-if(!D.dateien)D.dateien=[];if(!D.projekte)D.projekte=[];
+if(!D.dateien)D.dateien=[];if(!D.verlauf)D.verlauf=[];if(!D.projekte)D.projekte=[];
 if(!D.kf)D.kf=D.kunden.map(k=>({id:k.id,kunde:k.id,firma:1,typ:k.typ||"Interessent",betreuer:k.betreuer||"",kundennr:"K-EN-"+String(k.id).padStart(4,"0"),notiz:k.notiz||"",newsletter:false}));
 const ROLLEN=["","Privatkunde","Architekt","Holzbaumeister / Zimmerer","Tischler","Handwerker","Händler","Bauträger","Generalunternehmer","Gewerbekunde","Empfehlungspartner","Montagepartner","Showroompartner","Lieferant","Sonstige"];
 const save=()=>{if(!SERVER)try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
@@ -269,7 +269,7 @@ projekte(){const list=V.projekte.filter(p=>[p.name,p.ort,p.plz,p.adresse,p.bauhe
 
 verkauf(){const act=V.deals.filter(d=>AKTIV.includes(d.stage)),won=V.deals.filter(d=>d.stage=="Gewonnen");
  const card=d=>{const p=d.projekt&&projekt(d.projekt);const alt=d.projekt&&V.deals.filter(x=>x.projekt==d.projekt&&AKTIV.includes(x.stage)).length>1;
-  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>${empfName(d)?`<div class="note">★ Empfehlung von ${esc(empfName(d))}</div>`:""}
+  return `<div class="deal" draggable="true" data-deal="${d.id}" data-edit="deal" data-id="${d.id}"><button type="button" class="btn s" data-quickcall="${d.id}" title="Anruf erfassen" style="float:right;margin:-2px 0 0 6px;min-height:0;padding:4px 8px">📞</button><b>${esc(d.titel)}</b><small>${esc(kn(d.kunde))}${p?" · "+esc(p.ort||p.name):""}</small>${empfName(d)?`<div class="note">★ Empfehlung von ${esc(empfName(d))}</div>`:""}
   <div style="display:flex;justify-content:space-between;gap:6px;margin-top:4px"><span class="num" style="text-align:left">${eur(d.wert)}</span><span class="note">${d.m2?num(d.m2)+" m² · ":""}${prob(d)}%</span></div>
   ${d.next_action?`<div class="note" style="margin-top:4px;${overdue(d)?"color:var(--pink);font-weight:600":""}">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`:""}${alt?'<div class="note" title="Mehrere Anfragen zum selben Bauvorhaben – zählt im Forecast nur einmal">⇄ alternative Anfrage</div>':""}</div>`};
  const vlist=st=>{const ds=V.deals.filter(d=>d.stage==st);return ds.length?`<ul class="list">${ds.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}</span><span class="who">${st=="Verloren"?esc(d.verlust||""):"neuer Termin "+fdate(d.next_date)}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'};
@@ -679,6 +679,8 @@ function printView(){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.fin
  <p class="sm" style="margin-top:24px;color:#888">Entwurf aus dem BRM-ERP – Texte und Bedingungen vor dem Echtbetrieb rechtlich prüfen (OPEN-01).</p></div>`;
  document.getElementById("main").innerHTML=`<div class="noprint tools"><button class="btn" data-oback>← Zurück zum Angebot</button><button class="btn p" onclick="window.print()">Drucken / als PDF speichern</button></div>`+html}
 
+document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();
+ const d=D.deals.find(x=>x.id==+qc.dataset.quickcall);if(d)callDlg(d,"Anruf")},true);
 document.addEventListener("click",async e=>{const t=e.target;
  if(t.closest("[data-onew]")){openOffer(newOffer(V.kf[0]?.kunde||0));return}
  const oo=t.closest("[data-oopen]");if(oo){openOffer(D.auftraege.find(a=>a.id==oo.dataset.oopen));return}
@@ -714,6 +716,36 @@ function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["fi
  document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
 
+/* ---- Gesprächsverlauf & Ergebnis nach dem Anruf ---- */
+const ERGEBNISSE=[["Beratung durchgeführt","Nachfassen",7],["Nicht erreicht","Erneut anrufen",1],["Keine Zeit – Rückruf","Rückruf",2],["Termin vereinbart","Termin",null],
+ ["Muster gewünscht","Muster senden",1],["Angebot gewünscht","Angebot erstellen",2],["Verschoben","Nachfassen (verschoben)",60],["Kein Interesse","",null]];
+const VICON={Anruf:"📞",Notiz:"📝","E-Mail":"✉️",Termin:"📅"};
+function verlaufHtml(d){const vs=D.verlauf.filter(v=>v.deal==d.id).slice().reverse();
+ return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>Gesprächsverlauf</b>
+ <span class="tools" style="margin:0"><button type="button" class="btn s p" data-call="Anruf">📞 Anruf erfassen</button><button type="button" class="btn s" data-call="Notiz">📝 Notiz</button></span></div>
+ ${vs.length?`<ul class="list" style="margin-top:8px">${vs.slice(0,8).map(v=>`<li><span>${VICON[v.art]||""} <b>${esc(v.ergebnis||v.art)}</b>${v.notiz?`<div class="note">${esc(v.notiz)}</div>`:""}</span><span class="who">${fdate(v.datum)} · ${esc((v.wer||"").split(" ")[0])}</span></li>`).join("")}</ul>${vs.length>8?`<p class="note">… und ${vs.length-8} ältere Einträge</p>`:""}`:'<p class="note">Noch keine Gespräche erfasst.</p>'}</div>`}
+function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
+ openDlg(`<h2>${call?"📞 Anruf erfassen":"📝 Notiz"}</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</p>
+ ${call?`<div class="note" style="margin-bottom:6px">Wie ist es gelaufen?</div><input type="hidden" name="erg"><div class="tools" data-erg>${ERGEBNISSE.map(([e])=>`<button type="button" class="btn s" data-e="${esc(e)}">${esc(e)}</button>`).join("")}</div>`:""}
+ <div class="f"><label class="w">${call?"Gesprächsnotiz":"Notiz"}<textarea name="notiz" rows="3" ${call?"":"required"} placeholder="Was wurde besprochen?"></textarea></label>
+ <label class="w" data-nx>Nächster Kontakt<input name="next_action" value="${esc(d.next_action||"")}"></label><label data-nx><span data-nxl>Datum</span><input name="next_date" type="date" value="${esc(d.next_date||addDays(today(),2))}"></label>
+ <p class="w note" data-kein style="display:none;color:var(--pink)">Die Chance wird auf „Verloren“ gesetzt (Grund: Abgesagt). Bitte in der Notiz kurz festhalten, warum.</p></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
+  const erg=call?f.elements.erg.value:"";if(call&&!erg){toast("⚠ Bitte ein Ergebnis wählen");return}
+  const kein=erg=="Kein Interesse";
+  try{
+   await saveRec("verlauf",{firma:d.firma||FIRMA,deal:d.id,kunde:d.kunde,art,ergebnis:erg,notiz:val(f,"notiz"),wer:ME?ME.name:"",datum:today()});
+   const u={...d};
+   if(kein){u.stage="Verloren";u.verlust="Abgesagt";u.verlust_notiz=val(f,"notiz")||"Kein Interesse (Anruf)"}
+   else{u.next_action=val(f,"next_action");u.next_date=f.elements.next_date.value;if(erg=="Verschoben")u.stage="Verschoben";else if(u.stage=="Verschoben")u.stage="Erstkontakt"}
+   await store("deals",u,(call?"Anruf":"Notiz")+" gespeichert"+(kein?" – Chance auf Verloren":u.next_date?" · nächster Kontakt "+fdate(u.next_date):""))
+  }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
+ const f=dlg.querySelector("form");const box=f.querySelector("[data-erg]");if(!box)return;
+ box.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const[e,a,days]=ERGEBNISSE.find(x=>x[0]==b.dataset.e);f.elements.erg.value=e;
+  box.querySelectorAll("[data-e]").forEach(x=>x.classList.toggle("p",x==b));const kein=e=="Kein Interesse";
+  f.querySelectorAll("[data-nx]").forEach(x=>x.style.display=kein?"none":"");f.querySelector("[data-kein]").style.display=kein?"":"none";
+  if(a)f.elements.next_action.value=a;if(days)f.elements.next_date.value=addDays(today(),days);
+  f.querySelector("[data-nxl]").textContent=e=="Termin vereinbart"?"Termin am":"Datum";if(e=="Termin vereinbart")f.elements.next_date.focus()})}
 function openDlg(html,onOk){dlg.innerHTML=`<form method="dialog">${html}</form>`;const f=dlg.querySelector("form");
  f.onsubmit=e=>{e.preventDefault();const b=e.submitter?.value;if(b=="ok"){if(!f.checkValidity()){f.reportValidity();return}onOk(f)}else if(b=="del"){onOk(f,true)}dlg.close()};
  f.querySelectorAll("[data-addpos]").forEach(b=>b.onclick=addPos);dlg.showModal()}
@@ -762,6 +794,7 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
  <label data-lost>Verlustgrund<select name="verlust"><option value="">– bitte wählen –</option>${VERLUST.map(v=>`<option ${v==x.verlust?"selected":""}>${v}</option>`).join("")}</select></label>
  <label data-lost>Notiz zum Verlust<input name="verlust_notiz" value="${esc(x.verlust_notiz)}" placeholder="z. B. Mitbewerber, Details"></label>
  ${srcHtml(x)}</div>
+ ${d?verlaufHtml(d):""}
  <p class="note" id="stagehint"></p>
  <div class="act">${delBtn(d)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
   if(del){destroy("deals",d.id,"Chance gelöscht");return}
@@ -774,7 +807,7 @@ deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:
   if(o.stage=="Verloren"&&(!o.verlust||(o.verlust=="Sonstiger Grund"&&!o.verlust_notiz))){if(regelSperrt("verlust_grund")){toast(o.verlust?"⚠ Bitte den sonstigen Grund beschreiben":"⚠ Bitte einen Verlustgrund wählen");return}warn=" – ⚠ ohne Verlustgrund"}
   try{const src=await srcRead(f);delete src._todo;Object.assign(o,src)}catch(e){if(e.message!="login")toast("⚠ "+e.message);return}
   store("deals",d?{...o,id:d.id}:o,"Chance gespeichert"+warn)});
- const f=dlg.querySelector("form");srcWire(f);const sync=()=>{const st=f.elements.stage.value;
+ const f=dlg.querySelector("form");srcWire(f);f.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{dlg.close();callDlg(d,b.dataset.call)});const sync=()=>{const st=f.elements.stage.value;
   f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=st=="Verloren"||st=="Gewonnen"?"none":"");
   f.querySelector("[data-dlabel]").textContent=st=="Verschoben"?"Neuer Termin":"Datum";
   f.querySelector("#stagehint").textContent=st=="Verschoben"?"Verschoben: bitte den neuen Termin für die nächste Aktion setzen.":st=="Verloren"?"Verloren: Grund ist Pflicht. Die Chance kann später wieder geöffnet werden.":""};

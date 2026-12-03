@@ -78,6 +78,12 @@ function schema(): array
             't' => ['titel', 's', true, 500], 'wer' => ['wer', 's', false, 120],
             'bis' => ['bis', 'd', false, null], 'done' => ['erledigt', 'b', false, null],
         ],
+        'verlauf' => [
+            'firma' => ['firma_id', 'g', true, null],
+            'deal' => ['deal_id', 'o', false, 'deals'], 'kunde' => ['kunde_id', 'o', false, 'kunden'],
+            'art' => ['art', 'e', true, ['Anruf', 'Notiz', 'E-Mail', 'Termin']], 'ergebnis' => ['ergebnis', 's', false, 100],
+            'notiz' => ['notiz', 's', false, 3000], 'wer' => ['wer', 's', false, 120], 'datum' => ['datum', 'd', true, null],
+        ],
     ];
 }
 
@@ -109,6 +115,10 @@ function ensure_schema(): void
         migrate_v7($pdo);
         $v = 7;
     }
+    if ($v === 7) {
+        migrate_v8($pdo);
+        $v = 8;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -137,6 +147,19 @@ function ensure_schema(): void
     migrate_v5($pdo);
     migrate_v6($pdo);
     migrate_v7($pdo);
+    migrate_v8($pdo);
+}
+
+/** v8: Gesprächsverlauf (Anrufe, Notizen) je Verkaufschance */
+function migrate_v8(PDO $pdo): void
+{
+    $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
+    $pdo->beginTransaction();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS verlauf (id INTEGER PRIMARY KEY AUTOINCREMENT, firma_id INTEGER NOT NULL DEFAULT 1, deal_id INTEGER, kunde_id INTEGER,
+        art TEXT NOT NULL, ergebnis TEXT, notiz TEXT, wer TEXT, datum TEXT NOT NULL, $meta)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_verlauf_deal ON verlauf(deal_id)');
+    $pdo->exec('PRAGMA user_version = 8');
+    $pdo->commit();
 }
 
 /** v7: Anfragequelle und Empfehler (Grundlage Partner-/Empfehlungsprogramm) */
@@ -326,6 +349,10 @@ function load_all(bool $gf = false): array
     $out['aufgaben'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
     ], $q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'));
+    $out['verlauf'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 'deal' => (int)$r['deal_id'], 'kunde' => (int)$r['kunde_id'], 'art' => $r['art'],
+        'ergebnis' => $r['ergebnis'], 'notiz' => $r['notiz'], 'wer' => $r['wer'], 'datum' => $r['datum'], 'created' => $r['created_at'],
+    ], $q('SELECT * FROM verlauf WHERE deleted_at IS NULL ORDER BY datum, id'));
     $out['dateien'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'entity' => $r['entity'], 'entity_id' => (int)$r['entity_id'], 'name' => $r['name'],
         'mime' => $r['mime'], 'size' => (int)$r['size'],
