@@ -8,7 +8,7 @@ automatisch per SFTP auf Mittwald hochgeladen (`.github/workflows/deploy-mittwal
 **1. In Mittwald mStudio**
 - Im Projekt unter *Apps* eine **statische App** anlegen (oder eine bestehende nehmen) und ihr eine Domain/Subdomain zuweisen, z. B. `erp.deine-domain.at`.
 - Den Installationspfad der App notieren (steht in den App-Details, z. B. `/html/erp`).
-- Unter *Zugänge → SFTP* einen **SFTP-Benutzer** mit Passwort anlegen.
+- Im Projekt unter *SSH/SFTP* (Reiter *SFTP-Benutzer*) einen **SFTP-Benutzer** mit Passwort anlegen.
 - Hostname und Benutzername des SFTP-Zugangs notieren.
 
 **2. In GitHub** – Repository → *Settings → Secrets and variables → Actions → New repository secret*:
