@@ -25,7 +25,7 @@ const PHASEN_OFFEN = [...PHASEN_VERKAUF, 'Verschoben'];
 /** Nur diese Rollen sind Mitbewerber untereinander – alle anderen (Bauherr, Architekt …) gehören zum selben Auftrag */
 const HANDWERKER_ROLLEN = ['Holzbaumeister / Zimmerer', 'Tischler', 'Handwerker', 'Montagepartner', 'Dachdecker', 'Spengler'];
 const VERLUSTGRUENDE = ['', 'Preis', 'Anderes Holz', 'Andere Fassadenart', 'Mitbewerber', 'Anderer Handwerker', 'Lieferzeit', 'Technik', 'Oberfläche', 'Abgesagt', 'Nicht erreichbar', 'Sonstiger Grund'];
-const AUFGABEN_THEMEN = ['', 'Buchhaltung', 'Besprechung', 'Videocall', 'Erstgespräch', 'Rückruf', 'Musterversand', 'Projektdaten aktualisieren', 'Sonstiges'];
+const AUFGABEN_THEMEN = ['', 'Buchhaltung', 'Besprechung', 'Videocall', 'Erstgespräch', 'Rückruf', 'Musterversand', 'Kaufanfrage', 'Anbieter', 'Projektdaten aktualisieren', 'Sonstiges'];
 const KONTAKT_ROLLEN = ['', 'Privatkunde', 'Architekt', 'Holzbaumeister / Zimmerer', 'Tischler', 'Handwerker', 'Händler', 'Bauträger',
     'Generalunternehmer', 'Gewerbekunde', 'Empfehlungspartner', 'Montagepartner', 'Showroompartner', 'Lieferant', 'Sonstige'];
 

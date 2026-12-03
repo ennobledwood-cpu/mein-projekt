@@ -17,7 +17,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 .app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
-nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;overflow-y:auto;overscroll-behavior:contain}nav>*{flex-shrink:0}
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
 nav a:hover{background:#ffffff14}nav a.on{background:var(--sky);color:var(--sea);font-weight:600}
@@ -506,7 +506,8 @@ function gfCard(){const offen=V.deals.filter(d=>AKTIV.includes(d.stage));
  ${ueber.length?`<div class="note" style="margin-top:10px">Nächste Aktion seit über 14 Tagen überfällig</div><ul class="list">${ueber.map(d=>li(d,`<span class="tag pink">seit ${fdate(d.next_date)}</span>`)).join("")}</ul>`:""}</div>`}
 /* ---- Interessenten ohne Projekt: Produktinteresse, Muster, Wiedervorlage; „Wird jetzt ein Projekt“ ---- */
 R.interessenten=function(){const ids=new Set(V.kf.filter(r=>r.typ=="Interessent").map(r=>r.kunde));
- const xs=[...ids].map(kunde).filter(k=>k&&!D.deals.some(d=>d.kunde==k.id&&!["Verloren","Über andere Anfrage"].includes(d.stage)));
+ const echt=k=>k.interessen||D.muster.some(m=>m.kunde==k.id)||D.verlauf.some(v=>v.kunde==k.id&&v.ergebnis=="Interesse")||D.aufgaben.some(a=>a.kunde==k.id&&(a.t||"").startsWith("Interessent nachfassen"));
+ const xs=[...ids].map(kunde).filter(k=>k&&echt(k)&&!D.deals.some(d=>d.kunde==k.id&&!["Verloren","Über andere Anfrage"].includes(d.stage)));
  const info=k=>{const ms=D.muster.filter(m=>m.kunde==k.id).sort((a,b)=>(b.datum||"").localeCompare(a.datum||""));const ts=D.aufgaben.filter(a=>a.kunde==k.id&&!a.done).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
   const letzte=[...D.verlauf.filter(v=>v.kunde==k.id).map(v=>v.datum),...D.aufgaben.filter(a=>a.kunde==k.id&&a.done).map(a=>(a.erledigt_am||"").slice(0,10))].filter(Boolean).sort().pop();
   return {m:ms[0],wv:ts[0],letzte}};
@@ -518,12 +519,12 @@ R.interessenten=function(){const ids=new Set(V.kf.filter(r=>r.typ=="Interessent"
   <div class="note" style="${wv&&wv.bis<=t?"color:var(--pink);font-weight:600":""}">${wv?`↻ Wiedervorlage ${fdate(wv.bis)} · ${esc((wv.wer||"").split(" ")[0])}`:"⚠ keine Wiedervorlage"}</div></span>
   <span class="who" style="display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end">${k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}<button type="button" class="btn s p" data-zuprojekt="${k.id}">Wird jetzt ein Projekt</button></span></li>`).join("")}</ul>`
   :'<p class="empty">Noch keine Interessenten. Im Pitch „Allgemeines Interesse“ wählen.</p>'}</div>`};
-function pitchMitKontakt(id,modus){pitch();const f=dlg.querySelector("form");const k=kunde(id);
+function pitchMitKontakt(id,modus,notiz){if(dlg.open)dlg.close();pitch();const f=dlg.querySelector("form");const k=kunde(id);
  if(modus)f.querySelector(`[data-ia="${modus}"]`).click();if(!k)return;f.elements.kid.value=k.id;
  const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();
  for(const n of["anrede","titel","vorname","nachname","mail"])if(f.elements[n])f.elements[n].value=k[n]||"";f.elements.firma.value=k.firma;f.elements.tel.value=k.tel||"";
  f.elements.kadresse.value=k.adresse||"";f.elements.kplz.value=k.plz||"";f.elements.kort.value=k.ort||"";f.elements.kland.value=k.land||"AT";f.elements.ksprache.value=k.sprache||"DE";
- f.elements.rolle.value=k.rolle||"";f.elements.rolle.dispatchEvent(new Event("change"));if(k.interessen&&modus=="projekt")f.elements.produkt.value=k.interessen;
+ f.elements.rolle.value=k.rolle||"";f.elements.rolle.dispatchEvent(new Event("change"));if(k.interessen&&modus=="projekt")f.elements.produkt.value=k.interessen;if(notiz)f.elements.notiz.value=notiz;
  dlg.querySelector("#dups").innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt <b>${esc(k.firma)}</b> – Muster, Verlauf und Interessen bleiben erhalten.${modus=="projekt"?" Jetzt Bauvorhaben ergänzen.":""}</div>`}
 const EMPF_GRENZE=2;
 R.empfehler=function(){const ds=D.deals.filter(d=>d.empfehler||d.empfehler_name);const g=new Map();
@@ -701,7 +702,7 @@ function editTeam(n){const t=S.team[n]||(S.team[n]={roles:[],marken:[]});openDlg
  t.login=val(f,"login");t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if(b){atab=b.dataset.atab;render();return}
- const zp=e.target.closest("[data-zuprojekt]");if(zp){pitchMitKontakt(+zp.dataset.zuprojekt,"projekt");return}
+ const zp=e.target.closest("[data-zuprojekt]");if(zp){const ta=D.aufgaben.find(a=>a.id==+zp.dataset.zuauf);pitchMitKontakt(+zp.dataset.zuprojekt,"projekt",ta?ta.notiz:"");return}
  if(e.target.closest("[data-pitchint]")){pitchMitKontakt(0,"interesse");return}
  const ph=e.target.closest("[data-phgrp]");if(ph){const k="ph_"+ph.dataset.phgrp,o=aOffen();const on=o.has(k)||(!o.has("x_"+k)&&["Kurz vor Abschluss","Neue Anfrage"].includes(ph.dataset.phgrp));
   if(on){o.delete(k);o.add("x_"+k)}else{o.add(k);o.delete("x_"+k)}try{localStorage.setItem("brm_agrp",JSON.stringify([...o]))}catch(_){}render();return}
@@ -1159,7 +1160,7 @@ const setAnsicht=v=>{ANSICHT=v;try{localStorage.setItem("brm_ansicht",v)}catch(e
 const ansichtWer=()=>ANSICHT=="*"?"*":(ANSICHT&&S.team[ANSICHT]?ANSICHT:meName());
 const ansichtSel=()=>{const w=ansichtWer();return `<label class="ansicht" style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Ansicht<select data-ansicht style="max-width:240px"><option value="*" ${w=="*"?"selected":""}>Alle – ganzes Team</option>${[meName(),...Object.keys(S.team).filter(n=>n!=meName())].filter(n=>S.team[n]).map(n=>`<option value="${esc(n)}" ${n==w?"selected":""}>${esc(n)}${n==meName()?" (ich)":""}</option>`).join("")}</select></label>`};
 const werOpts=v=>`<optgroup label="Person">${teamOpts(isAbt(v)?"":v)}</optgroup><optgroup label="Abteilung">${ABTEILUNGEN.map(([a])=>`<option value="${a}" ${a==v?"selected":""}>Abteilung ${a}</option>`).join("")}</optgroup>`;
-const THEMEN=[["Erstgespräch","🗣️"],["Rückruf","📞"],["Besprechung","👥"],["Videocall","🎥"],["Musterversand","📦"],["Projektdaten aktualisieren","🏠"],["Buchhaltung","🧾"],["Sonstiges","•"]];
+const THEMEN=[["Erstgespräch","🗣️"],["Rückruf","📞"],["Besprechung","👥"],["Videocall","🎥"],["Musterversand","📦"],["Kaufanfrage","🛒"],["Anbieter","🤝"],["Projektdaten aktualisieren","🏠"],["Buchhaltung","🧾"],["Sonstiges","•"]];
 const themaTag=t=>t?`<span class="tag">${(THEMEN.find(x=>x[0]==t)||["","•"])[1]} ${esc(t)}</span> `:"";
 const abtLeute=a=>{const r=(ABTEILUNGEN.find(x=>x[0]==a)||[])[1];return r?byRole(r):[]};
 /** Abteilungsaufgabe: übernehmen oder an Person der Abteilung zuweisen */
@@ -1252,13 +1253,14 @@ function aGruppen(list){const t=today(),m=addDays(t,1),we=wochenEnde(t),mo=addDa
  for(const k in g)g[k].sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));return g}
 function datLabel(b){const t=today();if(!b)return "";if(b==t)return "heute";if(b==addDays(t,1))return "morgen";if(b<t)return fdate(b).slice(0,6);const d=Math.round((new Date(b)-new Date(t))/864e5);
  return d<7?["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(b+"T12:00:00").getDay()]:fdate(b).slice(0,6)}
+const hatProjekt=kid=>D.deals.some(d=>d.kunde==kid&&!["Verloren","Über andere Anfrage"].includes(d.stage));
 function aRow(a,mitWer){const t=today(),ex=AEXP.has(a.id),nf=D.dateien.filter(x=>x.entity=="aufgaben"&&x.entity_id==a.id).length;
  const k=a.kunde?kn(a.kunde):a.kname,p=a.projekt&&projekt(a.projekt)?projekt(a.projekt).name:"";
  const meta=[k?"👤 "+esc(k):"",p?"🏠 "+esc(p):"",nf?"📎 "+nf:"",mitWer&&a.wer?"→ "+esc(isAbt(a.wer)?a.wer:a.wer.split(" ")[0]):""].filter(Boolean).join(" · ");
  const fern=(a.prio||2)==1&&a.bis>addDays(t,1)?` <span class="note">fällig ${fdate(a.bis)}</span>`:"";
  return `<li class="arow ${a.done?"done":""} ${(a.prio||2)==1&&!a.done?"p1":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span class="amain" data-aex="${a.id}"><span class="at">${esc(a.t)}${fern}</span>${meta?`<span class="am">${meta}</span>`:""}
   ${ex?`<span class="adet">${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}${a.von&&a.von!=a.wer?`<span class="note">von ${esc(a.von)}${a.am?" · "+fdt(a.am):""}</span>`:""}
-  ${a.done&&a.erledigt_am?`<div class="note">✓ erledigt ${fdt(a.erledigt_am)}${a.ergebnis?" – "+esc(a.ergebnis):""}</div>`:""}${taskLinks(a)}${!a.done?`<div style="margin-top:6px">${zuweisHtml(a)}</div>`:""}</span>`:""}</span>
+  ${a.done&&a.erledigt_am?`<div class="note">✓ erledigt ${fdt(a.erledigt_am)}${a.ergebnis?" – "+esc(a.ergebnis):""}</div>`:""}${taskLinks(a)}${!a.done?`<div style="margin-top:6px">${zuweisHtml(a)}</div>`:""}${!a.done&&a.kunde&&kunde(a.kunde)&&!hatProjekt(a.kunde)?`<div style="margin-top:6px"><button type="button" class="btn s" data-zuprojekt="${a.kunde}" data-zuauf="${a.id}">🏠 Wird ein Bauprojekt</button></div>`:""}</span>`:""}</span>
   <span class="ad ${a.bis&&a.bis<t&&!a.done?"red":""}">${datLabel(a.bis)}</span></li>`}
 const prioTagA=a=>(a.prio||2)==1?'<span class="tag pink">1 · dringend</span> ':(a.prio||2)==3?'<span class="tag">3 · wenn Zeit</span> ':"";
 const prioSort=(a,b)=>(a.prio||2)-(b.prio||2);
@@ -1368,6 +1370,7 @@ const FORMS={
 kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ:"Interessent",betreuer:ME?ME.name:TEAM[1][0],newsletter:false})};
  const others=rel&&canSeeAll()?D.kf.filter(r=>r.kunde==rel.kunde&&r.firma!=FIRMA).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.name).filter(Boolean):[];
  openDlg(`<h2>${rel?"Kunde bearbeiten":"Neuer Kunde"}</h2><input type="hidden" name="kid" value="${rel?rel.kunde:""}">
+ ${rel&&!hatProjekt(rel.kunde)?`<div class="kpsel" style="margin:-4px 0 12px"><span class="note">Noch kein Bauprojekt bei diesem Kontakt.</span><button type="button" class="btn s p" data-zuprojekt="${rel.kunde}">🏠 Wird ein Bauprojekt</button></div>`:""}
  <div class="note" style="margin:-6px 0 10px">Kontaktdaten – gelten für alle Firmen</div><div class="f">
  ${kontaktFelder(x)}</div>
  <div class="note" style="margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)">Nur für ${esc(firmaObj()?.name||"")}</div><div class="f">
@@ -1566,11 +1569,30 @@ const adrFehlt=f=>[["kadresse","Straße"],["kplz","PLZ"],["kort","Ort"]].filter(
 const landName=c=>(LAENDER.find(x=>x[0]==c)||[c,c])[1];
 const lieferAdr=f=>[f.elements.ist_firma.value?val(f,"firma"):[f.elements.anrede.value,personName(personLesen(f))].filter(Boolean).join(" "),f.elements.ist_firma.value&&personName(personLesen(f))?"z. H. "+[f.elements.anrede.value,personName(personLesen(f))].filter(Boolean).join(" "):"",val(f,"kadresse"),[val(f,"kplz"),val(f,"kort")].filter(Boolean).join(" "),landName(f.elements.kland.value)].filter(Boolean).join("\n");
 const HW_ROLLEN=["Holzbaumeister / Zimmerer","Tischler","Handwerker","Montagepartner"];
+/* „Etwas anderes“ im Pitch: [Schlüssel, Knopf, Erklärung] – nur Kontakt + Aufgabe, kein Projekt */
+const ANDERS=[["kauf","🛒 Kauf / Zubehör","Schrauben, Briketts, Pflegeöl, Kleinmengen … – der Berater meldet sich mit Angebot."],
+ ["interesse","💡 Interesse / Muster","Noch kein Projekt – Produktinfos oder Muster. Wiedervorlage in 30 Tagen."],
+ ["anbieter","📦 Anbieter / Lieferant","Jemand möchte uns etwas anbieten oder verkaufen (Fotos, Werbung, Material …)."],
+ ["sonstiges","❓ Sonstiges","Alles andere – es wird nur der Kontakt und eine Aufgabe angelegt."]];
+const KURZ=["anders","kauf","anbieter","sonstiges"];
 function pitchWire(f,run){
- const ia=f.querySelector("[data-artanf]");if(ia)ia.querySelectorAll("[data-ia]").forEach(b=>b.onclick=()=>{const intr=b.dataset.ia=="interesse";f.elements.art_anfrage.value=b.dataset.ia;
-  ia.querySelectorAll("[data-ia]").forEach(x=>x.classList.toggle("p",x==b));f.querySelectorAll("[data-nurprojekt]").forEach(x=>x.style.display=intr?"none":"");
+ // Art der Anfrage: Bauprojekt (voller Pitch) oder etwas anderes (kurz: wer, was, wer übernimmt)
+ const show=(sel,on)=>f.querySelectorAll(sel).forEach(x=>x.style.display=on?"":"none");
+ const setArt=m=>{f.elements.art_anfrage.value=m;const proj=m=="projekt",kurz=KURZ.includes(m),intr=m=="interesse";
+  f.querySelectorAll("[data-ia]").forEach(x=>x.classList.toggle("p",x.dataset.ia==m||(x.dataset.ia=="anders"&&!proj)));
+  show("[data-anders]",!proj);show("[data-nurprojekt]",proj);show("[data-bedarf]",!kurz);show("[data-adr]",!kurz);show("[data-lang]",!kurz);show("[data-kurz]",kurz);
+  show("[data-ohnek]",m=="anbieter"||m=="sonstiges");for(const n of["anrede","titel"])if(f.elements[n])f.elements[n].closest("label").style.display=kurz?"none":"";show("[data-quelle]",!(m=="anbieter"||m=="sonstiges"));
+  const A=ANDERS.find(x=>x[0]==m);f.querySelector("[data-ahint]").textContent=A?A[2]:"Bitte eines antippen.";
+  f.querySelector("[data-ftxt]").textContent=proj?"Fachberater":"Wer übernimmt?";
+  f.elements.anliegen.placeholder={kauf:"z. B. 200 Stk. Fassadenschrauben Edelstahl, 1 Palette Briketts – Lieferung nach Linz",anbieter:"z. B. bietet Fotos unserer Referenzobjekte an – möchte Rückruf von Marketing",sonstiges:"Kurz beschreiben, worum es geht"}[m]||"";
+  if(m=="anbieter"&&!f.elements.rolle.value)f.elements.rolle.value="Lieferant";
   if(intr){f.elements.next.value="Rückruf";f.elements.next_date.value=addDays(today(),30)}else f.elements.next_date.value=addDays(today(),1);
-  f.querySelector('button[value="ok"]').textContent=intr?"Interessent speichern":"Pitch speichern"});
+  f.querySelector('button[value="ok"]').textContent=proj?"Pitch speichern":intr?"Interessent speichern":"Anfrage speichern"};
+ f.querySelectorAll("[data-ia]").forEach(b=>b.onclick=()=>setArt(b.dataset.ia));
+ f.addEventListener("submit",e=>{if(e.submitter?.value!="ok")return;const m=f.elements.art_anfrage.value;const stop=(t,el)=>{e.preventDefault();e.stopImmediatePropagation();toast("⚠ "+t);if(el)el.focus()};
+  if(m=="anders")return stop("Bitte antippen, worum es genau geht (Kauf, Interesse, Anbieter, Sonstiges)");
+  if(["kauf","anbieter","sonstiges"].includes(m)){if(!val(f,"anliegen"))return stop("Bitte kurz eintragen, was er möchte",f.elements.anliegen);
+   if(!personName(personLesen(f))&&!val(f,"firma")&&!telVal(f,"tel"))return stop("Bitte zumindest Name oder Telefon eintragen",f.elements.vorname||f.elements.firma)}},true);
  // Privatperson / Firma
  const pa=f.querySelector("[data-part]");pa.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{f.elements.ist_firma.value=b.dataset.pa;pa.querySelectorAll("[data-pa]").forEach(x=>x.classList.toggle("p",x==b));
   const fi=!!b.dataset.pa;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none";
@@ -1613,17 +1635,20 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="note" style="margin:6px 0">Wie kam die Anfrage?</div><div class="tools" style="margin:0 0 8px" data-kanal>${["Telefon","E-Mail","Kontaktformular","Onlineshop","Persönlich"].map(k=>`<button type="button" class="btn s ${k=="Telefon"?"p":""}" data-k2="${k}">${{Telefon:"📞 ",["E-Mail"]:"✉️ ",Kontaktformular:"🌐 ",Onlineshop:"🛒 ",Persönlich:"🤝 "}[k]}${k}</button>`).join("")}</div>
  <div data-paste style="display:none"><label class="note" style="display:grid;gap:4px">E-Mail / Formular hier einfügen – das System liest Name, Telefon, E-Mail, PLZ, Fläche und Anwendung heraus<textarea name="rohtext" rows="4" placeholder="Text der Anfrage einfügen …"></textarea></label>
   <button type="button" class="btn s p" data-parse style="margin:6px 0 4px">Daten übernehmen</button><div class="note" data-parsed></div></div>
- <div class="note" style="margin:6px 0">Worum geht es?</div><input type="hidden" name="art_anfrage" value="projekt">
- <div class="tools" style="margin:0 0 8px" data-artanf><button type="button" class="btn s p" data-ia="projekt">🏠 Projektanfrage</button><button type="button" class="btn s" data-ia="interesse">💡 Allgemeines Interesse (noch kein Projekt)</button></div>
+ <div class="note" style="margin:6px 0"><b style="color:var(--ink)">Hat der Anrufer ein Bauprojekt?</b></div><input type="hidden" name="art_anfrage" value="projekt">
+ <div class="tools" style="margin:0 0 8px" data-artanf><button type="button" class="btn p" data-ia="projekt">🏠 Ja, Bauprojekt</button><button type="button" class="btn" data-ia="anders">💬 Nein, etwas anderes</button></div>
+ <div data-anders style="display:none;margin:0 0 8px;padding:10px 12px;border-radius:10px;background:var(--bg,#f3f6f9)"><div class="note" style="margin:0 0 6px">Worum geht es genau?</div><div class="tools" style="margin:0">${ANDERS.map(([k,l])=>`<button type="button" class="btn s" data-ia="${k}">${l}</button>`).join("")}</div><div class="note" data-ahint style="margin:6px 0 0">Bitte eines antippen.</div></div>
  <div class="note" style="margin:6px 0">Wer fragt an?</div><input type="hidden" name="ist_firma" value="">
  <div class="tools" style="margin:0 0 8px" data-part><button type="button" class="btn s p" data-pa="">👤 Privatperson</button><button type="button" class="btn s" data-pa="1">🏢 Firma</button></div><div class="f">
  <label class="w" data-fn style="display:none">Firmenname<input name="firma" autocomplete="off" placeholder="z. B. Zimmerei Huber GmbH"></label>
  <div class="w note" data-ap style="display:none;margin-bottom:-4px">Ansprechperson</div>
  ${personHtml({})}<div class="w" id="dups"></div>
- <label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}">${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
+ <label data-lang>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}">${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
  ${telHtml("tel","","AT")}<label>E-Mail<input name="mail" type="email"></label>
- <label class="w">Straße / Hausnummer <span class="note">(für Muster und Angebot)</span><input name="kadresse" autocomplete="off"></label><label>PLZ<input name="kplz" inputmode="numeric"></label><label>Ort<input name="kort"></label>
+ <label class="w" data-adr>Straße / Hausnummer <span class="note">(für Muster und Angebot)</span><input name="kadresse" autocomplete="off"></label><label data-adr>PLZ<input name="kplz" inputmode="numeric"></label><label data-adr>Ort<input name="kort"></label>
  <label>Land<select name="kland">${landOpts("AT")}</select></label><label>Sprache<select name="ksprache">${sprOpts("DE")}</select></label></div>
+ <div class="f" data-kurz style="display:none;margin-top:12px"><label class="w"><b style="color:var(--ink)">Was möchte er?</b><textarea name="anliegen" rows="3"></textarea></label>
+ <label class="w" data-ohnek style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="ohne_kontakt" style="width:22px;min-height:22px"> Nicht als Kontakt speichern – nur Aufgabe (z. B. einmaliger Werbeanruf)</label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)" data-nurprojekt>Bauvorhaben</div><div class="f" data-nurprojekt>
  <label class="w">Projektname<input name="pname" placeholder="z. B. EFH Mondsee"></label>
  <label class="w">Projektadresse<input name="padresse"></label><label>PLZ<input name="pplz" inputmode="numeric"></label><label>Ort<input name="port"></label>
@@ -1633,16 +1658,16 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="w" data-hwbox>${kpHtml({name:"phandwerker_id",label:"Geplanter Handwerker",ph:"Zimmerer, Tischler, Montagepartner …",merk:true,mn:"phandwerker_name",mt:false})}</div>
  <label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="kein_hw" style="width:22px;min-height:22px"> Noch kein Handwerker – später Montagepartner vorschlagen</label>
  <div class="w" id="pmatch"></div>
- </div><div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Was wird benötigt?</div><div class="f">
+ </div><div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)" data-bedarf>Was wird benötigt?</div><div class="f" data-bedarf>
  <input type="hidden" name="anwendung"><div class="w"><div class="tools" style="margin:0" data-anw>${ANWENDUNG.map(a=>`<button type="button" class="btn ${a=="Sonstiges"?"s":""}" data-a="${a}">${{Fassade:"🏠 ",Terrasse:"🪵 ",Dach:"🏚️ ",Innenbereich:"🛋️ ",Sonstiges:""}[a]||""}${a}</button>`).join("")}</div></div>
  <div class="w" data-welt></div><div class="w" data-prods></div>
  <label class="w">Produkte <span class="note">(mehrere möglich – antippen oder frei eingeben, mit Komma getrennt)</span><input name="produkt" autocomplete="off" placeholder="wird durch Auswahl gesetzt"></label>
  <div class="w" data-mbox><input type="hidden" name="mlist"><button type="button" class="btn s" data-mopen>📦 An Musterversand übergeben …</button><div data-mpanel></div></div>
  <label data-nurprojekt>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label data-nurprojekt>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date"></label><label data-nurprojekt>Entscheidung erwartet<input name="entscheidung" type="date"></label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
- <label class="w">Notiz<textarea name="notiz" rows="2"></textarea></label>
- ${srcHtml({})}<label>Fachberater<select name="betreuer">${teamOpts(TEAM[1][0])}</select></label><label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="uebergabe" style="width:22px;min-height:22px"> Direkt an Fachberater übergeben</label>
- <label>Nächste Aktion<select name="next">${["Materialauswahl senden","Muster senden","Beratungstermin vereinbaren","Rückruf","Unterlagen senden"].map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div>
+ <label class="w" data-lang>Notiz<textarea name="notiz" rows="2"></textarea></label>
+ <div class="w" data-quelle><div class="f">${srcHtml({})}</div></div><label><span data-ftxt>Fachberater</span><select name="betreuer">${teamOpts(TEAM[1][0])}</select></label><label data-lang style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="uebergabe" style="width:22px;min-height:22px"> Direkt an Fachberater übergeben</label>
+ <label data-lang>Nächste Aktion<select name="next">${["Materialauswahl senden","Muster senden","Beratungstermin vereinbaren","Rückruf","Unterlagen senden"].map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Pitch speichern</button></div>`,async f=>{
   const g=n=>val(f,n);const kid=+f.elements.kid.value||0,pid=+f.elements.pid.value||0;
   try{
@@ -1650,9 +1675,20 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    const mlist=(f.elements.mlist.value||"").split("|").filter(Boolean);
    if(mlist.length){const fehlt=adrFehlt(f);if(fehlt.length){toast("⚠ Für den Musterversand fehlt noch: "+fehlt.join(", "));return false}}
    const pers=personLesen(f);const kd={...pers,firma:istF?g("firma"):personName(pers),kontakt:istF?personName(pers):"",rolle:f.elements.rolle.value,tel,mail:g("mail"),adresse:g("kadresse"),plz:g("kplz"),ort:g("kort"),land:f.elements.kland.value,sprache:f.elements.ksprache.value,ist_firma:istF};
-   let id;if(kid){const K=kunde(kid);const m={...K};for(const[k,v]of Object.entries(kd))if(v&&(!K[k]||k=="firma"))m[k]=v;id=await saveRec("kunden",m)}else id=await saveRec("kunden",kd);
-   if(SERVER)await reload();
-   if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});
+   const art=f.elements.art_anfrage.value;if(art=="anbieter"&&!kd.rolle)kd.rolle="Lieferant";
+   const kontaktSpeichern=async()=>{let id;if(kid){const K=kunde(kid);const m={...K};for(const[k,v]of Object.entries(kd))if(v&&(!K[k]||k=="firma"))m[k]=v;id=await saveRec("kunden",m)}else id=await saveRec("kunden",kd);
+    if(SERVER)await reload();
+    if(!V.kf.some(r=>r.kunde==id)&&!D.kf.some(r=>r.kunde==id&&r.firma==FIRMA))await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:f.elements.betreuer.value,newsletter:false,notiz:""});return id};
+   // Kurzweg „etwas anderes“: nur Kontakt (optional) + Aufgabe für den, der übernimmt – kein Projekt, kein Vorgang
+   if(["kauf","anbieter","sonstiges"].includes(art)){const ohne=f.elements.ohne_kontakt.checked&&art!="kauf",was=g("anliegen"),wer=f.elements.betreuer.value;
+    const id=ohne?0:await kontaktSpeichern();const name=kd.firma||tel;
+    const src=art=="kauf"?await srcRead(f):{};const T={kauf:["Kaufanfrage","🛒 Kaufanfrage"],anbieter:["Anbieter","📦 Anbieter"],sonstiges:["Sonstiges","❓ Anfrage"]}[art];
+    await saveRec("aufgaben",{thema:T[0],abteilung:"",t:T[1]+": "+(was.length>70?was.slice(0,67)+"…":was)+(name?" – "+name:""),bis:f.elements.next_date.value||addDays(today(),1),done:false,kat:"job",von:meName(),
+     notiz:[was,src.quelle?"Quelle: "+src.quelle+(src.quelle_detail?" – "+src.quelle_detail:""):"",g("rohtext")?"— Originaltext —\n"+g("rohtext"):""].filter(Boolean).join("\n"),kunde:id,kname:id?"":name,ktel:id?"":tel,prio:"2",projekt:0,deal:0,firma:FIRMA,wer,typ:"",ergebnis:""});
+    if(id)await saveRec("verlauf",{firma:FIRMA,deal:0,kunde:id,art:f.elements.kanal.value=="Telefon"?"Anruf":f.elements.kanal.value=="Persönlich"?"Termin":"E-Mail",ergebnis:T[1],notiz:[was,g("rohtext")].filter(Boolean).join("\n\n"),wer:meName(),datum:today()});
+    if(src._todo)await saveRec("aufgaben",{firma:FIRMA,t:"Empfehler „"+src._todo+"“ als Kontakt vervollständigen ("+name+")",wer:meName(),bis:addDays(today(),7),done:false});
+    if(!SERVER)save();await reload();render();toast("Anfrage gespeichert"+(id?"":" (ohne Kontakt)")+" · Aufgabe für "+(wer==meName()?"dich":wer.split(" ")[0])+" bis "+fdate(f.elements.next_date.value||addDays(today(),1)));return}
+   const id=await kontaktSpeichern();
    if(f.elements.art_anfrage.value=="interesse"){const K=kunde(id)||{};const intr=[...new Set([...(K.interessen||"").split(/\s*,\s*/),...(g("produkt")||"").split(/\s*,\s*/)].filter(Boolean))].join(", ");
     if(intr!=(K.interessen||""))await saveRec("kunden",{...K,interessen:intr});
     if(mlist.length)await saveRec("muster",{firma:FIRMA,kunde:id,projekt:0,artikel:"Musterset: "+mlist.join(", "),datum:today(),status:"Offen",adresse:lieferAdr(f)});
