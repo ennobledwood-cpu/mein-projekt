@@ -203,8 +203,8 @@ const overdue=d=>d.next_date&&d.next_date<today();
 const callDue=p=>p.lieferwunsch&&addDays(today(),84)>=p.lieferwunsch&&!V.deals.some(d=>d.projekt==p.id&&["Gewonnen","Mündlich bestätigt","AB versendet","Zahlung ausstehend"].includes(d.stage));
 const canSeeAll=()=>!SERVER||ME.role=="admin";
 let frolle="",filtFirma="",nlOnly=false;
-const VIEWS={uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
-let q="",filt="";
+const VIEWS={arbeitsplatz:"Mein Arbeitsplatz",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Verkaufschancen",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produkte:"Produkte",preise:"EN-Wood-Preise",team:"Team",angebot:"Angebot",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht"};
+let q="",filt="",atab="job";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
 const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte"];
@@ -219,7 +219,7 @@ function nav(){const cur=view();const cnt={kunden:V.kf.length,verkauf:V.deals.fi
  document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 10px;flex:none">⚡ 40-Sek-Pitch</button>`:"")+Object.entries(VIEWS).filter(([k])=>k!="angebot"&&(k!="kontakte"||canSeeAll())&&(k!="preise"||(SERVER&&ME.role=="admin"))&&(fo?k!="firmen":["firmen","kontakte","einstellungen"].includes(k))).map(([k,v])=>`<a href="#${k}" class="${k==cur||(cur=="angebot"&&k=="auftraege")?"on":""}">${v}${cnt[k]!=null?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
  :`<div class="foot">Vorschau · Beispieldaten<br><button class="btn s" id="reset" style="margin-top:8px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Daten zurücksetzen</button></div>`);
  if(!SERVER)document.getElementById("reset").onclick=()=>openDlg(`<h2>Daten zurücksetzen?</h2><p>Alle deine Testeingaben werden gelöscht und die Beispieldaten wiederhergestellt.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Zurücksetzen</button></div>`,()=>{D=structuredClone(SEED);save();render();toast("Beispieldaten wiederhergestellt")});}
-const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"uebersicht";
+const view=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"arbeitsplatz";
 function head(t,s,btn){return `<div class="head"><div><h1>${t}</h1><p class="sub">${s}</p></div>${btn||""}</div>`}
 
 const R={
@@ -285,8 +285,9 @@ auftraege(){return head("Angebote & Aufträge","Angebote erstellen, Status verfo
 
 muster(){return head("Musterversand","Welche Muster an wen gehen",'<button class="btn p" data-new="muster">+ Musteranfrage</button>')+`<div class="card"><table class="stack"><thead><tr><th>Kunde</th><th>Bauvorhaben</th><th>Muster</th><th>Angefragt</th><th>Status</th><th></th></tr></thead><tbody>${V.muster.map(m=>`<tr><td><b>${esc(kn(m.kunde))}</b></td><td>${m.projekt&&projekt(m.projekt)?esc(projekt(m.projekt).name):"–"}</td><td>${esc(m.artikel)}</td><td>${fdate(m.datum)}</td><td><span class="tag ${m.status=="Versendet"?"ok":"pink"}">${esc(m.status)}</span></td><td>${m.status=="Offen"?`<button class="btn s" data-ship="${m.id}">Als versendet markieren</button>`:""}</td></tr>`).join("")}</tbody></table></div>`},
 
-aufgaben(){const mine=filt&&TEAM.some(t=>t[0]==filt)?filt:"";const list=V.aufgaben.filter(a=>!mine||a.wer==mine).sort((a,b)=>a.done-b.done||a.bis.localeCompare(b.bis));
- return head("Aufgaben","Wer macht was bis wann",'<button class="btn p" data-new="aufgabe">+ Neue Aufgabe</button>')+`<div class="tools"><select id="filt"><option value="">Ganzes Team</option>${teamOpts(mine)}</select></div><div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}</span><span class="who">${esc(a.wer)} · ${fdate(a.bis)}</span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>`},
+aufgaben(){const mine=filt&&TEAM.some(t=>t[0]==filt)?filt:"";const list=V.aufgaben.filter(a=>(a.kat||"job")==atab&&(!mine||a.wer==mine)).sort((a,b)=>a.done-b.done||(a.bis||"").localeCompare(b.bis||""));
+ const n=k=>V.aufgaben.filter(a=>(a.kat||"job")==k&&!a.done).length;
+ return head("Aufgaben",atab=="job"?"Jobaufgaben: Kunden, Projekte, Angebote, Muster":"Interne To-dos: Büro, Organisation – nichts mit Kunden",atab=="job"?'<button class="btn p" data-new="aufgabe">+ Jobaufgabe</button>':'<button class="btn p" data-new="todo">+ Internes To-do</button>')+`<div class="tools"><button class="btn ${atab=="job"?"p":""}" data-atab="job">Jobaufgaben (${n("job")})</button><button class="btn ${atab=="intern"?"p":""}" data-atab="intern">Interne To-dos (${n("intern")})</button><select id="filt" style="margin-left:auto;max-width:220px"><option value="">Ganzes Team</option>${teamOpts(mine)}</select></div><div class="card"><ul class="list">${list.map(a=>`<li class="${a.done?"done":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.ergebnis?`<div class="note">✓ ${esc(a.ergebnis)}</div>`:""}${a.deal&&D.deals.some(d=>d.id==a.deal)?` <a class="note" href="#" data-edit="deal" data-id="${a.deal}">Chance öffnen →</a>`:""}</span><span class="who">${esc(a.wer||"wer Zeit hat")} · ${fdate(a.bis)}</span><button class="btn s" data-del="aufgaben" data-id="${a.id}" aria-label="löschen">✕</button></li>`).join("")||'<li class="empty">Keine Aufgaben.</li>'}</ul></div>`},
 
 team(){return head("Team","Rollen im System – später mit Logins und Rechten")+`<div class="team">${TEAM.map(([n,r])=>`<div class="card person"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div><b>${esc(n)}</b><div class="note">${esc(r)}</div><div class="note">${V.aufgaben.filter(a=>a.wer==n&&!a.done).length} offene Aufgaben</div></div></div>`).join("")}</div>`}
 };
@@ -389,6 +390,31 @@ R.einstellungen=function(){
  return head("Einstellungen",ro?"Nur Administratoren können hier ändern":"Gesellschaften, Marken und wer was darf","")+
   `<div class="tools">${tabs.map(([k,l])=>`<button class="btn ${k==stab?"p":""}" data-stab="${k}">${l}</button>`).join("")}${!ro&&!["gesellschaften","rechte","regeln"].includes(stab)?`<button class="btn" data-snew="${stab}" style="margin-left:auto">+ Neu</button>`:""}</div>`+body};
 
+R.arbeitsplatz=function(){const me=meName();const t=today();const in7=addDays(t,7);
+ const offen=V.aufgaben.filter(a=>!a.done);
+ const job=offen.filter(a=>(a.kat||"job")=="job"&&a.wer==me);
+ const ueb=job.filter(a=>a.typ=="Übergabe");const rest=job.filter(a=>a.typ!="Übergabe");
+ const ueber=rest.filter(a=>a.bis&&a.bis<t),heute=rest.filter(a=>a.bis==t),bald=rest.filter(a=>a.bis>t&&a.bis<=in7);
+ const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&d.betreuer==me);const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>a.next_date.localeCompare(b.next_date));
+ const deleg=offen.filter(a=>a.typ=="Delegiert"&&a.von==me);
+ const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||a.wer==me)).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
+ const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${a.deal&&D.deals.some(d=>d.id==a.deal)?` <a class="note" href="#" data-edit="deal" data-id="${a.deal}">Chance öffnen →</a>`:""}</span><span class="who">${a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
+ const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list">${arr.map(a=>tl(a)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
+ const hint=SERVER&&!mePerson()?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
+ return head("Mein Arbeitsplatz",`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`)+hint+
+ `<div class="tools"><button class="btn p" data-pitch>⚡ 40-Sek-Pitch</button><button class="btn" data-new="aufgabe">+ Jobaufgabe</button><button class="btn" data-new="todo">+ Internes To-do</button><a class="btn" href="#kunden">Kontakte</a><a class="btn" href="#auftraege">Angebote</a><a class="btn" href="#muster">Muster</a></div>
+ ${ueb.length?block("Neu an dich übergeben",ueb,"","pink"):""}
+ <div class="grid2"><div>
+ ${block("Überfällig",ueber,"Nichts überfällig 👍","pink")}
+ ${block("Heute",heute,"Für heute nichts geplant.")}
+ ${block("Nächste 7 Tage",bald,"Nichts in den nächsten 7 Tagen.")}
+ </div><div>
+ <div class="card"><h2>Rückrufe & nächste Aktionen fällig${ruck.length?` <span class="tag pink">${ruck.length}</span>`:""}</h2>${ruck.length?`<ul class="list">${ruck.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.next_action||"Nachfassen")}</b> · ${esc(d.titel)}<div class="note">${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</div></span><span class="who">${d.next_date<t?'<span class="tag pink">überfällig</span> ':""}${fdate(d.next_date)} <button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px">📞</button></span></li>`).join("")}</ul>`:'<p class="empty">Keine fälligen Rückrufe.</p>'}
+  <p class="note" style="margin:8px 0 0">${deals.length} aktive Chancen in deiner Verantwortung · <a href="#verkauf">alle ansehen →</a></p></div>
+ ${deleg.length?block("Von dir delegiert – noch offen",deleg,""):""}
+ ${block("Interne To-dos",intern,"Keine offenen To-dos.")}
+ </div></div>`};
+
 R.firmen=function(){
  const st=id=>{const f=x=>(x.firma||1)==id;const open=D.deals.filter(d=>f(d)&&!["Gewonnen","Verloren"].includes(d.stage));
   return{open:open.reduce((a,d)=>a+d.wert,0),nOpen:open.length,ang:D.auftraege.filter(o=>f(o)&&["Entwurf","Versendet"].includes(o.status)).length,
@@ -404,7 +430,7 @@ R.team=function(){return head("Team","Rollen, Marken und Rechte pro Person")+`<d
  const sees=AREAS.filter(([a])=>(rt[a]||"").includes("r")).length;
  return `<div class="card person" style="align-items:start"><div class="av">${n.split(" ").map(x=>x[0]).join("")}</div><div style="flex:1"><b>${esc(n)}</b><div class="note">${esc(r)}</div>
  <div class="tools" style="margin:8px 0 4px">${t.roles.map(x=>`<span class="tag">${esc(x)}</span>`).join("")||'<span class="tag pink">keine Rolle</span>'}</div>
- <div class="note">${t.marken.length} Marke(n) · sieht ${sees} von ${AREAS.length} Bereichen${(rt.kalkulation||"").includes("r")?" · <b>sieht Kalkulation</b>":""}</div>
+ <div class="note">${t.login?"Login: "+esc(t.login)+" · ":'<span style="color:var(--pink)">kein Login zugeordnet</span> · '}${t.marken.length} Marke(n) · sieht ${sees} von ${AREAS.length} Bereichen${(rt.kalkulation||"").includes("r")?" · <b>sieht Kalkulation</b>":""}</div>
  ${canAdmin()?`<button class="btn s" style="margin-top:8px" data-tedit="${esc(n)}">Rollen & Marken</button>`:""}</div></div>`}).join("")}</div>
  <p class="note">Im Echtbetrieb werden diese Rollen den Anmelde-Zugängen zugeordnet.</p>`};
 
@@ -436,12 +462,13 @@ function editSetting(kind,obj){
   const o={name:val(f,"name"),typ:f.elements.typ.value,notiz:val(f,"notiz")};if(obj)Object.assign(h,o);else S.hersteller.push({id:nid(S.hersteller),...o});saveS("Gespeichert")})}}
 
 function editTeam(n){const t=S.team[n]||(S.team[n]={roles:[],marken:[]});openDlg(`<h2>${esc(n)}</h2><div class="f">
- <div class="w"><div class="note" style="margin-bottom:6px">Rollen (kombinierbar)</div><div class="team" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px">${Object.keys(S.rollen).map(r=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="role" value="${esc(r)}" style="width:22px;min-height:22px" ${t.roles.includes(r)?"checked":""}> ${esc(r)}</label>`).join("")}</div></div>
+ <label class="w">Login-E-Mail<input name="login" type="email" value="${esc(t.login||"")}" placeholder="mit dieser E-Mail meldet sich ${esc(n.split(" ")[0])} an"></label><div class="w"><div class="note" style="margin-bottom:6px">Rollen (kombinierbar)</div><div class="team" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px">${Object.keys(S.rollen).map(r=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="role" value="${esc(r)}" style="width:22px;min-height:22px" ${t.roles.includes(r)?"checked":""}> ${esc(r)}</label>`).join("")}</div></div>
  <div class="w"><div class="note" style="margin:10px 0 6px">Berechtigte Marken</div><div class="team" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px">${S.marken.map(m=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="mk" value="${m.id}" style="width:22px;min-height:22px" ${t.marken.includes(m.id)?"checked":""}> ${esc(m.name)}</label>`).join("")}</div></div></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{
- t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
+ t.login=val(f,"login");t.roles=[...f.querySelectorAll("[name=role]:checked")].map(x=>x.value);t.marken=[...f.querySelectorAll("[name=mk]:checked")].map(x=>+x.value);saveS("Rollen gespeichert")})}
 
-document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="uebersicht";render();return}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if(b){atab=b.dataset.atab;render()}});
+document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="arbeitsplatz";render();return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[data-srole],[data-sedit],[data-snew],[data-sreset],[data-tedit]");if(!b)return;
  if(b.dataset.stab){stab=b.dataset.stab;render()}
  else if(b.dataset.srole){srole=b.dataset.srole;render()}
@@ -749,7 +776,10 @@ function callDlg(d,art){art=art||"Anruf";const call=art=="Anruf";
 /* ---- Übergabe Innendienst -> Fachberater, Delegation Fachberater -> Innendienst ---- */
 const byRole=r=>Object.entries(S.team).filter(([,t])=>t.roles.includes(r)).map(([n])=>n);
 const nameOpts=(arr,v)=>arr.map(n=>`<option ${n==v?"selected":""}>${esc(n)}</option>`).join("");
-const meName=()=>ME?ME.name:"Denise Havla";
+/** Team-Person des angemeldeten Logins (Zuordnung unter Team → Rollen & Marken → Login-E-Mail) */
+const mePerson=()=>{if(!ME)return "Denise Havla";const e=(ME.email||"").toLowerCase();const hit=Object.entries(S.team).find(([,t])=>(t.login||"").toLowerCase()==e);
+ return hit?hit[0]:(S.team[ME.name]?ME.name:"")};
+const meName=()=>mePerson()||(ME?ME.name:"");
 function handoffDlg(d){const fbs=byRole("Fachberater");
  openDlg(`<h2>➜ An Fachberater übergeben</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))}</p><div class="f">
  <label>Fachberater<select name="fb">${nameOpts(fbs,fbs.includes(d.betreuer)?d.betreuer:fbs[0])}</select></label><label>Erstkontakt bis<input name="bis" type="date" required value="${addDays(today(),1)}"></label>
@@ -891,8 +921,10 @@ muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f"><label>Kunde<select 
  const f=dlg.querySelector("form");const w=()=>{const k=+f.elements.kunde.value,pj=+f.elements.projekt.value;const prev=V.muster.filter(m=>(pj&&m.projekt==pj)||m.kunde==k);
   f.querySelector("#mwarn").innerHTML=prev.length?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px"><b>Achtung – bereits Muster erhalten:</b>${prev.map(m=>`<div>${esc(m.artikel)} <span class="note">an ${esc(kn(m.kunde))} · ${fdate(m.datum)} · ${esc(m.status)}</span></div>`).join("")}<div class="note">Versand ist trotzdem möglich.</div></div>`:""};
  f.elements.kunde.onchange=w;f.elements.projekt.onchange=w;w()},
-aufgabe(){openDlg(`<h2>Neue Aufgabe</h2><div class="f"><label class="w">Was ist zu tun<input name="t" required></label><label>Wer<select name="wer">${teamOpts()}</select></label><label>Bis<input name="bis" type="date" value="${today()}"></label></div>
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{store("aufgaben",{t:val(f,"t"),wer:f.elements.wer.value,bis:f.elements.bis.value||today(),done:false},"Aufgabe angelegt")})}
+aufgabe(){openDlg(`<h2>Neue Jobaufgabe</h2><div class="f"><label class="w">Was ist zu tun<input name="t" required placeholder="z. B. Angebot Hotel Alpenblick nachfassen"></label><label class="w">Verkaufschance (optional)<select name="deal"><option value="0">–</option>${V.deals.filter(d=>AKTIV.includes(d.stage)).map(d=>`<option value="${d.id}">${esc(d.titel)} · ${esc(kn(d.kunde))}</option>`).join("")}</select></label><label>Wer<select name="wer">${teamOpts(meName())}</select></label><label>Bis<input name="bis" type="date" value="${today()}"></label></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{const w=f.elements.wer.value;store("aufgaben",{t:val(f,"t"),wer:w,von:meName()!=w?meName():"",bis:f.elements.bis.value||today(),done:false,kat:"job",deal:+f.elements.deal.value||0},"Jobaufgabe angelegt")})},
+todo(){openDlg(`<h2>Internes To-do</h2><p class="note" style="margin-top:-8px">Büro & Organisation – z. B. Geschirrspültabs kaufen, Küche, Drucker, Post</p><div class="f"><label class="w">Was ist zu tun<input name="t" required></label><label>Wer<select name="wer"><option value="">Wer Zeit hat</option>${teamOpts(meName())}</select></label><label>Bis<input name="bis" type="date" value="${addDays(today(),3)}"></label></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>{store("aufgaben",{t:val(f,"t"),wer:f.elements.wer.value,von:meName(),bis:f.elements.bis.value||today(),done:false,kat:"intern"},"To-do angelegt")})}
 };
 const COLL={kunde:"kf",deal:"deals",auftrag:"auftraege"};
 function done(m){save();render();toast(m)}
