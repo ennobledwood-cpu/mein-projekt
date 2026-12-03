@@ -842,7 +842,7 @@ R.angebot=function(){const o=OFFER;if(!o)return head("Angebot","Kein Angebot ge�
  <div class="tools" style="margin:0"><a class="btn" href="#auftraege">← Liste</a>${o.id?`<button class="btn" data-oprint>Kundenansicht / PDF</button>`:""}</div></div>
  ${oExpired(o)?`<div class="card" style="border-left:6px solid var(--pink)"><b>Abgelaufen am ${fdate(o.gueltig_bis)}.</b> Annahme gesperrt – Angebot prüfen und neue Gültigkeit setzen (QUO-03).</div>`:""}
  <div class="card"><div class="f" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-  <label>Kunde<select data-o="kunde" ${dis}>${kundOpts(o.kunde)}</select></label><label>Bauvorhaben<select data-o="projekt" ${dis}>${projOpts(o.projekt)}</select></label>
+  <div class="w" id="okp">${kpHtml({name:"okunde",val:o.kunde,label:"Kunde"})}</div><label class="w">Bauvorhaben<select data-o="projekt" ${dis}>${projOpts(o.projekt)}</select></label>
   <label>Kundengruppe<select data-o="gruppe" ${dis}>${opts([["Privat","Privat (0 %)"],["Handwerker / Zimmerer","Handwerker / Zimmerer (7,5 %)"],["Großhandel","Großhandel (15 %)"]],o.gruppe||"Privat")}</select></label>
   <label>Fachberater<select data-o="betreuer" ${dis}>${teamOpts(o.betreuer)}</select></label>
   <label>Datum<input type="date" data-o="datum" value="${esc(o.datum)}" ${dis}></label><label>Gültig bis<input type="date" data-o="gueltig_bis" value="${esc(o.gueltig_bis)}" ${o.status=="Versendet"||ed?"":"disabled"}></label>
@@ -955,16 +955,18 @@ document.addEventListener("input",e=>{if(OFFER&&e.target.dataset&&e.target.datas
 /* Kalkulator → Angebot */
 function toOffer(){const drafts=V.auftraege.filter(a=>a.status=="Entwurf");
  openDlg(`<h2>In Angebot übernehmen</h2><div class="f"><label class="w">Angebot<select name="oid"><option value="">+ Neues Angebot</option>${drafts.map(a=>`<option value="${a.id}">${esc(a.nr)} · ${esc(kn(a.kunde))}</option>`).join("")}</select></label>
- <label class="w">Kunde (bei neuem Angebot)<select name="kunde">${kundOpts()}</select></label><label>Art<select name="art">${Object.entries(ART).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label></div>
+ ${kpHtml({name:"kunde",label:"Kunde (bei neuem Angebot)"})}<label>Art<select name="art">${Object.entries(ART).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Übernehmen</button></div>`,f=>{
  const oid=+f.elements.oid.value;const base=oid?D.auftraege.find(a=>a.id==oid):newOffer(+f.elements.kunde.value);if(!base.kunde){toast("⚠ Bitte zuerst einen Kunden anlegen");return}
  const {familie,seite,profil,breite,staerke,laenge,modus,menge,sichtbreite}=kIn;
  OFFER=structuredClone(base);if(!oid)OFFER.gruppe=kIn.gruppe||OFFER.gruppe;OFFER.pos.push({typ:"holz",art:f.elements.art.value,ref:null,params:{familie,seite,profil,breite,staerke,laenge,modus,menge:+menge||0,sichtbreite},t:"wird berechnet …",m:+menge||0,p:0,einheit:"m²"});
- location.hash="angebot";saveOffer("In Angebot übernommen")})}
+ location.hash="angebot";saveOffer("In Angebot übernommen")});kpWire(dlg.querySelector("form"),{name:"kunde",label:"Kunde (bei neuem Angebot)"})}
 
 function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","kontakte","einstellungen"].includes(v))v="firmen";scope();
  const ae=document.activeElement,key=ae&&ae.closest&&ae.closest("main")?(ae.dataset.k?`[data-k="${ae.dataset.k}"]`:ae.id?"#"+ae.id:null):null;let pos=null;try{pos=ae.selectionStart}catch(e){}
  document.body.classList.toggle("nofirma",!FIRMA);document.getElementById("main").innerHTML=R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
+ if(v=="angebot"&&OFFER){const ok=document.getElementById("okp");const ed=oEditable(OFFER);
+  if(ok)kpWire(ok,{name:"okunde",label:"Kunde",fix:!ed,proj:'[data-o="projekt"]',onPick:id=>{if(OFFER.kunde==id)return;OFFER.kunde=id;if(!OFFER.id){const n=newOffer(id);OFFER.gruppe=n.gruppe}oAuto();render()}})}
  if(v=="aufgaben"){const tf=document.getElementById("taskform");if(tf){taskFormWire(tf);document.getElementById("tasksave").onclick=async()=>{if(!tf.reportValidity())return;await taskFormSave(tf,atab)}}}
  if(v=="mappe"&&MAPPE){const el=document.getElementById("mfiles");if(el)filesBlock("projekte",MAPPE,el)}
  if(key){const n=document.querySelector(key);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}}
@@ -1067,49 +1069,52 @@ const kontaktProj=id=>[...new Set(kontaktDeals(id).map(d=>d.projekt).filter(Bool
 function kontaktZeile(k){const ps=kontaktProj(k.id),ad=kontaktDeals(k.id).filter(d=>AKTIV.includes(d.stage)).sort((a,b)=>(b.id-a.id))[0];
  return `<b>${esc(k.firma)}</b>${k.kontakt?" · "+esc(k.kontakt):""}<div class="note">${[k.rolle,k.ort,k.tel].filter(Boolean).map(esc).join(" · ")||"keine weiteren Angaben"}</div>
  ${ps.length?`<div class="note">🏠 ${ps.slice(0,2).map(p=>esc(p.name)).join(", ")}${ps.length>2?` +${ps.length-2}`:""}</div>`:""}${ad?`<div class="note">💼 ${esc(ad.stage)} · ${esc((ad.betreuer||"").split(" ")[0])}${ad.next_date?" · nächste Aktion "+fdate(ad.next_date):""}</div>`:""}`}
-function kpHtml(){return `<div class="w" data-kp><label>Kontakt <span class="note">– zuerst: Name, Firma, Ort oder Telefon</span><input data-kpq autocomplete="off" placeholder="z. B. Huber David"></label>
- <input type="hidden" name="tkunde"><input type="hidden" name="kname"><input type="hidden" name="ktel"><div data-kpout></div></div>`}
-function kpWire(f){const box=f.querySelector("[data-kp]");if(!box)return;const q=box.querySelector("[data-kpq]"),out=box.querySelector("[data-kpout]");let neu=false;
- const projSel=f.elements.tprojekt,dealSel=f.elements.tdeal;
- const draw=()=>{const id=+f.elements.tkunde.value,kname=f.elements.kname.value;
-  if(id&&kunde(id)){const k=kunde(id);q.closest("label").hidden=true;
-   out.innerHTML=`<div class="kpsel ok"><span>✓ <b>verlinkt:</b> ${kontaktZeile(k)}</span><span style="display:flex;gap:6px;align-items:flex-start">${k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}<button type="button" class="btn s" data-kpx>ändern</button></span></div>`;return}
-  if(kname){q.closest("label").hidden=true;out.innerHTML=`<div class="kpsel"><span>✗ <b>vorgemerkt:</b> ${esc(kname)}${f.elements.ktel.value?" · "+esc(f.elements.ktel.value):""}<div class="note">Noch kein Kontakt angelegt – wer die Aufgabe bekommt, kann ihn mit einem Klick anlegen.</div></span><button type="button" class="btn s" data-kpx>ändern</button></div>`;return}
-  q.closest("label").hidden=false;const v=q.value.trim();
-  if(neu){const t=v;out.innerHTML=`<div class="kpnew"><div class="note" style="margin-bottom:6px">✗ Noch kein Kontakt angelegt${t?` für „${esc(t)}“`:""}</div><div class="f" style="margin:0">
-   <label>Name / Firma<input data-kn value="${esc(t)}"></label><label>Telefon<input data-kt inputmode="tel" placeholder="für den Rückruf"></label>
+/** Kontaktfeld überall gleich. c={name, val, merk (nur vormerken erlaubt), label} */
+function kpHtml(c){c=c||{};const n=c.name||"tkunde";return `<div class="w" data-kp="${n}"><label>${c.label||"Kontakt"} <span class="note">– Name, Firma, Ort oder Telefon</span><input data-kpq autocomplete="off" placeholder="z. B. Huber David"></label>
+ <input type="hidden" name="${n}" value="${c.val||""}">${c.merk?'<input type="hidden" name="kname"><input type="hidden" name="ktel">':""}<div data-kpout></div></div>`}
+/** c={name, merk, proj:selector, deal:selector, onPick:fn(id)} */
+function kpWire(root,c){c=c||{};const n=c.name||"tkunde";const box=root&&root.querySelector(`[data-kp="${n}"]`);if(!box)return;
+ const q=box.querySelector("[data-kpq]"),out=box.querySelector("[data-kpout]"),idEl=box.querySelector(`[name="${n}"]`),knEl=box.querySelector('[name="kname"]'),ktEl=box.querySelector('[name="ktel"]');let neu=false;
+ const projSel=c.proj?root.querySelector(c.proj):null,dealSel=c.deal?root.querySelector(c.deal):null;
+ const draw=()=>{const id=+idEl.value,kname=knEl?knEl.value:"";
+  if(id&&kunde(id)){const k=kunde(id);q.closest("label").style.display="none";
+   out.innerHTML=`<div class="note" style="margin-bottom:4px">${c.label||"Kontakt"}</div><div class="kpsel ok"><span>✓ <b>verlinkt:</b> ${kontaktZeile(k)}</span><span style="display:flex;gap:6px;align-items:flex-start">${k.tel?`<a class="btn s" href="tel:${esc(k.tel)}">📞</a>`:""}${c.fix?"":`<button type="button" class="btn s" data-kpx>${c.lock?"🔒 ändern":"ändern"}</button>`}</span></div>`;return}
+  if(kname){q.closest("label").style.display="none";out.innerHTML=`<div class="kpsel"><span>✗ <b>vorgemerkt:</b> ${esc(kname)}${ktEl.value?" · "+esc(ktEl.value):""}<div class="note">Noch kein Kontakt angelegt – wer die Aufgabe bekommt, kann ihn mit einem Klick anlegen.</div></span><button type="button" class="btn s" data-kpx>ändern</button></div>`;return}
+  q.closest("label").style.display="";const v=q.value.trim();
+  if(neu){out.innerHTML=`<div class="kpnew"><div class="note" style="margin-bottom:6px">✗ Noch kein Kontakt angelegt${v?` für „${esc(v)}“`:""}</div><div class="f" style="margin:0">
+   <label>Name / Firma<input data-kn value="${esc(v)}"></label><label>Telefon<input data-kt inputmode="tel" placeholder="für den Rückruf"></label>
    <label>E-Mail<input data-km type="email"></label><label>Rolle<select data-kr>${ROLLEN.map(r=>`<option value="${esc(r)}">${esc(r||"–")}</option>`).join("")}</select></label></div>
-   <div data-kpdup></div><div class="act" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn s p" data-kpadd>Kontakt anlegen & verlinken</button><button type="button" class="btn s" data-kpmerk>Nur vormerken</button><button type="button" class="btn s" data-kpcancel>Abbrechen</button></div></div>`;
+   <div data-kpdup></div><div class="act" style="justify-content:flex-start;margin-top:8px"><button type="button" class="btn s p" data-kpadd>Kontakt anlegen & verlinken</button>${knEl?'<button type="button" class="btn s" data-kpmerk>Nur vormerken</button>':""}<button type="button" class="btn s" data-kpcancel>Abbrechen</button></div></div>`;
    const tel=out.querySelector("[data-kt]");tel.oninput=()=>{const d=ziff(tel.value);const hit=d.length>=6?D.kunden.find(k=>ziff(k.tel).endsWith(d.slice(-6))):null;
     out.querySelector("[data-kpdup]").innerHTML=hit?`<div class="note" style="color:var(--pink);margin-top:6px">Diese Nummer gibt es schon: <a href="#" data-kpid="${hit.id}">${esc(hit.firma)} – diesen verlinken</a></div>`:""};return}
   const pid=projSel?+projSel.value:0;
-  if(v.length<2){if(pid&&!id){const ks=[...new Set(D.deals.filter(d=>d.projekt==pid).map(d=>d.kunde))].map(kunde).filter(Boolean);
+  if(v.length<2){if(pid){const ks=[...new Set(D.deals.filter(d=>d.projekt==pid).map(d=>d.kunde))].map(kunde).filter(Boolean);
     out.innerHTML=ks.length?`<div class="note" style="margin:4px 0">Beteiligte an diesem Bauvorhaben – ist es einer davon?</div><div class="kplist">${ks.map(k=>`<button type="button" class="kpitem" data-kpid="${k.id}">${kontaktZeile(k)}</button>`).join("")}<button type="button" class="kpitem" data-kpneu><b>+ Neuer Kontakt zu diesem Bauvorhaben</b></button></div>`:""}else out.innerHTML="";return}
   const hs=kontaktTreffer(v);
   out.innerHTML=`<div class="kplist">${hs.map(k=>`<button type="button" class="kpitem" data-kpid="${k.id}">${kontaktZeile(k)}</button>`).join("")}
-   ${hs.length?"":`<div class="note" style="padding:6px 2px">✗ Kein Kontakt gefunden.</div>`}<button type="button" class="kpitem" data-kpneu><b>+ „${esc(v)}“ als neuen Kontakt anlegen</b> <span class="note">oder nur vormerken</span></button></div>`};
- const pick=id=>{f.elements.tkunde.value=id;f.elements.kname.value="";f.elements.ktel.value="";neu=false;
-  if(projSel){const ps=kontaktProj(id);const cur=+projSel.value;projSel.innerHTML=(ps.length?`<optgroup label="Bauvorhaben dieses Kontakts">${ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup><optgroup label="Alle Bauvorhaben">`:"")+projOpts(cur)+(ps.length?"</optgroup>":"");
-   if(cur)projSel.value=cur;}
+   ${hs.length?"":`<div class="note" style="padding:6px 2px">✗ Kein Kontakt gefunden.</div>`}<button type="button" class="kpitem" data-kpneu><b>+ „${esc(v)}“ als neuen Kontakt anlegen</b>${knEl?' <span class="note">oder nur vormerken</span>':""}</button></div>`};
+ const pick=id=>{idEl.value=id;if(knEl){knEl.value="";ktEl.value=""}neu=false;
+  if(projSel&&!projSel.disabled){const ps=kontaktProj(id);const cur=+projSel.value;projSel.innerHTML=(ps.length?`<optgroup label="Bauvorhaben dieses Kontakts">${ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup><optgroup label="Alle Bauvorhaben">`:"")+projOpts(cur)+(ps.length?"</optgroup>":"");
+   if(cur)projSel.value=cur}
   if(dealSel){const ds=kontaktDeals(id).filter(d=>AKTIV.includes(d.stage));if(ds.length==1&&!+dealSel.value){dealSel.value=ds[0].id;if(projSel&&!+projSel.value&&ds[0].projekt)projSel.value=ds[0].projekt}}
-  draw()};
+  draw();if(c.onPick)c.onPick(id)};
  q.oninput=()=>{neu=false;draw()};
- if(projSel)projSel.addEventListener("change",()=>{if(!+f.elements.tkunde.value&&!q.value)draw()});
+ if(projSel)projSel.addEventListener("change",()=>{if(!+idEl.value&&!q.value)draw()});
  box.addEventListener("click",async e=>{const t=e.target;
   const kp=t.closest("[data-kpid]");if(kp){e.preventDefault();pick(+kp.dataset.kpid);return}
-  if(t.closest("[data-kpneu]")){neu=true;draw();const n=out.querySelector("[data-kt]");if(n)n.focus();return}
+  if(t.closest("[data-kpneu]")){neu=true;draw();const x=out.querySelector("[data-kt]");if(x)x.focus();return}
   if(t.closest("[data-kpcancel]")){neu=false;draw();return}
-  if(t.closest("[data-kpx]")){f.elements.tkunde.value="";f.elements.kname.value="";f.elements.ktel.value="";draw();q.focus();q.select();return}
-  if(t.closest("[data-kpmerk]")){const n=out.querySelector("[data-kn]").value.trim();if(!n){toast("⚠ Bitte einen Namen eingeben");return}
-   f.elements.kname.value=n;f.elements.ktel.value=out.querySelector("[data-kt]").value.trim();neu=false;draw();return}
-  if(t.closest("[data-kpadd]")){const n=out.querySelector("[data-kn]").value.trim();if(!n){toast("⚠ Bitte einen Namen eingeben");return}
-   t.disabled=true;try{const id=await kontaktAnlegen({firma:n,tel:out.querySelector("[data-kt]").value.trim(),mail:out.querySelector("[data-km]").value.trim(),rolle:out.querySelector("[data-kr]").value});
+  if(t.closest("[data-kpx]")){idEl.value="";if(knEl){knEl.value="";ktEl.value=""}draw();q.focus();q.select();return}
+  if(t.closest("[data-kpmerk]")){const nm=out.querySelector("[data-kn]").value.trim();if(!nm){toast("⚠ Bitte einen Namen eingeben");return}
+   knEl.value=nm;ktEl.value=out.querySelector("[data-kt]").value.trim();neu=false;draw();return}
+  if(t.closest("[data-kpadd]")){const nm=out.querySelector("[data-kn]").value.trim();if(!nm){toast("⚠ Bitte einen Namen eingeben");return}
+   t.disabled=true;try{const id=await kontaktAnlegen({firma:nm,tel:out.querySelector("[data-kt]").value.trim(),mail:out.querySelector("[data-km]").value.trim(),rolle:out.querySelector("[data-kr]").value});
     pick(id);toast("Kontakt angelegt & verlinkt")}catch(err){t.disabled=false;if(err.message!="login")toast("⚠ "+err.message)}}});
- f._kpPick=pick;draw()}
+ root._kpPick=pick;draw()}
 async function kontaktAnlegen(o){const id=await saveRec("kunden",{firma:o.firma,kontakt:"",rolle:o.rolle||"",tel:o.tel||"",mail:o.mail||"",adresse:"",ort:o.ort||""});
  await saveRec("kf",{kunde:id,firma:FIRMA,typ:"Interessent",betreuer:meName(),newsletter:false,notiz:""});if(SERVER)await reload();else save();scope();return id}
 function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
- return `<div class="f">${kat=="intern"?"":`<div class="w"><div class="note" style="margin-bottom:6px">Thema</div><input type="hidden" name="thema"><div class="tools" style="margin:0" data-thema>${THEMEN.map(([t,i])=>`<button type="button" class="btn s" data-th="${t}">${i} ${t}</button>`).join("")}</div></div>${kpHtml()}`}<label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
+ return `<div class="f">${kat=="intern"?"":`<div class="w"><div class="note" style="margin-bottom:6px">Thema</div><input type="hidden" name="thema"><div class="tools" style="margin:0" data-thema>${THEMEN.map(([t,i])=>`<button type="button" class="btn s" data-th="${t}">${i} ${t}</button>`).join("")}</div></div>${kpHtml({name:"tkunde",merk:true})}`}<label class="w">Was ist zu tun<input name="t" required placeholder="${kat=="intern"?"z. B. Geschirrspültabs kaufen":"z. B. Pläne vom Architekten anfordern"}"></label>
  <div class="w"><div class="note" style="margin-bottom:6px">Für wen? (mehrere möglich)</div><div class="tools" style="margin:0" data-wer>${kat=="intern"?`<button type="button" class="btn s" data-p="">Wer Zeit hat</button>`:""}${ppl.map(n=>`<button type="button" class="btn s ${n==me?"p":""}" data-p="${esc(n)}">${esc(n.split(" ")[0])}</button>`).join("")}</div>
  <div class="tools" style="margin:6px 0 0" data-wer>${ABTEILUNGEN.map(([a])=>`<button type="button" class="btn s" data-p="${a}">🏢 ${a}</button>`).join("")}</div></div>
  <label>Bis<input name="bis" type="date" value="${kat=="intern"?addDays(today(),3):today()}"></label>
@@ -1118,7 +1123,7 @@ function taskFormHtml(kat){const ppl=TEAM.map(([n])=>n),me=meName();
 function taskFormWire(f){f.querySelectorAll("[data-wer] [data-p]").forEach(b=>b.onclick=()=>b.classList.toggle("p"));
  f.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{const on=f.elements.thema.value==b.dataset.th;f.elements.thema.value=on?"":b.dataset.th;
   f.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("p",!on&&x==b));if(!on&&!val(f,"t"))f.elements.t.value=b.dataset.th+(b.dataset.th=="Rückruf"?" – ":": ");f.elements.t.focus()});
- kpWire(f);const sel=f.elements.tdeal;if(sel)sel.onchange=()=>{const d=D.deals.find(x=>x.id==+sel.value);if(d){if(d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt;if(!+f.elements.tkunde.value&&!f.elements.kname.value&&f._kpPick)f._kpPick(d.kunde)}}}
+ kpWire(f,{name:"tkunde",merk:true,proj:'[name="tprojekt"]',deal:'[name="tdeal"]'});const sel=f.elements.tdeal;if(sel)sel.onchange=()=>{const d=D.deals.find(x=>x.id==+sel.value);if(d){if(d.projekt&&!+f.elements.tprojekt.value)f.elements.tprojekt.value=d.projekt;if(!+f.elements.tkunde.value&&!f.elements.kname.value&&f._kpPick)f._kpPick(d.kunde)}}}
 async function taskFormSave(f,kat){const wer=[...f.querySelectorAll("[data-wer] [data-p].p")].map(b=>b.dataset.p);
  if(!wer.length){toast("⚠ Bitte mindestens eine Person oder Abteilung wählen");return false}
  const k=f.elements.tkunde&&+f.elements.tkunde.value?kunde(+f.elements.tkunde.value):null;
@@ -1187,7 +1192,7 @@ function lockFields(f,rec,names){if(!rec)return;for(const n of names){const el=f
  lab.style.position="relative";lab.appendChild(b)}}
 function aendHtml(t,id){const xs=(D.aenderungen||[]).filter(a=>a.t==t&&a.id==id);if(!xs.length)return "";
  return `<details style="margin-top:12px"><summary class="note">Änderungsprotokoll (${xs.length})</summary><ul class="list">${xs.map(a=>`<li><span><b>${esc(a.feld)}</b>: <s class="note">${esc(a.alt||"–")}</s> → ${esc(a.neu||"–")}</span><span class="who">${esc((a.wer||"").split(" ")[0])} · ${fdate((a.am||"").slice(0,10))}</span></li>`).join("")}</ul></details>`}
-const DEAL_LOCK=["titel","kunde","projekt","produkt","m2","wert","quelle","quelle_detail"];
+const DEAL_LOCK=["titel","projekt","produkt","m2","wert","quelle","quelle_detail"];
 const PROJ_LOCK=["name","adresse","plz","ort","bauherr","architekt","anwendung","flaeche","produkt","profil","masse","entscheidung","lieferwunsch","notiz"];
 const FORMS={
 kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ:"Interessent",betreuer:ME?ME.name:TEAM[1][0],newsletter:false})};
@@ -1220,7 +1225,7 @@ kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ
 deal(d){const x=d||{stage:"Neu",wahrsch:5,next_date:addDays(today(),2),betreuer:ME?ME.name:""};
  openDlg(`<h2>${d?"Verkaufschance":"Neue Verkaufschance"}</h2><div class="f">
  <label class="w">Titel<input name="titel" required value="${esc(x.titel)}" placeholder="z. B. Fassade EFH Mondsee"></label>
- <label>Kunde<select name="kunde" required>${kundOpts(x.kunde)}</select></label><label>Bauvorhaben<select name="projekt">${projOpts(x.projekt)}</select></label>
+ ${kpHtml({name:"kunde",val:x.kunde,label:"Kunde"})}<label class="w">Bauvorhaben<select name="projekt">${projOpts(x.projekt)}</select></label>
  <label class="w">Produkt / Holz<input name="produkt" list="prodlist" value="${esc(x.produkt)}"><datalist id="prodlist">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
  <label>Fläche (m² Brettmaß)<input name="m2" type="number" min="0" step="any" value="${esc(x.m2)}"></label><label>Wert netto (€)<input name="wert" type="number" min="0" step="any" value="${esc(x.wert)}"></label>
  <label>Stufe<select name="stage">${STAGES.map(s=>`<option ${s==x.stage?"selected":""}>${s}</option>`).join("")}</select></label><label>Wahrscheinlichkeit %<input name="wahrsch" type="number" min="0" max="100" value="${esc(prob(x))}"></label>
@@ -1246,7 +1251,7 @@ ${d&&aktionGesperrt(d)?`<div class="w" data-need><div class="note" style="margin
   if(o.stage=="Verloren"&&(!o.verlust||(o.verlust=="Sonstiger Grund"&&!o.verlust_notiz))){if(regelSperrt("verlust_grund")){toast(o.verlust?"⚠ Bitte den sonstigen Grund beschreiben":"⚠ Bitte einen Verlustgrund wählen");return}warn=" – ⚠ ohne Verlustgrund"}
   try{const src=await srcRead(f);delete src._todo;Object.assign(o,src)}catch(e){if(e.message!="login")toast("⚠ "+e.message);return}
   store("deals",d?{...o,id:d.id}:o,"Chance gespeichert"+warn)});
- const f=dlg.querySelector("form");srcWire(f);if(d){lockFields(f,d,DEAL_LOCK);f.querySelectorAll("[data-ak]").forEach(b=>b.onclick=()=>{dlg.close();aktionDlg(d,b.dataset.ak)})}f.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{dlg.close();const c=b.dataset.call;c=="uebergabe"?handoffDlg(d):c=="delegieren"?delegDlg(d):callDlg(d,c)});const sync=()=>{const st=f.elements.stage.value;
+ const f=dlg.querySelector("form");srcWire(f);kpWire(f,{name:"kunde",label:"Kunde",proj:'[name="projekt"]',lock:!!d});if(d){lockFields(f,d,DEAL_LOCK);f.querySelectorAll("[data-ak]").forEach(b=>b.onclick=()=>{dlg.close();aktionDlg(d,b.dataset.ak)})}f.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>{dlg.close();const c=b.dataset.call;c=="uebergabe"?handoffDlg(d):c=="delegieren"?delegDlg(d):callDlg(d,c)});const sync=()=>{const st=f.elements.stage.value;
   f.querySelectorAll("[data-lost]").forEach(e=>e.style.display=st=="Verloren"?"":"none");f.querySelectorAll("[data-need]").forEach(e=>e.style.display=st=="Verloren"||st=="Gewonnen"?"none":"");
   f.querySelector("[data-dlabel]").textContent=st=="Verschoben"?"Neuer Termin":"Datum";
   f.querySelector("#stagehint").textContent=st=="Verschoben"?"Verschoben: bitte den neuen Termin für die nächste Aktion setzen.":st=="Verloren"?"Verloren: Grund ist Pflicht. Die Chance kann später wieder geöffnet werden.":""};
@@ -1273,14 +1278,14 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
   store("projekte",p?{...o,id:p.id,land:p.land||"AT"}:o,"Bauvorhaben gespeichert")});if(p){lockFields(dlg.querySelector("form"),p,PROJ_LOCK);filesBlock("projekte",p.id)}},
 auftrag(a){const yr=today().slice(0,4);const x=a||{nr:"AN-"+(firmaObj()?.praefix||"X")+"-"+yr+"-"+String(V.auftraege.length+1).padStart(3,"0"),datum:today(),status:"Entwurf",pos:[{t:"",m:1,p:""}]};openDlg(`<h2>${a?"Angebot / Auftrag":"Neues Angebot"}</h2><div class="f">
  <label>Nummer<input name="nr" required value="${esc(x.nr)}"></label><label>Datum<input name="datum" type="date" value="${esc(x.datum)}"></label>
- <label>Kunde<select name="kunde">${kundOpts(x.kunde)}</select></label><label>Status<select name="status">${OSTAT.map(s=>`<option ${s==x.status?"selected":""}>${s}</option>`).join("")}</select></label>
+ ${kpHtml({name:"kunde",val:x.kunde,label:"Kunde"})}<label>Status<select name="status">${OSTAT.map(s=>`<option ${s==x.status?"selected":""}>${s}</option>`).join("")}</select></label>
  <div class="w"><div class="note" style="margin-bottom:6px">Positionen (Menge × Preis netto)</div>${x.pos.map(posRow).join("")}<button class="btn s" data-addpos>+ Position</button></div></div>${a?'<div id="files"></div>':""}
  <div class="act">${delBtn(a)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,(f,del)=>{
   if(del){destroy("auftraege",a.id,"Gelöscht");return}
   const ts=[...f.querySelectorAll("[name=pt]")],ms=[...f.querySelectorAll("[name=pm]")],ps=[...f.querySelectorAll("[name=pp]")];
   const o={nr:val(f,"nr"),datum:f.elements.datum.value,kunde:+f.elements.kunde.value,status:f.elements.status.value,pos:ts.map((t,i)=>({t:t.value.trim(),m:+ms[i].value||0,p:+ps[i].value||0})).filter(p=>p.t)};
-  store("auftraege",a?{...o,id:a.id}:o,"Gespeichert – Summe "+eur(sum(o)))});if(a)filesBlock("auftraege",a.id)},
-muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f"><label>Kunde<select name="kunde">${kundOpts()}</select></label><label>Bauvorhaben<select name="projekt">${projOpts()}</select></label>
+  store("auftraege",a?{...o,id:a.id}:o,"Gespeichert – Summe "+eur(sum(o)))});kpWire(dlg.querySelector("form"),{name:"kunde",label:"Kunde"});if(a)filesBlock("auftraege",a.id)},
+muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f">${kpHtml({name:"kunde",label:"Kunde"})}<label class="w">Bauvorhaben<select name="projekt">${projOpts()}</select></label>
  <label class="w">Welche Muster<input name="artikel" required list="prodlist" placeholder="z. B. Musterset karbonisierte Lärche"><datalist id="prodlist">${PRODUKTE.map(p=>`<option value="Musterset ${esc(p)}">`).join("")}</datalist></label><div class="w" id="mwarn"></div>
  <label class="w">Nächste Aktion nach dem Versand<input name="next" value="Rückmeldung zu den Mustern einholen"></label></div>
  <p class="note">Ennobled-Muster sind kostenlos. Keine Muster ohne nächste Aufgabe – sie wird automatisch für 3 Werktage nach Versand angelegt (PROD-05).</p>
@@ -1290,7 +1295,7 @@ muster(){openDlg(`<h2>Neue Musteranfrage</h2><div class="f"><label>Kunde<select 
    if(!SERVER)save();await reload();render();toast("Musteranfrage und Folgeaufgabe angelegt")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});
  const f=dlg.querySelector("form");const w=()=>{const k=+f.elements.kunde.value,pj=+f.elements.projekt.value;const prev=V.muster.filter(m=>(pj&&m.projekt==pj)||m.kunde==k);
   f.querySelector("#mwarn").innerHTML=prev.length?`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:10px 12px;border-radius:9px"><b>Achtung – bereits Muster erhalten:</b>${prev.map(m=>`<div>${esc(m.artikel)} <span class="note">an ${esc(kn(m.kunde))} · ${fdate(m.datum)} · ${esc(m.status)}</span></div>`).join("")}<div class="note">Versand ist trotzdem möglich.</div></div>`:""};
- f.elements.kunde.onchange=w;f.elements.projekt.onchange=w;w()},
+ kpWire(f,{name:"kunde",label:"Kunde",proj:'[name="projekt"]',onPick:w});f.elements.projekt.addEventListener("change",w);w()},
 aufgabe(){openDlg(`<h2>Neue Jobaufgabe</h2>${taskFormHtml("job")}<div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>taskFormSave(f,"job"));taskFormWire(dlg.querySelector("form"))},
 todo(){openDlg(`<h2>Internes To-do</h2>${taskFormHtml("intern")}<div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,f=>taskFormSave(f,"intern"));taskFormWire(dlg.querySelector("form"))}
 };
