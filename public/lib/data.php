@@ -48,6 +48,9 @@ function schema(): array
             'anrede' => ['anrede', 'e', false, ['', 'Herr', 'Frau']], 'titel' => ['titel', 's', false, 60],
             'vorname' => ['vorname', 's', false, 100], 'nachname' => ['nachname', 's', false, 100],
             'interessen' => ['interessen', 's', false, 1000],
+            // v27: wie aufmerksam geworden, zusätzliche Rollen (z. B. Architekt, der auch vermittelt), „Reicht so“ trotz fehlender Angaben
+            'quelle' => ['quelle', 's', false, 200], 'zusatz' => ['zusatzrollen', 's', false, 100],
+            'vollst_ok' => ['vollst_ok', 'b', false, null],
         ],
         // Kundenbeziehung je Firma: eigene Nummer, Adressen, Status, Einwilligung
         'kundenfirma' => [
@@ -242,6 +245,10 @@ function ensure_schema(): void
         migrate_v26($pdo);
         $v = 26;
     }
+    if ($v === 26) {
+        migrate_v27($pdo);
+        $v = 27;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -289,6 +296,21 @@ function ensure_schema(): void
     migrate_v24($pdo);
     migrate_v25($pdo);
     migrate_v26($pdo);
+    migrate_v27($pdo);
+}
+
+/** v27: Kontakt – Quelle, Zusatzrollen (Vermittler/Lieferant), „Reicht so“ (gilt trotz fehlender Angaben als vollständig) */
+function migrate_v27(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(kunden)')->fetchAll(), 'name');
+    foreach ([['quelle', "TEXT NOT NULL DEFAULT ''"], ['zusatzrollen', "TEXT NOT NULL DEFAULT ''"], ['vollst_ok', 'INTEGER NOT NULL DEFAULT 0']] as [$c, $d]) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE kunden ADD COLUMN $c $d");
+        }
+    }
+    $pdo->exec('PRAGMA user_version = 27');
+    $pdo->commit();
 }
 
 /** v26: Anfrage-Eingang (erfassen → übernehmen/zuweisen → anlegen) */
@@ -1118,6 +1140,8 @@ function load_all(bool $gf = false, int $uid = 0): array
         'sprache' => $r['sprache'] ?: 'DE', 'ist_firma' => (bool)($r['ist_firma'] ?? 0),
         'anrede' => $r['anrede'] ?? '', 'titel' => $r['titel'] ?? '', 'vorname' => $r['vorname'] ?? '', 'nachname' => $r['nachname'] ?? '',
         'interessen' => $r['interessen'] ?? '',
+        'quelle' => $r['quelle'] ?? '', 'zusatz' => $r['zusatzrollen'] ?? '', 'vollst_ok' => (bool)($r['vollst_ok'] ?? 0),
+        'created' => $r['created_at'], 'mine' => $uid > 0 && (int)$r['created_by'] === $uid,
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
     $out['kf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'firma' => (int)$r['firma_id'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'],
@@ -1379,6 +1403,18 @@ function clean_positions(mixed $pos): array
 function save_record(string $table, array $in, int $uid, bool $gf = false): int
 {
     $row = clean_record($table, $in);
+    if ($table === 'kunden') {
+        // nur Vermittler/Lieferant als Zusatzrolle
+        $row['zusatzrollen'] = implode(',', array_values(array_intersect(['Vermittler', 'Lieferant'], array_map('trim', explode(',', (string)$row['zusatzrollen'])))));
+        // Formulare, die diese Felder nicht kennen (z. B. Pitch), überschreiben sie nicht
+        if ((int)($in['id'] ?? 0) > 0) {
+            foreach (['quelle' => 'quelle', 'zusatz' => 'zusatzrollen', 'vollst_ok' => 'vollst_ok'] as $k => $c) {
+                if (!array_key_exists($k, $in)) {
+                    unset($row[$c]);
+                }
+            }
+        }
+    }
     if ($table === 'deals') {
         $aktiv = in_array($row['stage'], PHASEN_OFFEN, true);
         if ($aktiv && ($row['next_action'] === '' || $row['next_date'] === null) && regel_sperrt('next_action')) {
