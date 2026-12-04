@@ -1177,7 +1177,7 @@ function load_all(bool $gf = false, int $uid = 0): array
     ], $q('SELECT * FROM muster WHERE deleted_at IS NULL ORDER BY datum DESC, id DESC'));
     $out['aufgaben'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'firma' => (int)$r['firma_id'], 't' => $r['titel'], 'wer' => $r['wer'], 'bis' => $r['bis'], 'done' => (bool)$r['erledigt'],
-        'deal' => (int)($r['deal_id'] ?? 0), 'von' => $r['von'] ?? '', 'typ' => $r['typ'] ?? '', 'ergebnis' => $r['ergebnis'] ?? '', 'kat' => ($r['kat'] ?? '') === 'intern' ? 'intern' : 'job',
+        'deal' => (int)($r['deal_id'] ?? 0), 'von' => $r['von'] ?? '', 'typ' => $r['typ'] ?? '', 'ergebnis' => $r['ergebnis'] ?? '', 'kat' => in_array($r['kat'] ?? '', ['intern', 'privat'], true) ? $r['kat'] : 'job',
         'kunde' => (int)($r['kunde_id'] ?? 0), 'projekt' => (int)($r['projekt_id'] ?? 0), 'notiz' => $r['notiz'] ?? '',
         'thema' => $r['thema'] ?? '', 'abteilung' => $r['abteilung'] ?? '',
         'kname' => $r['kontakt_name'] ?? '', 'ktel' => $r['kontakt_tel'] ?? '',

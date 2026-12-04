@@ -623,28 +623,39 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const offen=V.aufgaben.filter(a=>!a.done);
  const abt=alle?ABTEILUNGEN.map(([a])=>a):abtVon(me);const fuerMich=a=>alle||a.wer==me||abt.includes(a.wer);
  const job=offen.filter(a=>((a.kat||"job")=="job"&&fuerMich(a))||(a.kat=="privat"&&!alle)).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
- const abtEin=job.filter(a=>isAbt(a.wer)&&a.typ!="Info");const ueb=job.filter(a=>a.typ=="Übergabe"&&!isAbt(a.wer));const rest=job.filter(a=>a.typ!="Übergabe"&&!isAbt(a.wer));
- const AG=aGruppen(rest),ueber=AG.ueber,heute=AG.heute,morgen=AG.morgen,spaeterN=AG.woche.length+AG.monat.length+AG.spaeter.length;
+ const abtEin=job.filter(a=>isAbt(a.wer)&&a.typ!="Info");
+ /* Jede Aufgabe genau einmal: von anderen → 📨; selbst angelegt mit Projekt/Anfrage → 🏗️; selbst ohne Projekt → 💼 */
+ const selbst=a=>!a.von||a.von==a.wer;const meinJob=job.filter(a=>(a.kat||"job")=="job"&&!isAbt(a.wer));
+ const zug=meinJob.filter(a=>!selbst(a)),projA=meinJob.filter(a=>selbst(a)&&(a.projekt||a.deal)),eigene=meinJob.filter(a=>selbst(a)&&!a.projekt&&!a.deal);
+ const privat=alle?[]:offen.filter(a=>a.kat=="privat").sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
+ const vergeben=alle?[]:offen.filter(a=>(a.kat||"job")=="job"&&a.von==me&&a.wer!=me).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
  const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&(alle||d.betreuer==me));const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>(prioTage(a)!=null?0:1)-(prioTage(b)!=null?0:1)||a.next_date.localeCompare(b.next_date));
  const entsch=deals.filter(entschFaellig);const prio=deals.filter(d=>prioTage(d)!=null&&!(d.next_date&&d.next_date<=t)).sort((a,b)=>prioTage(a)-prioTage(b));
- const deleg=offen.filter(a=>a.typ=="Delegiert"&&(alle||a.von==me));
  const intern=offen.filter(a=>a.kat=="intern"&&(!a.wer||fuerMich(a))).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const tl=(a,cls)=>`<li class="${cls||""}"><input type="checkbox" data-task="${a.id}" aria-label="erledigt"><span>${prioTagA(a)}${themaTag(a.thema)}${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${esc(a.t)}${a.von&&a.von!=a.wer?`<div class="note">von ${esc(a.von)}</div>`:""}${taskLinks(a)}</span><span class="who">${isAbt(a.wer)?`<span class="tag">${esc(a.wer)}</span> `:a.wer&&a.wer!=me?"an "+esc(a.wer.split(" ")[0])+" · ":a.wer?"":"wer Zeit hat · "}${fdate(a.bis)}</span></li>`;
+ /* Kasten: überfällig · heute · morgen · später, höchstens 5 sichtbar */
+ const kasten=(key,title,arr,empty,o)=>{o=o||{};const auf=FOKUS_AUF.has(key);const g=aGruppen(arr);const teile=[["Überfällig",g.ueber,1],["Heute",g.heute],["Morgen",g.morgen],["Später",[...g.woche,...g.monat,...g.spaeter]]].filter(x=>x[1].length);
+  let rest=auf?1e9:5;const html=teile.map(([l,xs,red])=>{if(rest<=0)return "";const zeig=xs.slice(0,rest);rest-=zeig.length;
+   return `<div class="note" style="margin:8px 0 2px;font-weight:600;${red?"color:var(--pink)":"color:var(--ink)"}">${l} · ${xs.length}</div><ul class="list alist">${zeig.map(a=>aRow(a,o.wer||alle,o)).join("")}</ul>`}).join("");
+  return `<div class="card fokus" ${o.rot&&g.ueber.length?'style="border-left:6px solid var(--pink)"':""}><h2>${title}${arr.length?` <span class="tag ${o.rot&&g.ueber.length?"pink":""}">${arr.length}</span>`:""}</h2>${arr.length?html+(arr.length>5?`<button type="button" class="btn s" data-fauf="${key}" style="margin-top:8px">${auf?"weniger anzeigen":"+ "+(arr.length-5)+" weitere"}</button>`:""):`<p class="empty" style="padding:10px 0">${empty}</p>`}</div>`};
  const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
- const hint=SERVER&&!mePerson()&&!ANSICHT?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet.</b> <span class="note">Unter <a href="#team">Team</a> → „Rollen & Marken“ die Login-E-Mail eintragen – dann siehst du hier deine Aufgaben.</span></div>`:"";
+ const hint=SERVER&&!mePerson()&&!ANSICHT?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet</b> – deshalb steht bei deinen Aufgaben „→ ${esc(ME.name)}“ und du siehst nicht nur deine eigenen. <div class="note" style="margin:4px 0 8px">Unter Team & Rollen bei deinem Namen die Login-E-Mail <b>${esc(ME.email||"")}</b> eintragen.</div><a class="btn s p" href="#team">Jetzt zuordnen →</a></div>`:"";
  return head("Mein Fokus",alle?"Alle offenen Aufgaben des Teams":me==meName()?`Hallo ${esc((me||"").split(" ")[0])} – was heute ansteht`:`Ansicht von ${esc(me)}`,ansichtSel())+hint+eingangCard()+(istGF()&&(alle||me==meName())?gfCard():"")+(darfBH()&&(alle||me==meName())?bhCard():"")+
  `<div class="tools"><button class="btn p" data-pitch>⚡ 40-Sek-Pitch</button><button class="btn" data-aneu>➕ Aufgabe / To-do</button><a class="btn" href="#kunden">Kontakte</a><a class="btn" href="#auftraege">Angebote</a><a class="btn" href="#muster">Muster</a></div>
  ${abtEin.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>${alle?"Abteilungs-Eingang":me==meName()?"In deiner Abteilung":"In der Abteilung von "+esc(me.split(" ")[0])} – bitte übernehmen oder zuweisen <span class="tag pink">${abtEin.length}</span></h2><ul class="list">${abtEin.map(a=>`<li><span>${themaTag(a.thema)}<span class="tag">🏢 ${esc(a.wer)}</span> <b>${esc(a.t)}</b>${a.von?` <span class="note">· von ${esc(a.von)}</span>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul></div>`:""}
- ${ueb.length?block("Neu an dich übergeben",ueb,"","pink"):""}
  <div class="grid2"><div>
- <div class="card"><h2>Deine Aufgaben <a class="btn s" href="#aufgaben" style="float:right;font-weight:600">📋 Alle Aufgaben öffnen${spaeterN?" ("+spaeterN+" später)":""}</a></h2>${ueber.length+heute.length+morgen.length?[["Überfällig",ueber,1],["Heute",heute],["Morgen",morgen]].filter(x=>x[1].length).map(([l,arr,red])=>`<div class="note" style="margin:10px 0 2px;${red?"color:var(--pink);font-weight:600":"font-weight:600;color:var(--ink)"}">${l} · ${arr.length}</div><ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`).join(""):'<p class="empty">Für heute und morgen nichts offen.</p>'}</div>
+ ${kasten("zug","📨 Mir zugewiesen <span class=\"note\" style=\"font-weight:400\">– von anderen an mich</span>",zug,"Niemand hat dir etwas gegeben.",{von:true,rot:true})}
+ ${kasten("proj","🏗️ Meine Projekt-Aufgaben <span class=\"note\" style=\"font-weight:400\">– selbst angelegt, mit Bauvorhaben</span>",projA,"Keine offenen Projekt-Aufgaben.",{rot:true})}
+ ${kasten("eig","💼 Meine Aufgaben <span class=\"note\" style=\"font-weight:400\">– selbst angelegt, ohne Projekt</span>",eigene,"Keine offenen Aufgaben.",{rot:true})}
+ <p class="note"><a href="#aufgaben">📋 Alle Aufgaben öffnen →</a></p>
  </div><div>
  <div class="card"><h2>Rückrufe & nächste Aktionen fällig${ruck.length?` <span class="tag pink">${ruck.length}</span>`:""}</h2>${ruck.length?`<ul class="list">${ruck.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.next_action||"Nachfassen")}</b> · ${esc(d.titel)}<div class="note">${esc(kn(d.kunde))}${kunde(d.kunde)?.tel?" · "+esc(kunde(d.kunde).tel):""}</div></span><span class="who">${d.next_date<t?'<span class="tag pink">überfällig</span> ':""}${fdate(d.next_date)} <button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px" title="Anruf erfassen">📞</button> <button type="button" class="btn s" data-akq="erledigt" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Erledigt">✓</button> <button type="button" class="btn s" data-akq="nicht" data-d="${d.id}" style="min-height:0;padding:4px 8px" title="Nicht erledigt">✗</button></span></li>`).join("")}</ul>`:'<p class="empty">Keine fälligen Rückrufe.</p>'}
   <p class="note" style="margin:8px 0 0">${deals.length} aktive Chancen in deiner Verantwortung · <a href="#verkauf">alle ansehen →</a></p></div>
  ${entsch.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>Entscheidung fällig <span class="tag pink">${entsch.length}</span></h2><ul class="list">${entsch.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b><div class="note">${esc(kn(d.kunde))} · Entscheidung war für ${fdate(dealProj(d).entscheidung)} erwartet – nachfragen</div></span><span class="who"><button type="button" class="btn s" data-quickcall="${d.id}" style="min-height:0;padding:4px 8px">📞</button></span></li>`).join("")}</ul></div>`:""}
  ${prio.length?`<div class="card"><h2>Priorität – Lieferwunsch in 12 Wochen oder weniger</h2><ul class="list">${prio.map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span>${prioTag(d)}<b>${esc(d.titel)}</b><div class="note">${esc(kn(d.kunde))} · nächste Aktion: ${esc(d.next_action||"–")} ${fdate(d.next_date)}</div></span><span class="who">Lieferung ${fdate(dealProj(d).lieferwunsch)}</span></li>`).join("")}</ul></div>`:""}
- ${deleg.length?block("Von dir delegiert – noch offen",deleg,""):""}
- ${block("Interne To-dos",intern,"Keine offenen To-dos.")}
+ ${alle?"":kasten("priv","🔒 Meine To-dos <span class=\"note\" style=\"font-weight:400\">– nur für dich</span>",privat,"Keine privaten To-dos.")}
+ ${kasten("int","🏠 Interne To-dos",intern,"Keine offenen To-dos.",{wer:true})}
+ ${alle?"":kasten("verg","📤 Von mir vergeben <span class=\"note\" style=\"font-weight:400\">– noch offen</span>",vergeben,"Nichts offen, was du anderen gegeben hast.",{wer:true,rot:true})}
  </div></div>`};
 
 /* ---- Projektmappe: alles zu einem Bauvorhaben auf einen Blick ---- */
@@ -905,6 +916,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  if(e.target.closest("[data-aneu]")){aufgabeNeu(view()=="aufgaben"&&atab=="intern"?"intern":"job");return}
  const mi=e.target.closest("[data-machich]");if(mi){const a=D.aufgaben.find(x=>x.id==+mi.dataset.machich);if(a)store("aufgaben",{...a,wer:meName()},"🙋 Danke – das machst du");return}
  const pa2=e.target.closest("[data-paufg]");if(pa2){aufgabeNeu("job",{projekt:+pa2.dataset.paufg});return}
+ const fa=e.target.closest("[data-fauf]");if(fa){const k=fa.dataset.fauf;FOKUS_AUF.has(k)?FOKUS_AUF.delete(k):FOKUS_AUF.add(k);render();return}
  const mt=e.target.closest("[data-mtask]");if(mt){MTASK=mt.dataset.mtask;render();return}
  const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
 document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="arbeitsplatz";render();return}});
@@ -1820,9 +1832,9 @@ function aGruppen(list){const t=today(),m=addDays(t,1),we=wochenEnde(t),mo=addDa
 function datLabel(b){const t=today();if(!b)return "";if(b==t)return "heute";if(b==addDays(t,1))return "morgen";if(b<t)return fdate(b).slice(0,6);const d=Math.round((new Date(b)-new Date(t))/864e5);
  return d<7?["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(b+"T12:00:00").getDay()]:fdate(b).slice(0,6)}
 const hatProjekt=kid=>D.deals.some(d=>d.kunde==kid&&!["Verloren","Über andere Anfrage"].includes(d.stage));
-function aRow(a,mitWer){const t=today(),ex=AEXP.has(a.id),nf=D.dateien.filter(x=>x.entity=="aufgaben"&&x.entity_id==a.id).length;
+function aRow(a,mitWer,o){o=o||{};const t=today(),ex=AEXP.has(a.id),nf=D.dateien.filter(x=>x.entity=="aufgaben"&&x.entity_id==a.id).length;
  const k=a.kunde?kn(a.kunde):a.kname,p=a.projekt&&projekt(a.projekt)?projekt(a.projekt).name:"";
- const meta=[k?"👤 "+esc(k):"",p?"🏠 "+esc(p):"",nf?"📎 "+nf:"",mitWer&&a.wer?"→ "+esc(isAbt(a.wer)?a.wer:a.wer.split(" ")[0]):""].filter(Boolean).join(" · ");
+ const meta=[o.von&&a.von?"von <b>"+esc(a.von.split(" ")[0])+"</b>"+(a.am?" "+fdate(a.am.slice(0,10)):""):"",k?"👤 "+esc(k):"",p?"🏠 "+esc(p):"",nf?"📎 "+nf:"",mitWer&&a.wer?"→ "+esc(isAbt(a.wer)?a.wer:a.wer.split(" ")[0]):""].filter(Boolean).join(" · ");
  const fern=(a.prio||2)==1&&a.bis>addDays(t,1)?` <span class="note">fällig ${fdate(a.bis)}</span>`:"";
  return `<li class="arow ${a.done?"done":""} ${(a.prio||2)==1&&!a.done?"p1":""}"><input type="checkbox" data-task="${a.id}" ${a.done?"checked":""} aria-label="erledigt"><span class="amain" data-aex="${a.id}"><span class="at">${a.kat=="intern"?"🏠 ":a.kat=="privat"?"🔒 ":""}${esc(a.t)}${fern}${a.kat=="intern"&&!a.wer&&!a.done?' <span class="tag">wer Zeit hat</span>':""}</span>${meta?`<span class="am">${meta}</span>`:""}
   ${ex?`<span class="adet">${a.typ?`<span class="tag ${a.typ=="Übergabe"?"pink":""}">${esc(a.typ)}</span> `:""}${themaTag(a.thema)}${a.von&&a.von!=a.wer?`<span class="note">von ${esc(a.von)}${a.am?" · "+fdt(a.am):""}</span>`:""}
@@ -1838,7 +1850,7 @@ async function hochladen(ent,id,file,art){if(file.size>15*1024*1024){toast("⚠ 
 
 /* ===================== ➕ Neu: Job-Aufgabe · Internes To-do · Mein To-do (ein Fenster, drei Arten) ===================== */
 const KATS=[["job","💼 Job-Aufgabe","Beruflich – mit oder ohne Kontakt/Bauvorhaben, für mich, Kollegen oder Abteilungen"],["intern","🏠 Internes To-do","Büro-Sachen (Milch kaufen, Paket zur Post) – für jemanden oder „wer Zeit hat“"],["privat","🔒 Mein To-do","Persönliche Erinnerung – sieht nur du, auch nicht die Geschäftsführung"]];
-let MTASK="alle";
+let MTASK="alle";const FOKUS_AUF=new Set();
 function aufgabeNeu(kat,preset){preset=preset||{};const alt=dlg.open?dlg.querySelector("form"):null;const t=alt?val(alt,"t"):"";
  const k=KATS.find(x=>x[0]==kat)||KATS[0];
  openDlg(`<h2>➕ Neu</h2><div class="tools" style="margin:-4px 0 6px" data-kats>${KATS.map(([v,l])=>`<button type="button" class="btn ${v==kat?"p":""}" data-katw="${v}">${l}</button>`).join("")}</div><p class="note" style="margin:0 0 12px">${esc(k[2])}</p>
