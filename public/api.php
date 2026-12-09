@@ -262,7 +262,10 @@ try {
             out(eingang_uebernehmen((int)($in['id'] ?? 0), (string)($in['wer'] ?? ''), $uid));
         case 'eingang_angelegt':
             $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
-            out(eingang_angelegt((int)($in['id'] ?? 0), (int)($in['deal'] ?? 0), $uid));
+            out(eingang_angelegt((int)($in['id'] ?? 0), (int)($in['deal'] ?? 0), $uid, (string)($in['wer'] ?? '')));
+        case 'eingang_erledigt':
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(eingang_erledigt((int)($in['id'] ?? 0), (string)($in['art'] ?? ''), (string)($in['wer'] ?? ''), (int)($in['deal'] ?? 0), (int)($in['aufgabe'] ?? 0), (string)($in['grund'] ?? ''), $uid));
         case 'chat_neu':
             out(chat_neu(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'chat_mitglieder':

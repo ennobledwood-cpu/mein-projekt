@@ -364,7 +364,7 @@ function scope(){for(const t of["ansprechpartner","pinfos","eingang"])if(!D[t])D
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
-function nav(){const cur=view();const cnt={eingang:((V.eingang||[]).filter(e=>e.status=="neu"||(e.status=="zugewiesen"&&e.zugewiesen_an==meName())).length+ohnePL().length+kurzOhne().length)||null,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()&&a.kat!="privat").length,chat:CHAT_UNREAD||null,shop:SHOP?SHOP.bestellungen.filter(b=>b.spalte=="bezahlt").length||null:null};
+function nav(){const cur=view();const cnt={eingang:naNeu().length||null,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()&&a.kat!="privat").length,chat:CHAT_UNREAD||null,shop:SHOP?SHOP.bestellungen.filter(b=>b.spalte=="bezahlt").length||null:null};
  const fo=FIRMA&&firmaObj();const g0=gruppeVon(cur);
  const items=fo?GRUPPEN.filter(g=>(g[0]!="uebersicht"||istGF())&&(g[0]!="shop"||FIRMA==SHOP_FIRMA)):[["firmen","🏢","Firmenübersicht",["firmen"]],["kontakte","👥","Alle Kontakte",["kontakte"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
  document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 8px;flex:none">⚡ 40-Sek-Pitch</button><button type="button" class="btn" data-aneu style="margin:0 0 8px;flex:none;background:#ffffff14;color:#fff;border-color:#ffffff33">➕ Aufgabe</button><button type="button" class="nsuche" data-suche>🔎 Projekt oder Kontakt suchen …</button>`:"")+items.map(([k,ic,l,vs])=>`<a href="#${k}" class="${vs.includes(cur)||(!g0&&k==cur)?"on":""}${k=="einstellungen"?" nend":""}"><span>${ic} ${l}</span>${cnt[k]?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
@@ -1024,7 +1024,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  if(e.target.closest("[data-suche]")){suche();return}
  const bv=e.target.closest("[data-bvf]");if(bv){const k=bv.dataset.bvf;if(k=="foto"){BVF=BVF.has("foto")?new Set(["lauf","won","aus"]):new Set(["foto"])}else{BVF.delete("foto");BVF.has(k)?BVF.delete(k):BVF.add(k);if(!BVF.size)BVF.add(k)}render();return}
  const ff=e.target.closest("[data-foto]");if(ff){const P=projekt(+ff.dataset.foto);const an=ff.dataset.an=="1";store("projekte",{...P,foto_status:an?"fotografiert":"",foto_am:an?today():""},an?"Als fotografiert markiert ✅":"Foto-Fahne zurückgesetzt 🚩");return}
- const zp=e.target.closest("[data-zuprojekt]");if(zp){const ta=D.aufgaben.find(a=>a.id==+zp.dataset.zuauf);pitchMitKontakt(+zp.dataset.zuprojekt,"projekt",ta?ta.notiz:"");return}
+ const zp=e.target.closest("[data-zuprojekt]");if(zp){const ta=D.aufgaben.find(a=>a.id==+zp.dataset.zuauf);pitchMitKontakt(+zp.dataset.zuprojekt,"projekt",ta?ta.notiz:"");const pf=dlg.querySelector("form");if(pf&&ta)pf._kurzAuf=ta.id;return}
  if(e.target.closest("[data-pitchint]")){pitchMitKontakt(0,"interesse");return}
  const ph=e.target.closest("[data-phgrp]");if(ph){const k="ph_"+ph.dataset.phgrp,o=aOffen();const on=o.has(k)||(!o.has("x_"+k)&&["Kurz vor Abschluss","Neue Anfrage"].includes(ph.dataset.phgrp));
   if(on){o.delete(k);o.add("x_"+k)}else{o.add(k);o.delete("x_"+k)}try{localStorage.setItem("brm_agrp",JSON.stringify([...o]))}catch(_){}render();return}
@@ -1831,8 +1831,8 @@ document.addEventListener("click",e=>{const ab=e.target.closest&&e.target.closes
 document.addEventListener("input",e=>{if(e.target.matches&&e.target.matches("[data-tdok]")){const b=document.querySelector("[data-tdgo]");if(b)b.disabled=e.target.value.trim()!="LÖSCHEN"}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-eup],[data-ezu],[data-ean],[data-ewe],[data-ein]");if(!t)return;e.stopImmediatePropagation();e.preventDefault();
  if(t.dataset.ein!=null){eingangDlg();return}const x=(D.eingang||[]).find(y=>y.id==+(t.dataset.eup||t.dataset.ezu||t.dataset.ean||t.dataset.ewe));if(!x)return;
- if(t.dataset.eup)uebernehmen(x);else if(t.dataset.ezu)zuweisenDlg(x);else if(t.dataset.ean)eingangAnlegen(x);
- else openDlg(`<h2>Keine Anfrage?</h2><p>„${esc(x.name||x.betreff||"Eintrag")}“ aus dem Eingang entfernen (z. B. Spam, Werbung, doppelt)?</p><label>Grund<input name="g" placeholder="z. B. Spam"></label><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Entfernen</button></div>`,async f=>{await saveRec("eingang",{...x,status:"verworfen",notiz:(x.notiz?x.notiz+"\n":"")+"Verworfen von "+meName()+": "+val(f,"g")});if(!SERVER)save();await reload();render();toast("Entfernt")})});
+ if(t.dataset.eup)uebDlg("mail",x.id,meName());else if(t.dataset.ezu)zuweisenDlg(x);else if(t.dataset.ean)uebDlg("mail",x.id,x.uebernommen_von||meName());
+ else uebDlg("mail",x.id,meName(),"nein")});
 document.addEventListener("click",e=>{const gg=e.target.closest&&e.target.closest("[data-geld]");if(!gg)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==+gg.dataset.gid);if(d)geldDlg(d,gg.dataset.geld)});
 document.addEventListener("click",e=>{const de=e.target.closest&&e.target.closest("[data-dedit]");if(!de)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==+de.dataset.dedit);if(d)FORMS.deal(d)});
 document.addEventListener("click",e=>{const qc=e.target.closest&&e.target.closest("[data-quickcall]");if(!qc)return;e.stopImmediatePropagation();e.preventDefault();
@@ -2069,7 +2069,7 @@ function eingangDlg(){openDlg(`<h2>📥 Anfrage erfassen</h2><p class="note" sty
 function zuweisenDlg(e){openDlg(`<h2>➡️ Zuweisen</h2><p class="note" style="margin-top:-8px">${esc(e.name||e.betreff||"Anfrage")} – der Fachberater muss mit einem Klick annehmen.</p>
   <div class="tools">${verkaeufer().map(n=>`<label class="btn s" style="margin:0"><input type="radio" name="an" value="${esc(n)}" style="width:auto;min-height:0" ${n==e.zugewiesen_an?"checked":""}> ${esc(n)}</label>`).join("")||'<p class="note">Im Team hat noch niemand die Rolle „Fachberater“.</p>'}</div>
   <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Zuweisen</button></div>`,async f=>{const an=f.querySelector("[name=an]:checked")?.value;if(!an){toast("⚠ Bitte eine Person wählen");return}
-  try{await saveRec("eingang",{...e,status:"zugewiesen",zugewiesen_an:an,zugewiesen_von:meName(),zugewiesen_am:new Date().toISOString().slice(0,19).replace("T"," ")});if(!SERVER)save();await reload();render();toast("Zugewiesen an "+an.split(" ")[0])}catch(x){toast("⚠ "+x.message)}})}
+  setTimeout(()=>uebDlg("mail",e.id,an),0)})}
 async function uebernehmen(e){try{if(SERVER)await api("eingang_uebernehmen",{id:e.id,wer:meName()});else Object.assign(e,{status:"uebernommen",uebernommen_von:meName(),uebernommen_am:new Date().toISOString()});
   if(!SERVER)save();await reload();render();toast("🙋 Übernommen – melde dich innerhalb von 24 Std. und leg sie an (Aufgabe „Erstkontakt“ ist da)")}catch(x){toast("⚠ "+x.message);await reload();render()}}
 /** „Jetzt anlegen“: Pitch mit dem Text der Anfrage öffnen; nach dem Speichern ist der Eingang erledigt */
@@ -2081,7 +2081,9 @@ function eingangAnlegen(e){if(dlg.open)dlg.close();pitch();const f=dlg.querySele
  const bt=f.elements.betreuer;if(bt&&[...bt.options].some(o=>o.value==meName()))bt.value=meName();
  f.querySelector("h2").textContent="⚡ Anfrage anlegen – aus dem Eingang";
  f.querySelector("h2").insertAdjacentHTML("afterend",`<div class="msg ok" style="padding:8px 12px;border-radius:9px;margin:-4px 0 10px">📥 Aus dem Eingang (${esc(e.quelle)}, ${fdt(e.created)}). Bitte prüfen und ergänzen – nach dem Speichern bist du Betreuer.</div>`)}
-async function eingangFertig(f,did){if(!f||!f._eingang)return;try{if(SERVER)await api("eingang_angelegt",{id:f._eingang,deal:did||0});else{const e=D.eingang.find(x=>x.id==f._eingang);if(e)Object.assign(e,{status:"angelegt",deal:did||0})}}catch(e){toast("⚠ Eingang: "+e.message)}}
+async function eingangFertig(f,did){if(!f)return;
+ if(f._kurzAuf){const a=D.aufgaben.find(x=>x.id==f._kurzAuf);if(a&&!a.done)try{await saveRec("aufgaben",{...a,wer:a.wer||f.elements.betreuer?.value||meName(),done:true,ergebnis:"Bauprojekt angelegt"})}catch(e){toast("⚠ "+e.message)}}
+ if(!f._eingang)return;try{if(SERVER)await api("eingang_angelegt",{id:f._eingang,deal:did||0,wer:f.elements.betreuer?.value||""});else{const e=D.eingang.find(x=>x.id==f._eingang);if(e)Object.assign(e,{status:"angelegt",deal:did||0})}}catch(e){toast("⚠ Eingang: "+e.message)}}
 function rangliste(){const ab=today().slice(0,7);const xs=[...(V.eingang||[]).filter(e=>e.uebernommen_von&&(e.uebernommen_am||"").slice(0,7)==ab),
   ...(V.verlauf||[]).filter(v=>v.ergebnis=="Projektleiter übernommen"&&(v.datum||"").slice(0,7)==ab).map(v=>({uebernommen_von:v.notiz,uebernommen_am:v.created,created:(dealById(v.deal)||{}).created||v.created}))];const M={};
  for(const e of xs){const m=M[e.uebernommen_von]||(M[e.uebernommen_von]={n:0,best:1e9});m.n++;const t=(new Date(e.uebernommen_am.replace(" ","T")+"Z")-new Date(e.created.replace(" ","T")+"Z"))/6e4;if(t>=0)m.best=Math.min(m.best,t)}
@@ -2122,8 +2124,8 @@ async function kurzSetzen(id,wer){const a=D.aufgaben.find(x=>x.id==id);if(!a||!w
  try{await saveRec("aufgaben",{...a,wer});if(a.kunde)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:0,kunde:a.kunde,art:"Notiz",ergebnis:"Anfrage übernommen",notiz:wer,wer:meName(),datum:today()});
   await reload();render();if(wer==meName()){toast("✓ Du hast die Anfrage – sie steht in „Mein Fokus“. Was möchtest du jetzt machen?");const neu=D.aufgaben.find(x=>x.id==id);if(neu)setTimeout(()=>aufgabeAktion(neu),300)}
   else toast("✓ "+vn(wer)+" hat die Anfrage – steht in seinem/ihrem „Mein Fokus“")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kume]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();kurzSetzen(+t.dataset.kume,meName())},true);
-document.addEventListener("change",e=>{const t=e.target.closest&&e.target.closest("select[data-kuzu]");if(t&&t.value)kurzSetzen(+t.dataset.kuzu,t.value)},true);
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kume]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();uebDlg("kurz",+t.dataset.kume,meName())},true);
+document.addEventListener("change",e=>{const t=e.target.closest&&e.target.closest("select[data-kuzu]");if(t&&t.value){const w=t.value;t.value="";uebDlg("kurz",+t.dataset.kuzu,w)}},true);
 function ohnePLCard(){const xs=ohnePL();if(!xs.length)return "";
  return `<div class="card" style="border-left:6px solid var(--pink)"><h2>🙋 Anfragen ohne Projektleiter <span class="tag pink">${xs.length}</span></h2><p class="note" style="margin:-6px 0 6px">Im Pitch auf „noch zuordnen“ gestellt – wer übernimmt?</p>
  <ul class="list">${xs.map(d=>{const n=schritteVon(d.id)[0];return `<li style="align-items:center"><span style="flex:1;cursor:pointer" data-edit="deal" data-id="${d.id}"><b>${esc(d.titel)}</b> <span class="tag">${esc(d.stage)}</span><div class="note">${esc(kn(d.kunde))} · angelegt ${fdate((d.created||"").slice(0,10))}${n?` · → ${esc(n.t)} ${fdate(n.bis)}`:""}</div></span>
@@ -2133,8 +2135,8 @@ async function plSetzen(id,wer){const d=dealById(id);if(!d||!wer)return;
   if(wer!=meName())await saveRec("aufgaben",{firma:d.firma||FIRMA,t:"Neue Anfrage übernommen: "+d.titel,wer,bis:today(),deal:id,kunde:d.kunde,projekt:d.projekt||0,kat:"job",von:meName(),done:false,typ:"Info",ergebnis:"",notiz:"Du bist jetzt Projektleiter dieser Anfrage."});
   await reload();if(wer==meName()&&d.projekt){MAPPE=d.projekt;location.hash="mappe";render();toast("✓ Du bist jetzt Projektleiter – hier die Projektmappe. Das Projekt steht auch unter „Laufende Projekte“ und „Mein Fokus → Meine Projekte“.")}
   else{render();toast("✓ "+(wer==meName()?"Du bist":vn(wer)+" ist")+" jetzt Projektleiter")}}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-plme]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();plSetzen(+t.dataset.plme,meName())},true);
-document.addEventListener("change",e=>{const t=e.target.closest&&e.target.closest("select[data-plzu]");if(t&&t.value)plSetzen(+t.dataset.plzu,t.value)},true);
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-plme]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();uebDlg("deal",+t.dataset.plme,meName())},true);
+document.addEventListener("change",e=>{const t=e.target.closest&&e.target.closest("select[data-plzu]");if(t&&t.value){const w=t.value;t.value="";uebDlg("deal",+t.dataset.plzu,w)}},true);
 let NA_TAB="projekt";
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-fehlt]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();const d=dealById(+t.dataset.fehlt);if(!d)return;
  const f=anfrageFehlt(d),k=kunde(d.kunde);if(f.some(x=>/Telefon|E-Mail/.test(x))&&k&&!f.some(x=>/Ort|m²|Produkt|Liefer/.test(x)))editKontakt(k);else if(d.projekt&&f.some(x=>/Ort|Liefer|m²|Produkt/.test(x)))FORMS.projekt(projekt(d.projekt));else FORMS.deal(d)},true);
@@ -2149,22 +2151,130 @@ function kurzUebKarte(a){const k=kunde(a.kunde);
  return `<div class="deal" data-aakt="${a.id}" style="cursor:pointer"><b>💬 ${esc(k?kn(a.kunde):a.kname||"ohne Kontakt")}</b><small>${esc(a.t)}</small>
   <div class="note" style="margin-top:4px">${a.done?"✓ erledigt"+(a.ergebnis?": "+esc(a.ergebnis.slice(0,60)):""):`🙋 ${esc(vn(a.wer))} · fällig ${fdate(a.bis)}`}</div>
   ${a.kunde&&!a.done?`<div class="tools" style="margin:6px 0 0"><button type="button" class="btn s" data-zuprojekt="${a.kunde}" data-zuauf="${a.id}">🏠 Wird ein Bauprojekt</button></div>`:""}</div>`}
-R.eingang=function(){const es=V.eingang||[];const ich=meName();const sp=st=>es.filter(e=>e.status==st);const vor14=addDays(today(),-14),vor30=addDays(today(),-30);
- const neu=[...sp("neu"),...sp("zugewiesen")].sort((a,b)=>(b.zugewiesen_an==ich)-(a.zugewiesen_an==ich)||a.created.localeCompare(b.created));const ueb=sp("uebernommen");const fertig=sp("angelegt").filter(e=>(e.created||"").slice(0,10)>=vor14);
- const pl=ohnePL().sort((a,b)=>(a.created||"").localeCompare(b.created||""));
- const aktivPL=V.deals.filter(d=>d.betreuer&&(AKTIV.includes(d.stage)||d.stage=="Verschoben")&&(d.created||"").slice(0,10)>=vor30).sort((a,b)=>(b.created||"").localeCompare(a.created||""));
- const unvoll=aktivPL.filter(d=>anfrageFehlt(d).length),voll=aktivPL.filter(d=>!anfrageFehlt(d).length&&(d.created||"").slice(0,10)>=vor14);
- const kNeu=kurzOhne(),kAll=V.aufgaben.filter(istKurz),kUeb=kAll.filter(a=>!a.done&&a.wer),kFertig=kAll.filter(a=>a.done&&(a.erledigt_am||a.am||"").slice(0,10)>=vor14);
- const col=(t,info,html,n,cls)=>`<div class="col ${cls||""}"><h3><span>${t}</span><span class="note">${n}</span></h3><div class="note" style="margin:-4px 0 6px">${info}</div>${html||'<p class="note" style="padding:6px">leer</p>'}</div>`;
- const nP=neu.length+pl.length,nG=kNeu.length;
- const tabs=`<div class="tools" style="margin:-4px 0 12px">${[["projekt","🏠 Projektanfragen",nP],["generell","💬 Generelle Anfragen",nG]].map(([k,l,n])=>`<button type="button" class="btn ${NA_TAB==k?"p":""}" data-natab="${k}" style="font-size:16px">${l} ${n?`<span class="tag ${NA_TAB==k?"":"pink"}" style="margin-left:4px">${n} neu</span>`:""}</button>`).join("")}</div>`;
- const kopf=head("📥 Neue Anfragen","Projektanfragen (Bauvorhaben) und generelle Anfragen (Öl, Zubehör, Anbieter …) getrennt",'<button class="btn p" data-ein>📥 Anfrage erfassen</button>')+tabs;
- if(NA_TAB=="generell")return kopf+`<div class="card" style="padding:12px 16px">Kauf, Zubehör, Anbieter, Sonstiges, Interessenten – <b>kein Bauvorhaben</b>. Wird doch eines daraus: <b>🏠 Wird ein Bauprojekt</b> auf der Karte.
-  <div class="note">Nach 2 Arbeitsstunden ohne Übernahme bekommen Innendienst und GF einen Hinweis.</div></div>
-  <div class="board phasen" style="grid-template-columns:repeat(3,minmax(250px,1fr))">${col("🔥 Neu – wer übernimmt?","noch niemandem zugeordnet",kNeu.map(kurzKarte).join(""),kNeu.length,"kva")}${col("🙋 Übernommen","in Arbeit",kUeb.map(kurzUebKarte).join(""),kUeb.length)}${col("✓ Erledigt","die letzten 14 Tage",kFertig.map(kurzUebKarte).join(""),kFertig.length)}</div>`;
- return kopf+`<div class="card" style="padding:12px 16px">So geht's: <b>1</b> ✉️ per Mail/Formular/Telefon erfasst oder ✅ im Pitch ohne Projektleiter → <b>🙋 Ich übernehme</b> (oder zuweisen) · <b>2</b> ✉️ innerhalb von 24 Arbeitsstunden melden und <b>⚡ Jetzt anlegen</b> · <b>3</b> fehlende Daten ergänzen – dann ist die Anfrage <b>✓ vollständig</b>. Ein Pitch mit Projektleiter landet direkt in „Übernommen“.
-  <div class="note">Vollständig = Telefon oder E-Mail, Projektadresse (PLZ/Ort), m², Produkt, Lieferwunsch. Nach 2 Arbeitsstunden ohne Übernahme bekommen Innendienst und GF einen Hinweis. Mails, die noch nicht angelegt sind, stehen hier – ob Projekt oder etwas anderes, entscheidest du beim Anlegen im Pitch.</div>${rangliste()}</div>
- <div class="board phasen" style="grid-template-columns:repeat(3,minmax(250px,1fr))">${col("🔥 Neu – wer übernimmt?","✉️ noch anzulegen · ✅ angelegt, ohne Projektleiter",pl.map(plKarte).join("")+neu.map(e=>eingangKarte(e)).join(""),nP,"kva")}${col("🙋 Übernommen","✉️ jetzt anlegen · 🏠 Daten noch unvollständig",ueb.map(e=>eingangKarte(e)).join("")+unvoll.map(uebKarte).join(""),ueb.length+unvoll.length)}${col("✓ Vollständig","alle Daten da – die letzten 14 Tage",voll.map(uebKarte).join("")+fertig.map(e=>eingangKarte(e)).join(""),voll.length+fertig.length)}</div>`};
+/* ===================== 📥 Neue Anfragen: eine Liste – übernehmen nur mit „Wie geht's weiter?“ ===================== */
+let NA_FIL="alle";
+const NA_GRUENDE=["Spam / Werbung","Anbieter / Verkäufer","Falsche Region","Kein Bedarf","Doppelt"];
+const NA_THEMEN=[["Kaufanfrage","🛒 Kauf / Zubehör / Öl"],["Anbieter","📦 Anbieter"],["Sonstiges","❓ Sonstiges"]];
+const naObj=(typ,id)=>typ=="mail"?(D.eingang||[]).find(e=>e.id==id):typ=="deal"?dealById(id):D.aufgaben.find(a=>a.id==id);
+const naName=(typ,x)=>typ=="mail"?(x.name||x.betreff||"Anfrage"):typ=="deal"?kn(x.kunde):(x.kunde&&kunde(x.kunde)?kn(x.kunde):x.kname||"ohne Kontakt");
+/** Alle neuen Anfragen, die noch niemand hat – Mail/Formular, Pitch ohne Projektleiter, Kurz-Anfragen „noch zuordnen“ – älteste zuerst */
+function naNeu(){return [...(V.eingang||[]).filter(e=>["neu","zugewiesen"].includes(e.status)).map(x=>({typ:"mail",art:"mail",x,dat:x.created||""})),
+  ...ohnePL().map(x=>({typ:"deal",art:"projekt",x,dat:x.created||""})),...kurzOhne().map(x=>({typ:"kurz",art:"ohne",x,dat:x.am||x.created||""}))].sort((a,b)=>a.dat.localeCompare(b.dat))}
+function naKarte(it){const{typ,x}=it,ich=meName();const lang=(Date.now()-new Date((it.dat||"").replace(" ","T")+(it.dat.length>10?"Z":"")))>2*36e5;
+ const fuerMich=typ=="mail"&&x.status=="zugewiesen"&&x.zugewiesen_an==ich;
+ const tag={mail:'<span class="tag">✉️ Mail / Formular</span>',projekt:'<span class="tag ok">🏠 Bauprojekt</span>',ohne:'<span class="tag">💬 Ohne Projekt</span>'}[it.art];
+ const sub=typ=="mail"?(x.betreff||(x.text||"").split("\n").find(s=>s.trim())||"")+(x.plz||x.ort?" · "+[x.plz,x.ort].filter(Boolean).join(" "):""):typ=="deal"?x.titel:x.t;
+ const tel=typ=="mail"?x.tel:typ=="deal"?((kunde(x.kunde)||{}).mobil||(kunde(x.kunde)||{}).tel):(x.ktel||(kunde(x.kunde)||{}).mobil||(kunde(x.kunde)||{}).tel);
+ const n=typ=="deal"?schritteVon(x.id)[0]:null,f=typ=="deal"?anfrageFehlt(x):[];
+ return `<div class="deal" style="${lang?"border-color:var(--pink)":""}"><div style="display:flex;justify-content:space-between;gap:8px"><b ${typ=="deal"?`style="cursor:pointer" data-edit="deal" data-id="${x.id}"`:""}>${typ=="mail"?(QICON[x.quelle]||"📝")+" ":""}${esc(naName(typ,x))}</b><span class="note" style="${lang?"color:var(--pink);font-weight:700":""}">${fdate((it.dat||"").slice(0,10))} · wartet ${seitTxt(it.dat)}</span></div>
+  <small>${esc(String(sub).slice(0,110))}</small><div class="note" style="margin-top:4px">${tag}${tel?" · 📞 "+esc(tel):""}${typ=="deal"&&n?` · geplant: ${esc(n.t)} ${fdate(n.bis)}`:""}${f.length?` · fehlt: ${f.map(esc).join(", ")}`:""}${typ=="mail"&&x.zugewiesen_an?` · zugewiesen an <b>${esc(vn(x.zugewiesen_an))}</b>`:""}${typ=="mail"&&x.erfasst_von?` · erfasst von ${esc(vn(x.erfasst_von))}`:""}</div>
+  ${typ=="mail"&&x.text?`<details style="margin-top:4px"><summary class="note">Text anzeigen</summary><div class="note" style="white-space:pre-wrap;max-height:200px;overflow:auto">${esc(x.text)}</div></details>`:""}
+  <div class="tools" style="margin:8px 0 0">${darfUebernehmen()||fuerMich?`<button type="button" class="btn s p" data-naueb="${typ}:${x.id}">🙋 ${fuerMich?"Annehmen":"Ich übernehme"}</button>`:""}<select data-nazu="${typ}:${x.id}" style="width:auto;margin:0;min-height:36px"><option value="">➡️ Zuweisen an …</option>${teamOpts("")}</select>
+   ${tel?`<a class="btn s" href="tel:${esc(tel)}">📞</a>`:""}<button type="button" class="btn s" data-nanein="${typ}:${x.id}" title="Nicht interessant / Spam">🚫</button></div></div>`}
+/** Pflicht-Dialog: wer übernimmt, muss festlegen wie es weitergeht – Projekt + Schritt, nur Aufgabe oder nicht interessant */
+function uebDlg(typ,id,wer,weg0){const x=naObj(typ,id);if(!x||!wer)return;if(dlg.open)dlg.close();
+ const istP=typ=="deal",ich=wer==meName(),n=istP?schritteVon(x.id)[0]:null;
+ const wege=istP?[["projekt","🏠 Übernehmen + nächster Schritt"],["nein","🚫 Nicht interessant"]]:[["aufgabe","📋 Aufgabe vergeben"],["projekt","🏠 Bauprojekt anlegen"],["nein","🚫 Nicht interessant"]];
+ const weg=weg0||(istP?"projekt":typ=="kurz"?"aufgabe":"");
+ const was0=istP?(n?.t||"Rückruf"):typ=="kurz"?x.t:"Rückruf",bis0=(istP?n?.bis:typ=="kurz"?x.bis:"")||addDays(today(),1);
+ const nm=typ=="mail"?(x.name||"").trim().split(/\s+/):[];
+ openDlg(`<h2>${ich?"🙋 Ich übernehme":"➡️ Zuweisen an "+esc(vn(wer))}</h2><p class="note" style="margin-top:-8px"><b>${esc(naName(typ,x))}</b>${typ=="deal"?" – "+esc(x.titel):typ=="kurz"?" – "+esc(x.t):x.betreff?" – "+esc(x.betreff):""}</p>
+  <div class="note" style="margin:4px 0 6px"><b style="color:var(--ink)">Wie geht's weiter?</b> – ohne nächsten Schritt mit Datum geht keine Anfrage verloren.</div>
+  <input type="hidden" name="weg" value="${weg}"><div class="tools" style="margin:0 0 10px">${wege.map(([k,l])=>`<button type="button" class="btn ${k==weg?"p":""}" data-naweg="${k}">${l}</button>`).join("")}</div>
+  <div data-nasec="kontakt" class="f" style="display:none"><div class="w note" style="margin-bottom:-4px">Kontakt – wird gespeichert, damit später ohne Neu-Eintippen ein Projekt daraus werden kann</div>
+   <label>Vorname<input name="vorname" value="${esc(nm.length>1?nm.slice(0,-1).join(" "):"")}"></label><label>Nachname<input name="nachname" value="${esc(nm.length?nm.at(-1):"")}"></label>
+   <label>Firma <span class="note">(optional)</span><input name="firma"></label><label>Telefon<input name="tel" value="${esc(x.tel||"")}"></label><label>E-Mail<input name="mail" type="email" value="${esc(x.mail||"")}"></label>
+   <label>PLZ / Ort<input name="plzort" value="${esc([x.plz,x.ort].filter(Boolean).join(" "))}"></label>
+   <div class="w"><div class="note" style="margin-bottom:6px">Worum geht's?</div><input type="hidden" name="thema" value="Kaufanfrage"><div class="tools" style="margin:0">${NA_THEMEN.map(([k,l],i)=>`<button type="button" class="btn s ${i?"":"p"}" data-nathema="${k}">${l}</button>`).join("")}</div></div></div>
+  <div data-nasec="schritt" class="f" style="display:none"><label class="w">${istP?"Nächster Schritt":"Aufgabe"}${aktSel("was",was0,false)}</label>
+   <label>Für<input value="${esc(wer)}" readonly></label><label>Bis wann?${kwFeld("bis",bis0)}</label>
+   <label class="w">Notiz <span class="note">(optional)</span><textarea name="nnotiz" rows="2"></textarea></label></div>
+  <div data-nasec="pitch" style="display:none"><div class="msg ok" style="padding:10px 12px;border-radius:9px">Der <b>40-Sek.-Pitch</b> öffnet sich mit allen Daten. Projektleiter ist <b>${esc(vn(wer))}</b> – unten bei „Wie geht's weiter?“ legst du den nächsten Schritt mit Datum fest.</div></div>
+  <div data-nasec="nein" style="display:none"><div class="note" style="margin-bottom:6px">Grund</div><div class="tools" style="margin:0 0 6px">${NA_GRUENDE.map(g=>`<button type="button" class="btn s" data-nagrund="${esc(g)}">${esc(g)}</button>`).join("")}</div><input name="grund" placeholder="oder eigener Grund …"></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Weiter</button></div>`,f=>naSpeichern(typ,x,wer,f));
+ const f=dlg.querySelector("form"),orig=f.onsubmit;
+ const zeig=()=>{const w=f.elements.weg.value;const on={kontakt:typ=="mail"&&w=="aufgabe",schritt:w=="aufgabe"||(istP&&w=="projekt"),pitch:!istP&&w=="projekt",nein:w=="nein"};
+  f.querySelectorAll("[data-nasec]").forEach(s=>s.style.display=on[s.dataset.nasec]?"":"none");f.querySelectorAll("[data-naweg]").forEach(b=>b.classList.toggle("p",b.dataset.naweg==w));
+  const ok=f.querySelector('button[value="ok"]');ok.textContent=w=="projekt"&&!istP?"Weiter zum Pitch →":w=="nein"?"Als nicht interessant ablegen":"Übernehmen & Aufgabe anlegen"};
+ f.onclick=e=>{const b=e.target.closest("[data-naweg],[data-nathema],[data-nagrund]");if(!b)return;e.preventDefault();
+  if(b.dataset.naweg){f.elements.weg.value=b.dataset.naweg;zeig()}else if(b.dataset.nathema){f.elements.thema.value=b.dataset.nathema;f.querySelectorAll("[data-nathema]").forEach(y=>y.classList.toggle("p",y==b))}else{f.elements.grund.value=b.dataset.nagrund;f.querySelectorAll("[data-nagrund]").forEach(y=>y.classList.toggle("p",y==b))}};
+ f.onsubmit=e=>{if(e.submitter?.value=="ok"){const w=f.elements.weg.value;let m="";
+   if(!w)m="Bitte wählen: Aufgabe, Bauprojekt oder nicht interessant";else if(w=="nein"&&!val(f,"grund"))m="Bitte kurz den Grund angeben";
+   else if(w=="aufgabe"||(istP&&w=="projekt")){if(!val(f,"was"))m="Bitte die Aufgabe angeben";else if(!f.elements.bis.value)m="Bitte ein Datum festlegen – „Bis wann?“";
+    else if(typ=="mail"&&w=="aufgabe"&&!val(f,"nachname")&&!val(f,"firma")&&!val(f,"tel")&&!val(f,"mail"))m="Bitte mindestens Name, Firma, Telefon oder E-Mail angeben"}
+   if(m){e.preventDefault();toast("⚠ "+m);return}}orig(e)};
+ zeig()}
+async function naSpeichern(typ,x,wer,f){const w=f.elements.weg.value,ich=meName(),zug=wer!=ich?"Zugewiesen von "+ich:"";
+ if(w=="projekt"&&typ!="deal"){setTimeout(()=>naPitch(typ,x,wer),0);return}
+ const was=w!="nein"?val(f,"was"):"",bis=w!="nein"?f.elements.bis.value:"",nn=w!="nein"?val(f,"nnotiz"):"",grund=w=="nein"?val(f,"grund"):"";
+ try{
+  if(typ=="mail"){
+   if(w=="nein"){if(SERVER)await api("eingang_erledigt",{id:x.id,art:"verworfen",grund,wer:ich});else Object.assign(x,{status:"verworfen",notiz:"Nicht interessant: "+grund})}
+   else{const pers={vorname:val(f,"vorname"),nachname:val(f,"nachname")},firma=val(f,"firma"),tel=val(f,"tel"),mail=val(f,"mail"),po=val(f,"plzort").match(/^(\d{4,5})?\s*(.*)$/)||[];const thema=f.elements.thema.value;
+    const pn=personName(pers),name=firma||pn||tel||mail;let kid=0;
+    if(pn||firma){const alt=mail&&D.kunden.find(k=>(k.mail||"").toLowerCase()==mail.toLowerCase());
+     kid=alt?alt.id:await saveRec("kunden",{...pers,firma:firma||pn,kontakt:firma?pn:"",ist_firma:!!firma,tel,mail,plz:po[1]||"",ort:(po[2]||"").trim(),land:"AT",rolle:thema=="Anbieter"?"Lieferant":""});
+     if(SERVER)await reload();if(!V.kf.some(r=>r.kunde==kid)&&!D.kf.some(r=>r.kunde==kid&&r.firma==FIRMA))await saveRec("kf",{kunde:kid,firma:FIRMA,typ:"Interessent",betreuer:wer,newsletter:false,notiz:""})}
+    const ic=(NA_THEMEN.find(t=>t[0]==thema)||["",""])[1].split(" ")[0];
+    const aid=await saveRec("aufgaben",{thema,abteilung:"",t:was+" – "+name+(x.betreff?" ("+ic+" "+x.betreff.slice(0,60)+")":""),bis,done:false,kat:"job",von:ich,
+     notiz:[nn,zug,x.text?"— Anfrage ("+x.quelle+") —\n"+x.text:""].filter(Boolean).join("\n").slice(0,3000),kunde:kid,kname:kid?"":name,ktel:kid?"":tel,prio:"2",projekt:0,deal:0,firma:x.firma||FIRMA,wer,typ:"",ergebnis:""});
+    if(kid)await saveRec("verlauf",{firma:FIRMA,deal:0,kunde:kid,art:"E-Mail",ergebnis:"Anfrage übernommen",notiz:wer+(x.text?"\n\n"+x.text:""),wer:ich,datum:today()});
+    if(SERVER)await api("eingang_erledigt",{id:x.id,art:"angelegt",wer,aufgabe:aid});else Object.assign(x,{status:"angelegt",uebernommen_von:wer})}}
+  else if(typ=="deal"){
+   if(w=="nein"){await saveRec("deals",{...x,stage:"Verloren",wahrsch:0,verlust:"Sonstiger Grund",verlust_notiz:"Nicht interessant: "+grund});await saveRec("verlauf",{firma:x.firma||FIRMA,deal:x.id,kunde:x.kunde,art:"Notiz",ergebnis:"Nicht interessant",notiz:grund,wer:ich,datum:today()})}
+   else{const offen=schritteVon(x.id),n=offen[0];
+    if(n)await saveRec("aufgaben",{...n,t:was,bis,wer,notiz:[n.notiz,nn,zug].filter(Boolean).join("\n")});
+    else await saveRec("aufgaben",{t:was,wer,bis,notiz:[nn,zug].filter(Boolean).join("\n"),firma:x.firma||FIRMA,deal:x.id,kunde:x.kunde,projekt:x.projekt||0,schritt:true,kat:"job",von:ich,done:false,typ:"",ergebnis:""});
+    for(const a of offen.slice(1).filter(a=>!a.wer))await saveRec("aufgaben",{...a,wer});
+    await saveRec("deals",{...dealById(x.id),betreuer:wer});await saveRec("verlauf",{firma:x.firma||FIRMA,deal:x.id,kunde:x.kunde,art:"Notiz",ergebnis:"Projektleiter übernommen",notiz:wer,wer:ich,datum:today()})}}
+  else{if(w=="nein")await saveRec("aufgaben",{...x,wer:x.wer||ich,done:true,ergebnis:"Nicht interessant: "+grund});
+   else{await saveRec("aufgaben",{...x,wer,t:was,bis,notiz:[x.notiz,nn,zug].filter(Boolean).join("\n")});if(x.kunde)await saveRec("verlauf",{firma:x.firma||FIRMA,deal:0,kunde:x.kunde,art:"Notiz",ergebnis:"Anfrage übernommen",notiz:wer,wer:ich,datum:today()})}}
+  if(!SERVER)save();await reload();render();
+  toast(w=="nein"?"🚫 Als nicht interessant abgelegt":"✓ "+(wer==ich?"Du hast":vn(wer)+" hat")+" die Anfrage – Aufgabe „"+was+"“ bis "+fdate(bis)+(wer==ich?" steht in „Mein Fokus“":" steht in seinem/ihrem „Mein Fokus“"));
+ }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}}
+/** „Bauprojekt anlegen“: Pitch mit den vorhandenen Daten öffnen, Projektleiter = wer übernimmt */
+function naPitch(typ,x,wer){if(typ=="mail")eingangAnlegen(x);else if(x.kunde&&kunde(x.kunde))pitchMitKontakt(x.kunde,"projekt",x.notiz||"");
+ else{if(dlg.open)dlg.close();pitch();const f=dlg.querySelector("form");if(x.kname&&f.elements.nachname)f.elements.nachname.value=x.kname;if(x.ktel&&f.elements.tel)f.elements.tel.value=x.ktel;if(f.elements.rohtext&&x.notiz)f.elements.rohtext.value=x.notiz}
+ const f=dlg.querySelector("form");if(!f)return;if(typ=="kurz")f._kurzAuf=x.id;
+ const bt=f.elements.betreuer;if(bt&&wer){if(![...bt.options].some(o=>o.value==wer))bt.insertAdjacentHTML("beforeend",`<option>${esc(wer)}</option>`);bt.value=wer}}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-naueb],[data-nanein],[data-nafil],[data-naumw],[data-naanl]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.dataset.nafil){NA_FIL=t.dataset.nafil;render();return}
+ if(t.dataset.naumw){const a=D.aufgaben.find(y=>y.id==+t.dataset.naumw);if(a)naPitch("kurz",a,a.wer||meName());return}
+ if(t.dataset.naanl){const x=(D.eingang||[]).find(y=>y.id==+t.dataset.naanl);if(x)uebDlg("mail",x.id,x.uebernommen_von||meName());return}
+ const[typ,id]=(t.dataset.naueb||t.dataset.nanein).split(":");uebDlg(typ,+id,meName(),t.dataset.nanein?"nein":"")},true);
+document.addEventListener("change",e=>{const t=e.target.closest&&e.target.closest("select[data-nazu]");if(!t||!t.value)return;const[typ,id]=t.dataset.nazu.split(":"),wer=t.value;t.value="";uebDlg(typ,+id,wer)},true);
+/** Zuletzt übernommen (14 Tage): wer hat's, welche Aufgabe, bis wann */
+function naUebRows(){const vor14=addDays(today(),-14),rows=[],t=today();
+ for(const d of V.deals){if((d.created||"").slice(0,10)<vor14)continue;const offen=AKTIV.includes(d.stage)||d.stage=="Verschoben";
+  const ni=(V.verlauf||[]).find(v=>v.deal==d.id&&v.ergebnis=="Nicht interessant");if(!d.betreuer&&!ni)continue;const n=schritteVon(d.id)[0];
+  rows.push({dat:d.created,art:"🏠",name:kn(d.kunde),sub:d.titel,wer:d.betreuer||(ni&&ni.wer)||"",auf:n,offen,nein:ni&&d.stage=="Verloren"?ni.notiz:null,status:offen?"":d.stage,fehlt:offen?anfrageFehlt(d):[],open:d.projekt?`data-proj="${d.projekt}"`:`data-edit="deal" data-id="${d.id}"`,did:d.id})}
+ for(const a of V.aufgaben.filter(istKurz)){const dat=a.am||a.created||"";if(!a.wer||dat.slice(0,10)<vor14)continue;
+  const nein=a.done&&/^Nicht interessant/.test(a.ergebnis||"")?(a.ergebnis||"").replace(/^Nicht interessant:?\s*/,""):null;
+  const folge=a.done&&!nein&&a.kunde?V.aufgaben.filter(y=>!y.done&&y.kunde==a.kunde&&!y.deal&&(y.kat||"job")=="job").sort((p,q)=>(p.bis||"9").localeCompare(q.bis||"9"))[0]:null;
+  rows.push({dat,art:"💬",name:a.kunde&&kunde(a.kunde)?kn(a.kunde):a.kname||"ohne Kontakt",sub:a.t,wer:a.wer,auf:a.done?folge:a,offen:!a.done||!!folge,nein,status:a.done&&!nein&&!folge?(a.ergebnis=="Bauprojekt angelegt"?"🏠 → Bauprojekt angelegt":"✓ erledigt"):"",fehlt:[],open:`data-aakt="${(folge||a).id}"`,kurz:!a.done?a.id:0})}
+ for(const e of(V.eingang||[])){const dat=e.created||"";
+  if(e.status=="uebernommen"){const a=D.aufgaben.find(y=>y.id==e.aufgabe_id);rows.push({dat,art:"✉️",name:e.name||e.betreff||"Anfrage",sub:e.betreff||"",wer:e.uebernommen_von,auf:a&&!a.done?a:null,offen:true,fehlt:[],open:"",anl:e.id})}
+  else if(e.status=="verworfen"&&dat.slice(0,10)>=vor14)rows.push({dat,art:"✉️",name:e.name||e.betreff||"Anfrage",sub:e.betreff||"",wer:e.uebernommen_von||"",offen:false,nein:((e.notiz||"").match(/(?:Nicht interessant|Verworfen von)[^:]*:\s*(.*)$/m)||[])[1]||"",fehlt:[],open:""})}
+ return rows.sort((a,b)=>(b.dat||"").localeCompare(a.dat||""))}
+function naUebTabelle(){const rows=naUebRows(),t=today();
+ if(!rows.length)return '<p class="note" style="padding:8px">In den letzten 14 Tagen wurde noch nichts übernommen.</p>';
+ return `<table class="natab"><thead><tr><th>Eingang</th><th>Anfrage</th><th>Übernommen von</th><th>Aufgabe</th><th>bis</th></tr></thead><tbody>${rows.map(r=>{const ue=r.auf&&r.auf.bis&&r.auf.bis<t;
+  const auf=r.nein!=null?`<span class="note">🚫 Nicht interessant${r.nein?": "+esc(r.nein):""}</span>`:r.auf?`<b>${esc(r.auf.t)}</b>${r.auf.wer&&r.auf.wer!=r.wer?` <span class="note">(${esc(vn(r.auf.wer))})</span>`:""}`:r.offen?'<span style="color:var(--pink);font-weight:700">⚠ kein nächster Schritt</span>':`<span class="note">${esc(r.status||"✓ erledigt")}</span>`;
+  const extra=[r.fehlt.length?`<button type="button" class="btn s" data-fehlt="${r.did}" style="background:light-dark(#fff4dd,#3a2f12);border-color:#f0a020;min-height:0;padding:3px 9px">⚠ fehlt: ${r.fehlt.map(esc).join(", ")}</button>`:"",
+   r.kurz?`<button type="button" class="btn s" data-naumw="${r.kurz}" style="min-height:0;padding:3px 9px">🏠 In Bauprojekt umwandeln</button>`:"",r.anl?`<button type="button" class="btn s p" data-naanl="${r.anl}" style="min-height:0;padding:3px 9px">⚡ Jetzt anlegen</button>`:""].filter(Boolean).join(" ");
+  return `<tr ${r.open} style="${r.open?"cursor:pointer;":""}${r.nein!=null?"opacity:.65":""}"><td class="note">${fdate((r.dat||"").slice(0,10))}</td><td>${r.art} <b>${esc(r.name)}</b><div class="note">${esc(String(r.sub||"").slice(0,80))}</div>${extra?`<div style="margin-top:4px">${extra}</div>`:""}</td>
+   <td>${r.wer?"🙋 "+esc(vn(r.wer)):"–"}</td><td>${auf}</td><td style="${ue?"color:var(--pink);font-weight:700":""}">${r.auf&&r.auf.bis?fdate(r.auf.bis)+(ue?" ⚠":""):""}</td></tr>`}).join("")}</tbody></table>`}
+R.eingang=function(){const alle=naNeu(),n={alle:alle.length,projekt:alle.filter(i=>i.art=="projekt").length,ohne:alle.filter(i=>i.art=="ohne").length,mail:alle.filter(i=>i.art=="mail").length};
+ const sicht=NA_FIL=="alle"?alle:alle.filter(i=>i.art==NA_FIL);
+ const fil=[["alle","Alle"],["projekt","🏠 Mit Projekt"],["ohne","💬 Ohne Projekt"],["mail","✉️ Mail / Formular"]].map(([k,l])=>`<button type="button" class="btn s ${NA_FIL==k?"p":""}" data-nafil="${k}">${l} <span class="tag" style="margin-left:4px">${n[k]}</span></button>`).join("");
+ return head("📥 Neue Anfragen","Alles, was neu hereinkommt – Mail, Formular, 40-Sek.-Pitch. Wer übernimmt, legt fest, wie es weitergeht.",'<button class="btn p" data-ein>📥 Anfrage erfassen</button>')+
+ `<style>.natab{width:100%;border-collapse:collapse}.natab th{text-align:left;font-size:13px;color:var(--mute,#888);font-weight:600;padding:6px 8px}.natab td{padding:8px;border-top:1px solid var(--line);vertical-align:top}.natab tr[data-proj]:hover,.natab tr[data-edit]:hover,.natab tr[data-aakt]:hover{background:light-dark(#f6f6f3,#222)}
+  @media(max-width:700px){.natab thead{display:none}.natab tr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;border-top:1px solid var(--line);padding:8px 0}.natab td{border:0;padding:0}.natab td:nth-child(1){grid-column:2;grid-row:1}.natab td:nth-child(2){grid-column:1;grid-row:1/span 2}.natab td:nth-child(3){grid-column:2;grid-row:2;text-align:right}.natab td:nth-child(4){grid-column:1}.natab td:nth-child(5){grid-column:2;text-align:right}}</style>
+ <div class="card" style="border-left:6px solid var(--pink)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔥 Neu – wer übernimmt? ${alle.length?`<span class="tag pink">${alle.length}</span>`:""}</h2><span class="note">älteste zuerst · nach 2 Arbeitsstunden bekommt die GF einen Hinweis</span></div>
+  <div class="tools" style="margin:8px 0">${fil}</div>
+  ${sicht.length?`<div class="team" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${sicht.map(naKarte).join("")}</div>`:`<p class="note" style="padding:8px">${alle.length?"In diesem Filter ist nichts Neues.":"✓ Alles verteilt – keine neue Anfrage offen."}</p>`}
+  ${rangliste()}</div>
+ <div class="card"><h2>✓ Zuletzt übernommen <span class="note" style="font-weight:400">– die letzten 14 Tage</span></h2>${naUebTabelle()}</div>`};
 function eingangCard(){const ich=meName();const xs=(V.eingang||[]).filter(e=>e.status=="neu"||(e.status=="zugewiesen"&&e.zugewiesen_an==ich)||(e.status=="uebernommen"&&e.uebernommen_von==ich));if(!xs.length)return "";
  return `<div class="card" style="border-left:6px solid var(--pink)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">📥 Anfrage-Eingang <span class="tag pink">${xs.length}</span></h2><a class="btn s" href="#eingang">Alle ansehen →</a></div>
   <div class="team" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px">${xs.slice(0,3).map(e=>eingangKarte(e,true)).join("")}</div>${rangliste()}</div>`}

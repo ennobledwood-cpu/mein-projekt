@@ -435,16 +435,41 @@ function eingang_uebernehmen(int $id, string $wer, int $uid): array
 }
 
 /** Anfrage ist sauber angelegt → Eingang erledigt, Erstkontakt-Aufgabe abhaken */
-function eingang_angelegt(int $id, int $dealId, int $uid): array
+function eingang_angelegt(int $id, int $dealId, int $uid, string $wer = ''): array
 {
-    $st = db()->prepare('SELECT aufgabe_id FROM eingang WHERE id = ?');
+    return eingang_erledigt($id, 'angelegt', $wer, $dealId, 0, '', $uid);
+}
+
+/**
+ * Anfrage aus dem Eingang erledigt – immer mit Ergebnis:
+ *  angelegt  = Projekt (Pitch) oder Aufgabe angelegt, $wer hat sie (Übernommen von)
+ *  verworfen = „Nicht interessant“ mit Grund
+ * Eine alte „Erstkontakt“-Aufgabe wird geschlossen, eine neue Aufgabe ($aufgabeId) verknüpft.
+ */
+function eingang_erledigt(int $id, string $art, string $wer, int $dealId, int $aufgabeId, string $grund, int $uid): array
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT * FROM eingang WHERE id = ? AND deleted_at IS NULL');
     $st->execute([$id]);
-    $aid = (int)$st->fetchColumn();
-    db()->prepare("UPDATE eingang SET status = 'angelegt', deal_id = ?, angelegt_am = datetime('now'), updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
-        ->execute([$dealId ?: null, $uid, $id]);
-    if ($aid) {
-        db()->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = 'Anfrage angelegt' WHERE id = ? AND erledigt = 0")->execute([$aid]);
+    $e = $st->fetch();
+    if (!$e) {
+        throw new InputError('Anfrage nicht gefunden.');
     }
+    $art = $art === 'verworfen' ? 'verworfen' : 'angelegt';
+    $wer = trim(mb_substr($wer, 0, 120)) ?: (string)$e['uebernommen_von'] ?: ($art === 'verworfen' ? user_name($pdo, $uid) : '');
+    $notiz = (string)$e['notiz'];
+    if ($art === 'verworfen') {
+        $notiz = trim($notiz . "\nNicht interessant (" . user_name($pdo, $uid) . '): ' . mb_substr(trim($grund) ?: 'ohne Grund', 0, 300));
+    }
+    $pdo->prepare("UPDATE eingang SET status = ?, deal_id = ?, uebernommen_von = ?, uebernommen_am = COALESCE(uebernommen_am, datetime('now')),
+        angelegt_am = datetime('now'), aufgabe_id = ?, notiz = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
+        ->execute([$art, $dealId ?: ($e['deal_id'] ?: null), $wer, $aufgabeId ?: ($e['aufgabe_id'] ?: null), mb_substr($notiz, 0, 2000), $uid, $id]);
+    $alt = (int)$e['aufgabe_id'];
+    if ($alt && $alt !== $aufgabeId) {
+        $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = ? WHERE id = ? AND erledigt = 0")
+            ->execute([$art === 'verworfen' ? 'Nicht interessant' : 'Anfrage angelegt', $alt]);
+    }
+    audit($uid, 'eingang_' . $art, "$id:$wer");
     return ['ok' => true];
 }
 
@@ -492,6 +517,13 @@ Bitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
         $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, kunde_id, von, kat, prio, typ, notiz) VALUES (?, 'Innendienst', date('now'), 0, ?, ?, 'Anfrage-Eingang', 'job', '1', 'Info', ?)")
             ->execute([$t, (int)$k['firma_id'], $k['kunde_id'] ?: null, 'Kurz-Anfrage #' . $k['id']]);
         mail_rolle('Geschäftsführung', $t, $t . "\n\nBitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
+    }
+    // Sicherheitsnetz: jede laufende Anfrage mit Projektleiter braucht einen offenen Schritt – sonst „Wie geht's weiter?“ an den Projektleiter
+    foreach ($pdo->query("SELECT d.* FROM deals d WHERE d.deleted_at IS NULL AND COALESCE(d.betreuer, '') <> '' AND d.stage IN ($offen)
+        AND NOT EXISTS (SELECT 1 FROM aufgaben a WHERE a.deal_id = d.id AND a.schritt = 1 AND a.erledigt = 0 AND a.deleted_at IS NULL)")->fetchAll() as $d) {
+        schritt_anlegen($pdo, $d, (int)$d['id'], "⚠ Wie geht's weiter? – " . $d['titel'], (string)$d['betreuer'], date('Y-m-d'), 'ERP (Sicherheitsnetz)', 0,
+            'Diese Anfrage hatte keinen offenen Schritt mehr. Bitte festlegen, wie es weitergeht – oder die Anfrage abschließen (gewonnen / verloren).');
+        schritte_sync($pdo, (int)$d['id']);
     }
     foreach ($pdo->query("SELECT e.*, a.erledigt AS a_fertig FROM eingang e LEFT JOIN aufgaben a ON a.id = e.aufgabe_id WHERE e.deleted_at IS NULL AND e.status = 'uebernommen'")->fetchAll() as $e) {
         if ((int)$e['a_fertig'] === 1 || arbeitsminuten(strtotime($e['uebernommen_am'] . ' UTC'), $jetzt) < 24 * 60) {
@@ -627,7 +659,7 @@ function schritt_regeln(PDO $pdo, array $alt, array $row, array $in, int $uid): 
         return;
     }
     $ich = team_name($pdo, $uid);
-    $fremd = strcasecmp($ich, (string)$alt['wer']) !== 0;
+    $fremd = (string)$alt['wer'] !== '' && strcasecmp($ich, (string)$alt['wer']) !== 0; // Schritte ohne Person darf jeder vergeben
     if ($fremd && ((string)$row['wer'] !== (string)$alt['wer'] || (string)$row['bis'] !== (string)$alt['bis']) && !ist_pl_oder_gf($pdo, $uid, (string)$d['betreuer'])) {
         throw new InputError('Schritte anderer Mitarbeiter kann nur der Projektleiter (' . ($d['betreuer'] ?: '–') . ') oder die Geschäftsführung verschieben.');
     }
