@@ -1422,7 +1422,7 @@ function kStatus2(k){const v=pkLast(k),l=(D.klinks||[]).filter(x=>x.kalk==k.id)[
  if(l&&l.gewaehlt)return {key:"gewaehlt",html:`<span class="tag ok">🟢 Kunde hat gewählt: Variante ${esc(l.gewaehlt)}</span>`,weiter:`<button type="button" class="btn s p" data-pkangk="${k.id}">→ Angebot erstellen</button>`};
  if(v.status=="freigabe")return {key:"freigabe",html:'<span class="tag warn">Freigabe angefragt</span>'};
  if(v.versendet||l){const a=l&&l.log.length?l.log[l.log.length-1]:null;
-  return {key:"aus",html:`<span class="tag">⏳ Versendet – Antwort ausstehend</span>${l&&l.oeffnungen?`<br><span class="note">👀 Link ${l.oeffnungen}× geöffnet</span>`:""}${a&&a.art!="wahl"?`<br><span class="note">${{frage:"❓ Frage",rueckruf:"📞 Rückruf gewünscht",muster:"📦 Muster angefordert"}[a.art]||""}</span>`:""}`}}
+  return {key:"aus",html:`<span class="tag">⏳ Versendet – Antwort ausstehend</span>${l&&l.oeffnungen?`<br><span class="note">👀 Link ${l.oeffnungen}× geöffnet</span>`:""}${a&&a.art!="wahl"?`<br><span class="note">${{frage:"❓ Frage",rueckruf:"📞 Rückruf gewünscht",muster:"📦 Muster angefordert",zurueck:"↩ Auswahl zurückgenommen – wählt neu"}[a.art]||""}</span>`:""}`}}
  return {key:"entwurf",html:pkTag(v)}}
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pkdel],[data-pkmehr],[data-pkangk],[data-pkdel2]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
  if(t.dataset.pkmehr){const g=t.dataset.pkmehr;KALK_AUF.has(g)?KALK_AUF.delete(g):KALK_AUF.add(g);render();return}
@@ -3004,7 +3004,7 @@ function klinkDlg(token,bis,neu){const url=klinkUrl(token);
  const f=dlg.querySelector("form");f.querySelector("[data-kcopy]").onclick=async()=>{const i=f.elements.url;i.select();try{await navigator.clipboard.writeText(url);toast("✓ Link kopiert")}catch(e){try{document.execCommand("copy");toast("✓ Link kopiert")}catch(e2){toast("Link ist markiert – mit Strg+C kopieren")}}}}
 function klinkKarte(){if(!SERVER)return "";const k=pkFind(PK);if(!k)return "";const ls=klinksVon(k.id);if(!ls.length)return "";const l=ls[0];
  const ab=l.gueltig_bis<today(),st=l.gesperrt?'<span class="tag">gesperrt</span>':ab?'<span class="tag">abgelaufen</span>':'<span class="tag ok">aktiv</span>';
- const ART={wahl:"🟢 gewählt",frage:"❓ Frage",rueckruf:"📞 Rückruf",muster:"📦 Muster"};const dt=x=>x?fdate(x.slice(0,10))+" "+x.slice(11,16):"";
+ const ART={wahl:"🟢 gewählt",frage:"❓ Frage",rueckruf:"📞 Rückruf",muster:"📦 Muster",zurueck:"↩ Auswahl zurückgenommen"};const dt=x=>x?fdate(x.slice(0,10))+" "+x.slice(11,16):"";
  return `<div class="card noprint" style="border-left:6px solid var(--sea)"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:200px">🔗 Kundenlink ${st} <span class="note" style="font-weight:400">bis ${fdate(l.gueltig_bis)}</span></b>
   ${!l.gesperrt&&!ab?`<button type="button" class="btn s p" data-kshow="${esc(l.token)}" data-kbis="${esc(l.gueltig_bis)}">📋 Link</button><button type="button" class="btn s" data-ksperr="${l.id}">⛔ Sperren</button>`:""}</div>
   <div class="note" style="margin-top:4px">${l.oeffnungen?`👀 ${l.oeffnungen}× geöffnet · zuerst ${dt(l.erst)} · zuletzt ${dt(l.zuletzt)}`:"Noch nicht geöffnet"}${l.gewaehlt?` · <b style="color:var(--ok)">✓ Kunde hat Variante ${esc(l.gewaehlt)} gewählt (${dt(l.gewaehlt_am)})</b>`:""}</div>

@@ -233,7 +233,33 @@ function klink_aktion(array $link, array $x, array $p): string
     $pdo->beginTransaction();
     try {
         switch ($art) {
+            case 'zurueck':
+                if ((string)($link['gewaehlt'] ?? '') === '') {
+                    throw new InputError('Es gibt keine Auswahl zum Zurücknehmen.');
+                }
+                if (($x['v']['status'] ?? '') === 'angebot') {
+                    throw new InputError('Ihr Angebot ist bereits in Arbeit – für Änderungen rufen Sie uns bitte an.');
+                }
+                $pdo->prepare('UPDATE kundenlinks SET gewaehlt = NULL, gewaehlt_am = NULL, konfig = NULL WHERE id = ?')->execute([(int)$link['id']]);
+                if ($d) {
+                    $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = 'Kunde hat die Auswahl zurückgenommen'
+                        WHERE deal_id = ? AND erledigt = 0 AND von = 'Kunde (online)' AND titel LIKE '🟢%'")->execute([(int)$d['id']]);
+                    $st2 = $pdo->prepare('SELECT COUNT(*) FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL');
+                    $st2->execute([(int)$d['id']]);
+                    if ($offen && (int)$st2->fetchColumn() === 0) {
+                        schritt_anlegen($pdo, $d, (int)$d['id'], 'Kunde wählt neu – nachfassen', $pl, date('Y-m-d', strtotime('+3 days')), 'Kunde (online)', 0,
+                            "Kalkulation {$k['nr']}: Auswahl zurückgenommen");
+                    }
+                    schritte_sync($pdo, (int)$d['id']);
+                }
+                $aufgabe("↩ {$kunde} hat die Auswahl zurückgenommen (Kalkulation {$k['nr']})", 'Status wieder offen – der Kunde wählt neu.' . ($txt !== '' ? "\n$txt" : ''), false);
+                $verlauf('Auswahl zurückgenommen (online)', "Kalkulation {$k['nr']} – Status wieder offen");
+                $danke = 'Ihre Auswahl ist zurückgenommen – Sie können jetzt neu wählen.';
+                break;
             case 'wahl':
+                if ((string)($link['gewaehlt'] ?? '') !== '') {
+                    throw new InputError('Sie haben bereits gewählt. Für eine Änderung bitte zuerst „Auswahl zurücknehmen“.');
+                }
                 $key = (string)($p['variante'] ?? '');
                 $name = $varName($key);
                 if ($name === null) {

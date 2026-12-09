@@ -103,7 +103,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $link = klink_holen($token) ?? $link;
 $danke = ['wahl' => 'Vielen Dank für Ihre Wahl! Wir erstellen Ihnen jetzt das verbindliche Angebot und melden uns in Kürze.',
     'frage' => 'Danke für Ihre Nachricht – wir melden uns so rasch wie möglich.', 'rueckruf' => 'Danke! Wir rufen Sie so bald wie möglich zurück.',
-    'muster' => 'Danke! Ihre Muster sind bestellt und werden in den nächsten Tagen verschickt.'][(string)($_GET['ok'] ?? '')] ?? '';
+    'muster' => 'Danke! Ihre Muster sind bestellt und werden in den nächsten Tagen verschickt.', 'zurueck' => 'Ihre Auswahl ist zurückgenommen – Sie können jetzt neu wählen.'][(string)($_GET['ok'] ?? '')] ?? '';
 
 $k = $x['k'];
 $v = $x['v'];
@@ -129,9 +129,57 @@ if ($fehler) {
 $name = trim((string)($kd['firma'] ?? ''));
 $html .= '<div class="card"><h1>Ihre Preisindikation' . ($x['projekt'] ? ' – ' . h($x['projekt']['name']) : '') . '</h1>'
     . '<p style="margin:4px 0 0">' . ($name !== '' ? 'Für ' . h($name) . '. ' : '') . 'Vielen Dank für Ihre Anfrage. '
-    . (count($x['varianten']) > 1 ? 'Wir haben ' . count($x['varianten']) . ' Varianten für Sie gerechnet – wählen Sie einfach die passende aus, dann erstellen wir Ihnen das verbindliche Angebot.' : 'Passt die Variante, fordern Sie mit einem Klick das verbindliche Angebot an.')
+    . ((string)($link['gewaehlt'] ?? '') !== '' ? 'Ihre Auswahl ist bei uns eingegangen – unten sehen Sie Ihre Zusammenstellung zum Ausdrucken.' : (count($x['varianten']) > 1 ? 'Wir haben ' . count($x['varianten']) . ' Varianten für Sie gerechnet – wählen Sie einfach die passende aus, dann erstellen wir Ihnen das verbindliche Angebot.' : 'Passt die Variante, fordern Sie mit einem Klick das verbindliche Angebot an.'))
     . '</p><p class="sm" style="margin:8px 0 0">Unverbindliche Preisindikation · alle Preise in Euro netto zzgl. MwSt. · Mengen in m² Brettmaß, Maße ca.</p></div>';
 
+$gewaehlt = (string)($link['gewaehlt'] ?? '');
+$gVar = $gewaehlt !== '' ? (array_values(array_filter($x['varianten'], fn($vv) => $vv['key'] === $gewaehlt))[0] ?? null) : null;
+if ($gVar) {
+    // Auswahl abgeschickt: nichts mehr änderbar – nur noch drucken oder „Auswahl zurücknehmen“ (solange noch kein Angebot erstellt ist)
+    $va = $gVar;
+    $kf = $konfig;
+    $summe = (float)$va['summe'];
+    $zeilen = '';
+    foreach ($va['holz'] as $hz) {
+        $pr = $kf['profile'][$hz['id']] ?? '';
+        $alt = $pr ? (array_values(array_filter($opt['profile'][$va['key']][$hz['id']] ?? [], fn($a) => $a['profil'] === $pr))[0] ?? null) : null;
+        if ($alt) {
+            $summe += $alt['delta'];
+        }
+        $zeilen .= '<tr><td><b>' . h($hz['produkt'] ?? '') . '</b><div class="sm">Profil: ' . h($alt ? $alt['name'] : ($hz['profil_de'] ?? '')) . ' · ca. ' . ($hz['staerke'] ?? '') . '×' . ($hz['breite'] ?? '') . ' mm</div></td><td class="r">' . zahl($hz['brett_m2'] ?? 0) . ' m²</td><td class="r">' . eur(($hz['summe'] ?? 0) + ($alt['delta'] ?? 0)) . '</td></tr>';
+    }
+    foreach ($va['inkl'] as $e) {
+        $zeilen .= '<tr><td>' . h($e['name']) . '</td><td class="r">' . zahl($e['menge']) . ' ' . h($e['einheit']) . '</td><td class="r">' . eur($e['summe']) . '</td></tr>';
+    }
+    foreach ($va['opt'] as $e) {
+        if (!in_array($e['id'], $kf['optionen'] ?? [], true)) {
+            continue;
+        }
+        $summe += $e['summe'];
+        $nm = trim(str_replace((string)($e['auswahl'] ?? ''), '', $e['name']), ' ·') . (($kf['auswahl'][$e['id']] ?? '') !== '' ? ' · ' . $kf['auswahl'][$e['id']] : '');
+        $zeilen .= '<tr><td>' . h($nm) . '</td><td class="r">' . zahl($e['menge']) . ' ' . h($e['einheit']) . '</td><td class="r">' . eur($e['summe']) . '</td></tr>';
+    }
+    $angebot = ($x['v']['status'] ?? '') === 'angebot';
+    $erste = '';
+    foreach ($va['holz'] as $hz) {
+        if ($erste === '' && ($b = $bild((string)($hz['familie'] ?? ''))) !== '') {
+            $erste = $b;
+        }
+    }
+    $html .= '<div class="card var" style="border:2px solid var(--ok)"><h2>✓ Ihre Auswahl <span class="sm" style="font-weight:400">– ' . h(date('d.m.Y H:i', strtotime((string)$link['gewaehlt_am']))) . '</span></h2>'
+        . '<p style="margin:0 0 10px">' . h($va['name']) . ($angebot ? ' – <b>Ihr verbindliches Angebot ist in Arbeit.</b>' : ' – wir erstellen Ihnen jetzt das verbindliche Angebot.') . '</p>'
+        . ($erste ? '<img class="hero" src="' . h($erste) . '" alt="">' : '')
+        . '<table><thead><tr><th>Position</th><th class="r">Menge</th><th class="r">Gesamt</th></tr></thead><tbody>' . $zeilen
+        . (($va['rabatt_summe'] ?? 0) > 0.004 ? '<tr><td colspan="3" class="sm">inkl. Ihr Rabatt' . ($va['rabatt_pct'] ? ' (' . zahl($va['rabatt_pct']) . ' %)' : '') . '</td></tr>' : '')
+        . ($va['mengenrabatt'] ? '<tr><td>Mengenrabatt</td><td></td><td class="r">− ' . eur($va['mengenrabatt']) . '</td></tr>' : '')
+        . ($va['sonderrabatt'] ? '<tr><td>Sonderrabatt</td><td></td><td class="r">− ' . eur($va['sonderrabatt']) . '</td></tr>' : '')
+        . '<tr><td>' . ($va['liefer_art'] === 'lieferung' ? 'Lieferung (Schätzwert)' : 'Abholung ab Lager') . '</td><td></td><td class="r">' . ($va['liefer_art'] === 'lieferung' ? eur($va['lieferung']) : '–') . '</td></tr>'
+        . '</tbody></table><div class="tot">Summe netto <b>' . eur($summe) . '</b><div class="sm">zuzüglich der gesetzlichen Mehrwertsteuer · unverbindliche Preisindikation</div></div>'
+        . '<div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn p" onclick="window.print()">🖨 Auswahl drucken</button>'
+        . ($angebot ? '<span class="sm" style="align-self:center">Änderungen? Bitte rufen Sie uns an oder schreiben Sie uns unten.</span>'
+            : '<form method="post" action="' . h($self) . '" style="margin:0" onsubmit="return confirm(\'Auswahl zurücknehmen und neu wählen?\')">' . $hp . '<input type="hidden" name="art" value="zurueck"><button class="btn">↩ Auswahl zurücknehmen und neu starten</button></form>')
+        . '</div></div>';
+} else {
 foreach ($x['varianten'] as $i => $va) {
     $erste = '';
     foreach ($va['holz'] as $hz) {
@@ -216,6 +264,7 @@ foreach ($x['varianten'] as $i => $va) {
         . '<button class="btn p w100" style="margin-top:10px">✓ Diese Variante wählen &amp; verbindliches Angebot anfordern</button></form></div>';
 }
 
+}
 $prodWahl = '';
 foreach ($x['varianten'] as $va) {
     $prodWahl .= '<label class="chk"><input type="checkbox" name="mv[]" value="' . h($va['key']) . '"' . (count($x['varianten']) === 1 ? ' checked' : '') . '> ' . h($va['name']) . '</label>';
