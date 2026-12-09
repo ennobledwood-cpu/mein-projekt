@@ -342,7 +342,7 @@ const vollTag=(k,r)=>{const v=vollst(k,r);return v.ok?"":`<span class="tag warn"
 const angelegt=c=>{if(!c)return "";const d=new Date(c.replace(" ","T")+(c.length<=19?"Z":""));if(isNaN(d))return "";
  const tag=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
  return tag==today()?"heute "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"):tag==addDays(today(),-1)?"gestern":fdate(tag)};
-const VIEWS={arbeitsplatz:"Mein Fokus",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulation:"Projektkalkulation",kalkulator:"Schnellkalkulation",mengen:"Mengenrechner",kalk:"Kalkulation",kdoc:"Kalkulation · Kundenansicht",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte",auftragsliste:"Aufträge",eingang:"Anfrage-Eingang",shop:"Onlineshop",shopprodukte:"Shop-Produkte"};
+const VIEWS={aufgabe:"Aufgabe",arbeitsplatz:"Mein Fokus",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulation:"Projektkalkulation",kalkulator:"Schnellkalkulation",mengen:"Mengenrechner",kalk:"Kalkulation",kdoc:"Kalkulation · Kundenansicht",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte",auftragsliste:"Aufträge",eingang:"Anfrage-Eingang",shop:"Onlineshop",shopprodukte:"Shop-Produkte"};
 /* Menü: wenige Hauptpunkte, darunter Reiter (alte Links bleiben gültig) */
 const GRUPPEN=[["arbeitsplatz","🏠","Mein Fokus",["arbeitsplatz","aufgaben"]],["eingang","📥","Neue Anfragen",["eingang"]],["verkauf","📋","Laufende Projekte",["verkauf","auftragsliste"]],["projekte","🗺️","Bauvorhaben",["projekte","mappe"]],
  ["kunden","👥","Kontakte",["kunden","interessenten","empfehler","kontakte"]],["kalkulation","🧮","Kalkulation",["kalkulation","kalkulator","mengen","kalk","kdoc"]],["auftraege","📄","Angebote & Aufträge",["auftraege","angebot"]],["muster","📦","Musterversand",["muster"]],["shop","🛒","Onlineshop",["shop","shopprodukte"]],
@@ -732,7 +732,7 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  /* Rückrufe gehen schnell – eigene Liste ganz oben mit Telefonnummer und „Anruf erfassen“ */
  const istRuf=a=>a.thema=="Rückruf"||/rückruf|anrufen|nachfass|zurückruf|📞/i.test(a.t||"");const rufe=nah.filter(istRuf);const nahG=aGruppen(nah.filter(a=>!istRuf(a)));
  const rufZeile=a=>{const k=kunde(a.kunde)||{},ap=a.deal&&dealById(a.deal)&&dealById(a.deal).ap?apById(dealById(a.deal).ap):null,tel=ap?.mobil||k.mobil||k.tel||"";
-  return `<li style="align-items:center"><span style="flex:1">${a.bis&&a.bis<t?'<span class="tag pink">überfällig</span> ':""}<b>${esc(a.t)}</b><div class="note">${esc(kn(a.kunde)||"")}${ap?" · "+esc(apName(ap)):""}${a.von&&a.von!=a.wer?" · von "+esc(vn(a.von)):""}</div></span>
+  return `<li style="align-items:center"><span style="flex:1;cursor:pointer" data-aakt="${a.id}" title="Aufgabe öffnen">${a.bis&&a.bis<t?'<span class="tag pink">überfällig</span> ':""}<b>${esc(a.t)}</b><div class="note">${esc(kn(a.kunde)||"")}${ap?" · "+esc(apName(ap)):""}${a.von&&a.von!=a.wer?" · von "+esc(vn(a.von)):""}</div></span>
   ${tel?`<a class="btn s" href="tel:${esc(tel)}" title="Anrufen">📞 ${esc(tel)}</a>`:""}<button type="button" class="btn s p" data-rrok="${a.id}">✓ Erfasst</button></li>`};
  const eigen=!alle&&me==meName();const privat=eigen?offen.filter(a=>a.kat=="privat"):[].sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const vergeben=alle?[]:offen.filter(a=>(a.kat||"job")=="job"&&a.von==me&&a.wer!=me).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
@@ -830,6 +830,18 @@ function mappePersonen(p){const m=new Map();const add=(key,name)=>{if(key&&name&
 function mappeFilter(p){if(MFILT_P!=p.id){MFILT="";MFILT_P=p.id}const ps=mappePersonen(p);if(ps.length<2&&!MFILT)return "";const akt=ps.find(x=>x.key==MFILT);
  return `<div class="tools mfilt" style="margin:0 0 12px"><span class="note" style="align-self:center">Anzeigen für:</span><button type="button" class="btn s ${MFILT?"":"p"}" data-mf="">Alle</button>${ps.map(x=>`<button type="button" class="btn s ${x.key==MFILT?"p":""}" data-mf="${esc(x.key)}">${esc(x.name)}</button>`).join("")}</div>
  ${akt?`<div class="msg" style="background:var(--sky);color:var(--sea);padding:8px 12px;border-radius:9px;margin-bottom:12px">🔎 <b>Gefiltert: ${esc(akt.name)}</b> – Verlauf, Aufgaben, Muster, Angebote und Chat zeigen nur, was mit ${esc(akt.name)} zu tun hat. Die Eckdaten gelten für alle. <button type="button" class="btn s" data-mf="">✕ Filter aufheben</button></div>`:""}`}
+/** Kalkulation erstellt / versendet / Kunde hat gewählt – immer im Verlauf, egal ob eine Aufgabe dazu läuft */
+function kalkEvents(f){const E=[];for(const k of (V.kalks||[]).filter(f)){E.push({datum:k.created,icon:"🧮",titel:"Kalkulation "+k.nr+" erstellt",text:kn(k.kunde)});
+  for(const v of k.versionen||[])if(v.versendet&&v.versendet.am)E.push({datum:v.versendet.am,icon:"📤",titel:"Kalkulation "+k.nr+((k.versionen||[]).length>1?" V"+(v.nr||""):"")+" an den Kunden gesendet",text:kn(k.kunde)});
+  for(const l of (D.klinks||[]).filter(x=>x.kalk==k.id)){if(l.erst)E.push({datum:l.erst,icon:"👀",titel:"Kunde hat den Link zur Kalkulation "+k.nr+" geöffnet",text:""});if(l.gewaehlt&&l.gewaehlt_am)E.push({datum:l.gewaehlt_am,icon:"🟢",titel:"Kunde hat gewählt: Variante "+l.gewaehlt+" (Kalkulation "+k.nr+")",text:""})}}return E}
+/** Belege zu einer Anfrage / einem Kontakt: Kalkulation, Angebot, Muster, AB, Rechnungen, Zahlungen */
+function belegEvents(dids,kid,pid){const E=kalkEvents(k=>dids.includes(k.deal)||(!k.deal&&kid&&k.kunde==kid));
+ for(const o of V.auftraege.filter(o=>(pid&&o.projekt==pid)||(!pid&&kid&&o.kunde==kid)))E.push({datum:o.datum,icon:"📄",titel:"Angebot "+o.nr+" erstellt",text:o.status+" · "+eur(posSum(o,"haupt"))});
+ for(const m of V.muster.filter(m=>(pid&&m.projekt==pid)||(!pid&&kid&&m.kunde==kid)))E.push({datum:m.datum,icon:"📦",titel:"Muster "+(m.status=="Versendet"?"versendet":"angelegt"),text:m.artikel});
+ for(const d of dids.map(dealById).filter(Boolean)){const ab=D.dateien.find(x=>x.entity=="deals"&&x.entity_id==d.id&&x.art=="Auftragsbestätigung");if(ab)E.push({datum:ab.am,icon:"✍️",titel:"Auftragsbestätigung",text:ab.name});
+  if(d.tr_datum)E.push({datum:d.tr_datum,icon:"🧾",titel:"Teilrechnung "+d.tr_nr+" erstellt",text:d.tr_betrag?eur(d.tr_betrag)+" netto":""});if(d.zahlung_datum)E.push({datum:d.zahlung_datum,icon:"💶",titel:"Anzahlung eingegangen",text:d.zahlung_betrag?eur(d.zahlung_betrag):""});
+  if(d.sr_datum)E.push({datum:d.sr_datum,icon:"🧾",titel:"Schlussrechnung "+d.sr_nr+" erstellt",text:d.sr_betrag?eur(d.sr_betrag)+" netto":""});if(d.sz_datum)E.push({datum:d.sz_datum,icon:"✅",titel:"Schlusszahlung eingegangen",text:""})}
+ return E.filter(e=>e.datum)}
 /** Gemeinsamer Projektverlauf: Anfragen, Gespräche, Aufgaben, Muster, Angebote, Infos – nach Datum */
 function projektVerlauf(p){const ds=V.deals.filter(d=>d.projekt==p.id);const dk=id=>(ds.find(d=>d.id==id)||{}).kunde;const E=[];
  const push=(datum,kid,key,icon,titel,text,extra)=>{if(datum)E.push({datum:String(datum).slice(0,10),zeit:String(datum),key:key||(kid?pkey(kid):""),kid,icon,titel,text:text||"",extra:extra||""})};
@@ -842,6 +854,7 @@ function projektVerlauf(p){const ds=V.deals.filter(d=>d.projekt==p.id);const dk=
  for(const v of D.verlauf.filter(v=>ds.some(d=>d.id==v.deal)))push(v.created||v.datum,v.kunde||dk(v.deal),null,VICON[v.art]||"📝",`${v.ergebnis||v.art} · ${kn(v.kunde||dk(v.deal))}`,v.notiz,v.wer?`<span class="note">${esc(v.wer.split(" ")[0])}</span>`:"");
  for(const a of V.aufgaben.filter(a=>(a.projekt==p.id||ds.some(d=>d.id==a.deal))&&(a.kat||"job")=="job"&&(MTASK!="mine"||a.wer==meName()))){const kid=a.kunde||dk(a.deal);
   push(a.done?(a.erledigt_am||a.bis):(a.am||a.bis),kid,kid?null:(a.kname?"n"+nrm(a.kname):""),a.done?"✅":"☐",(a.done?"Aufgabe erledigt: ":"Aufgabe offen: ")+a.t,[a.notiz,a.ergebnis?"Ergebnis: "+a.ergebnis:""].filter(Boolean).join(" · "),`<span class="note">${esc((a.wer||"").split(" ")[0])}${!a.done&&a.bis?" · bis "+fdate(a.bis):""}</span>`)}
+ for(const e of kalkEvents(k=>k.projekt==p.id||ds.some(d=>d.id==k.deal)))push(e.datum,null,"",e.icon,e.titel,e.text);
  for(const m of V.muster.filter(m=>m.projekt==p.id))push(m.datum,m.kunde,null,"📦",`Muster an ${kn(m.kunde)}`,`${m.artikel} · ${m.status}`);
  for(const o of V.auftraege.filter(o=>o.projekt==p.id))push(o.datum,o.kunde,null,"📄",`Angebot ${o.nr} an ${kn(o.kunde)}`,`${o.status} · ${eur(posSum(o,"haupt"))}`,`<button type="button" class="btn s" data-oopen="${o.id}">öffnen</button>`);
  for(const i of (V.pinfos||[]).filter(i=>i.projekt==p.id))push(i.datum||i.created,i.kunde,pinfoKey(i),i.art=="zuschlag"?"🏆":"📋",`${i.name}: ${i.art=="zuschlag"?"hat den Zuschlag":"soll anfragen"}`,[i.quelle?"laut "+i.quelle:"",i.notiz].filter(Boolean).join(" · "));
@@ -1034,7 +1047,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  const pa2=e.target.closest("[data-paufg]");if(pa2){aufgabeNeu("job",{projekt:+pa2.dataset.paufg});return}
  const fa=e.target.closest("[data-fauf]");if(fa){const k=fa.dataset.fauf;FOKUS_AUF.has(k)?FOKUS_AUF.delete(k):FOKUS_AUF.add(k);render();return}
  const mt=e.target.closest("[data-mtask]");if(mt){MTASK=mt.dataset.mtask;render();return}
- const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;const ta=D.aufgaben.find(z=>z.id==id);if(ta&&!ta.done&&(ta.deal||ta.projekt)&&(ta.kat||"job")=="job"){aufgabeAktion(ta);return}AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
+ const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;const ta=D.aufgaben.find(z=>z.id==id);if(ta&&!ta.done&&ta.kat!="privat"){aufOeffnen(ta.id);return}AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
 document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="arbeitsplatz";render();return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[data-srole],[data-sedit],[data-snew],[data-sreset],[data-tedit]");if(!b)return;
  if(b.dataset.stab){stab=b.dataset.stab;render()}
@@ -2122,7 +2135,7 @@ function kurzKarte(a){const k=kunde(a.kunde);
   <div class="tools" style="margin:8px 0 0"><button type="button" class="btn s p" data-kume="${a.id}">🙋 Ich übernehme</button><select data-kuzu="${a.id}" style="width:auto;margin:0;min-height:36px"><option value="">Zuweisen an …</option>${teamOpts("")}</select></div></div>`}
 async function kurzSetzen(id,wer){const a=D.aufgaben.find(x=>x.id==id);if(!a||!wer)return;
  try{await saveRec("aufgaben",{...a,wer});if(a.kunde)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:0,kunde:a.kunde,art:"Notiz",ergebnis:"Anfrage übernommen",notiz:wer,wer:meName(),datum:today()});
-  await reload();render();if(wer==meName()){toast("✓ Du hast die Anfrage – sie steht in „Mein Fokus“. Was möchtest du jetzt machen?");const neu=D.aufgaben.find(x=>x.id==id);if(neu)setTimeout(()=>aufgabeAktion(neu),300)}
+  await reload();render();if(wer==meName()){toast("✓ Du hast die Anfrage – sie steht in „Mein Fokus“. Was möchtest du jetzt machen?");const neu=D.aufgaben.find(x=>x.id==id);if(neu)setTimeout(()=>aufOeffnen(neu.id),300)}
   else toast("✓ "+vn(wer)+" hat die Anfrage – steht in seinem/ihrem „Mein Fokus“")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kume]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();uebDlg("kurz",+t.dataset.kume,meName())},true);
 document.addEventListener("change",e=>{const t=e.target.closest&&e.target.closest("select[data-kuzu]");if(t&&t.value){const w=t.value;t.value="";uebDlg("kurz",+t.dataset.kuzu,w)}},true);
@@ -3259,6 +3272,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
 /* ===================== Aufgabe anklicken → „Was möchtest du machen?“ ===================== */
 const AKTIONEN=[["muster","📦","Muster versenden"],["unterlagen","📎","Unterlagen senden"],["rueckruf","📞","Rückruf"],["kalk","🧮","Kalkulation erstellen"],["angebot","📄","Angebot erstellen"],
  ["ab","✅","Auftragsbestätigung erstellen"],["tr","🧾","Teilrechnung erstellen"],["re","🧾","Rechnung erstellen"],["info","ℹ️","Informationen anlegen"]];
+const aufArt=a=>aktAus(String(a.t||"").split(" – ")[0])||aktAus(a.t);
 const aktAus=t=>{const x=(t||"").toLowerCase();return /muster/.test(x)?"muster":/unterlage|material/.test(x)?"unterlagen":/rückruf|anruf|nachfass|telefon/.test(x)?"rueckruf":/kalkul/.test(x)?"kalk":/auftragsbest|\bab\b/.test(x)?"ab":/teilrech/.test(x)?"tr":/rechnung/.test(x)?"re":/angebot/.test(x)?"angebot":/info|notiz/.test(x)?"info":""};
 /** nächster Schritt, der nach einer Aktion naheliegt */
 const NACH={muster:["Muster nachfassen",7],unterlagen:["Nachfassen",5],rueckruf:["Nachfassen",7],kalk:["Kalkulation nachfassen",5],angebot:["Angebot nachfassen",7],ab:["Anzahlung prüfen",10],tr:["Anzahlung prüfen",10],re:["Schlusszahlung prüfen",14],info:["Nachfassen",7]};
@@ -3270,7 +3284,7 @@ for(const k of["kalk","kdoc","angebot"]){const alt=R[k];R[k]=function(){return c
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ctxok],[data-ctxx],[data-aakt]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
  if(t.dataset.ctxx!=null){AKT_CTX=null;render();return}
  if(t.dataset.ctxok!=null){const a=D.aufgaben.find(x=>x.id==AKT_CTX?.aid),art=AKT_CTX?.art;if(a)aufgabeFertig(a,art);return}
- if(t.dataset.aakt){const inD=t.closest("dialog");if(inD&&inD.open)inD.close();setTimeout(()=>aufgabeAktion(D.aufgaben.find(x=>x.id==t.dataset.aakt)),0)}},true);
+ if(t.dataset.aakt){const inD=t.closest("dialog");if(inD&&inD.open)inD.close();aufOeffnen(+t.dataset.aakt)}},true);
 
 /** Das Auswahlfenster */
 function aufgabeAktion(a){if(!a)return;const d=dealById(a.deal);const vor=aktAus(a.t);const k=a.kunde||d?.kunde,pj=a.projekt||d?.projekt;
@@ -3281,6 +3295,83 @@ function aufgabeAktion(a){if(!a)return;const d=dealById(a.deal);const vor=aktAus
  <div class="act"><button class="btn" value="x" formnovalidate>Schließen</button><button type="button" class="btn" data-akt-go="nur">✓ Nur erledigt</button></div>`,()=>{});
  dlg.querySelectorAll("[data-akt-go]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();dlg.close();setTimeout(()=>aktionStart(a,b.dataset.akt_go||b.dataset.aktGo),0)})}
 
+/* ===================== Aufgabe öffnen: eigene Seite – groß „Deine Aufgabe“, Knöpfe klappen direkt darunter auf ===================== */
+let AUFG=0,AUF_BACK="arbeitsplatz",AUF_PANEL="";try{AUFG=+sessionStorage.getItem("aufg")||0;AUF_BACK=sessionStorage.getItem("aufback")||"arbeitsplatz"}catch(e){}
+function aufOeffnen(id){const a=D.aufgaben.find(x=>x.id==id);if(!a)return;if(dlg.open)dlg.close();const v=view();if(v!="aufgabe")AUF_BACK=v;AUFG=id;AUF_PANEL="";
+ try{sessionStorage.setItem("aufg",id);sessionStorage.setItem("aufback",AUF_BACK)}catch(e){}if(location.hash=="#aufgabe")render();else location.hash="aufgabe";window.scrollTo(0,0)}
+function aufZurueck(){AUF_PANEL="";location.hash=AUF_BACK&&AUF_BACK!="aufgabe"?AUF_BACK:"arbeitsplatz"}
+const WT=["So","Mo","Di","Mi","Do","Fr","Sa"];
+function bisTxt(b){if(!b)return {t:"ohne Datum",rot:false};const t=today(),n=Math.round((new Date(b)-new Date(t))/864e5);
+ const rel=n==0?"heute":n==1?"morgen":n==-1?"seit gestern überfällig":n<0?"seit "+(-n)+" Tagen überfällig":n<7?"in "+n+" Tagen":"";
+ return {t:WT[new Date(b).getDay()]+" "+fdate(b)+(rel?" ("+rel+")":""),rot:n<0,heute:n==0}}
+function aufPanel(k){AUF_PANEL=AUF_PANEL==k?"":k;const a=D.aufgaben.find(x=>x.id==AUFG);if(!a)return;
+ document.querySelectorAll("[data-apbtn]").forEach(b=>b.classList.toggle("p",b.dataset.apbtn==AUF_PANEL));
+ const box=document.getElementById("apanel");if(!box)return;box.innerHTML="";box.style.display=AUF_PANEL?"":"none";if(!AUF_PANEL)return;
+ const d=dealById(a.deal),ich=meName();
+ const kopf=t=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:17px">${t}</b><button type="button" class="btn s" data-apbtn="${AUF_PANEL}">✕</button></div>`;
+ if(AUF_PANEL=="fertig"){const art=aufArt(a);box.insertAdjacentHTML("beforeend",kopf("✓ Erledigt"));const inner=document.createElement("div");box.appendChild(inner);aufgabeFertig(a,["rueckruf","info"].includes(art)?art:art||null,{},inner);return}
+ if(AUF_PANEL=="neu"){box.innerHTML=kopf("➕ Zusätzliche Aufgabe")+`<form class="f"><label class="w">Aufgabe${aktSel("t","Rückruf",false)}</label><label>Für<select name="wer">${teamOpts(ich)}</select></label><label>Bis wann?${kwFeld("bis",addDays(today(),2))}</label>
+  <label class="w">Notiz <span class="note">(optional)</span><textarea name="notiz" rows="2"></textarea></label><div class="w act" style="margin:0"><button class="btn p" value="ok">Aufgabe anlegen</button></div></form>`;
+  const f=box.querySelector("form");f.onsubmit=async e=>{e.preventDefault();const t=val(f,"t"),bis=f.elements.bis.value;if(!t||!bis){toast("⚠ Bitte Aufgabe und Datum");return}const wer=f.elements.wer.value;
+   try{await saveRec("aufgaben",{firma:a.firma||FIRMA,t,wer,bis,notiz:val(f,"notiz"),deal:a.deal||0,kunde:a.kunde||d?.kunde||0,projekt:a.projekt||d?.projekt||0,schritt:!!(a.deal&&d),kat:"job",von:ich,done:false,typ:"",ergebnis:"",kname:a.kname||"",ktel:a.ktel||""});
+    AUF_PANEL="";await reload();render();toast("✓ Aufgabe „"+t+"“ für "+(wer==ich?"dich":vn(wer))+" bis "+fdate(bis)+" angelegt – diese Aufgabe bleibt offen")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}};return}
+ if(AUF_PANEL=="schieben"){const nm=(()=>{const x=new Date(today());x.setDate(x.getDate()+((8-x.getDay())%7||7));return x.toISOString().slice(0,10)})();
+  const ch=[["Morgen",addDays(today(),1)],["+2 Tage",addDays(today(),2)],["Nächste Woche (Mo)",nm],["In 2 Wochen",addDays(today(),14)]];
+  box.innerHTML=kopf("📅 Verschieben")+`<form class="f"><div class="w tools" style="margin:0">${ch.map(([l,v])=>`<button type="button" class="btn s" data-schv="${v}">${l}</button>`).join("")}</div><label>Neues Datum${kwFeld("bis",addDays(a.bis&&a.bis>today()?a.bis:today(),1))}</label>
+  <label>Grund <span class="note">(kurz)</span><input name="grund" placeholder="z. B. Kunde im Urlaub"></label><div class="w act" style="margin:0"><button class="btn p" value="ok">Verschieben</button></div></form>`;
+  const f=box.querySelector("form");f.onclick=e=>{const b=e.target.closest("[data-schv]");if(!b)return;e.preventDefault();f.elements.bis.value=b.dataset.schv;const kb=f.querySelector("[data-kwfor]");if(kb)kb.innerHTML=kwBtnLabel(b.dataset.schv);f.querySelectorAll("[data-schv]").forEach(y=>y.classList.toggle("p",y==b))};
+  f.onsubmit=async e=>{e.preventDefault();const bis=f.elements.bis.value,g=val(f,"grund");if(!bis){toast("⚠ Bitte ein Datum");return}
+   try{const z="Verschoben "+fdate(a.bis)+" → "+fdate(bis)+" ("+vn(ich)+")"+(g?": "+g:"");await saveRec("aufgaben",{...a,bis,notiz:[a.notiz,z].filter(Boolean).join("\n").slice(0,3000)});
+    if(a.kunde||d)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:a.deal||0,kunde:a.kunde||d.kunde,art:"Notiz",ergebnis:"Aufgabe verschoben",notiz:"„"+a.t+"“ "+z,wer:ich,datum:today()});
+    AUF_PANEL="";await reload();toast("📅 Verschoben auf "+fdate(bis));aufZurueck()}catch(x){if(x.message!="login")toast("⚠ "+x.message)}};return}
+ if(AUF_PANEL=="geben"){box.innerHTML=kopf("➡️ Übergeben")+`<form class="f"><label>An wen?<select name="wer"><option value="">– bitte wählen –</option>${TEAM.filter(([n])=>n!=a.wer).map(([n])=>`<option>${esc(n)}</option>`).join("")}</select></label>
+  <label class="w">Notiz für die Person<textarea name="notiz" rows="2" placeholder="Was soll sie/er wissen?"></textarea></label><div class="w act" style="margin:0"><button class="btn p" value="ok">Übergeben</button></div></form>`;
+  const f=box.querySelector("form");f.onsubmit=async e=>{e.preventDefault();const wer=f.elements.wer.value;if(!wer){toast("⚠ Bitte eine Person wählen");return}const z="Übergeben von "+vn(ich)+(val(f,"notiz")?": "+val(f,"notiz"):"");
+   try{await saveRec("aufgaben",{...a,wer,notiz:[a.notiz,z].filter(Boolean).join("\n").slice(0,3000)});if(a.kunde||d)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:a.deal||0,kunde:a.kunde||d.kunde,art:"Notiz",ergebnis:"Aufgabe übergeben",notiz:"„"+a.t+"“ an "+wer+(val(f,"notiz")?": "+val(f,"notiz"):""),wer:ich,datum:today()});
+    AUF_PANEL="";await reload();toast("➡️ "+vn(wer)+" hat jetzt die Aufgabe");aufZurueck()}catch(x){if(x.message!="login")toast("⚠ "+x.message)}};return}
+ if(AUF_PANEL=="andere"){const vor=aufArt(a);box.innerHTML=kopf("… Andere Aktion")+`<div class="aktgrid">${AKTIONEN.map(([key,ic,l])=>`<button type="button" class="btn ${key==vor?"p":""}" data-aufgo="${key}" ${!d&&["kalk","angebot","ab","tr","re"].includes(key)?'disabled title="Nur bei Aufgaben zu einer Anfrage"':""}><span style="font-size:20px">${ic}</span> ${l}</button>`).join("")}</div>`;
+  box.querySelectorAll("[data-aufgo]").forEach(b=>b.onclick=e=>{e.preventDefault();const k=b.dataset.aufgo;if(k=="rueckruf"||k=="info"){AUF_PANEL="";aufPanel("fertig");return}aktionStart(a,k)})}}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-apbtn],[data-aufhaupt],[data-aufback],[data-aufmehr]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.dataset.aufback!=null){aufZurueck();return}if(t.dataset.aufmehr!=null){t.parentElement.querySelectorAll("[data-vlx]").forEach(x=>x.style.display="");t.remove();return}
+ const a=D.aufgaben.find(x=>x.id==AUFG);if(!a)return;if(t.dataset.aufhaupt){aktionStart(a,t.dataset.aufhaupt);return}aufPanel(t.dataset.apbtn)},true);
+document.addEventListener("submit",async e=>{const f=e.target.closest&&e.target.closest("form[data-gnotiz]");if(!f)return;e.preventDefault();const a=D.aufgaben.find(x=>x.id==AUFG);const t=f.elements.gn.value.trim();if(!a||!t)return;const d=dealById(a.deal);
+ try{if(a.kunde||d)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:a.deal||0,kunde:a.kunde||d.kunde,art:"Notiz",ergebnis:"Gesprächsnotiz",notiz:t,wer:meName(),datum:today()});
+  else await saveRec("aufgaben",{...a,notiz:[a.notiz,today().split("-").reverse().join(".")+" "+vn(meName())+": "+t].filter(Boolean).join("\n").slice(0,3000)});
+  await reload();render();toast("📝 Gesprächsnotiz gespeichert")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}},true);
+R.aufgabe=function(){const a=D.aufgaben.find(x=>x.id==AUFG);
+ if(!a)return head("Aufgabe","Nicht gefunden")+'<button class="btn" data-aufback>← Zurück</button>';
+ const d=dealById(a.deal),kid=a.kunde||d?.kunde||0,k=kunde(kid),pid=a.projekt||d?.projekt||0,p=pid?projekt(pid):null,ich=meName();
+ const art=aufArt(a),ic=(AKTIONEN.find(x=>x[0]==art)||[])[1]||"📌";const[t1,...tr]=String(a.t||"Aufgabe").split(" – ");const b=bisTxt(a.bis);
+ const ap=d&&d.ap?apById(d.ap):null,tel=(ap&&(ap.mobil||ap.tel))||(k&&(k.mobil||k.tel))||a.ktel||"",mail=(ap&&ap.mail)||(k&&k.mail)||"";
+ const darf=a.wer==ich||!a.schritt||darfPL(d);const haupt=["kalk","angebot","muster","unterlagen","ab","tr","re"].includes(art)?art:"";
+ const vl=[...(V.verlauf||[]).filter(v=>(a.deal&&v.deal==a.deal)||(kid&&v.kunde==kid&&(!a.deal||!v.deal||v.deal==a.deal))).map(v=>({...v,zeit:v.created||v.datum||""})),
+  ...belegEvents(a.deal?[a.deal]:[],a.deal?0:kid,pid).map(e=>({datum:String(e.datum).slice(0,10),zeit:String(e.datum),beleg:1,icon:e.icon,ergebnis:e.titel,notiz:e.text}))].sort((x,y)=>(y.datum||"").localeCompare(x.datum||"")||(y.zeit||"").localeCompare(x.zeit||""));
+ const weitere=V.aufgaben.filter(x=>x.id!=a.id&&!x.done&&x.kat!="privat"&&((a.deal&&x.deal==a.deal)||(!a.deal&&kid&&x.kunde==kid))).sort((x,y)=>(x.bis||"9").localeCompare(y.bis||"9"));
+ const zeile=(l,v)=>v?`<div><span class="note">${l}</span><br><b style="font-weight:600">${esc(String(v))}</b></div>`:"";
+ const pdaten=[p&&zeile("Bauvorhaben",p.name),p&&zeile("Ort",[p.adresse,[p.plz,p.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")),zeile("Fläche",(d&&d.m2)||(p&&p.flaeche)?((d&&d.m2)||p.flaeche)+" m²":""),zeile("Produkt",(d&&d.produkt)||(p&&p.produkt)),
+  p&&zeile("Breite / Profil",[p.masse,p.profil].filter(Boolean).join(" · ")),p&&zeile("Lieferwunsch",p.lieferwunsch?fdate(p.lieferwunsch):""),p&&zeile("Entscheidung erwartet",p.entscheidung?fdate(p.entscheidung):""),d&&zeile("Phase",d.stage),d&&zeile("Projektleiter",d.betreuer||"noch zuordnen")].filter(Boolean).join("");
+ const kdaten=[zeile("Kontakt",k?kn(kid):a.kname),k&&zeile("Rolle",k.rolle),ap&&zeile("Ansprechpartner",apName(ap)+(ap.position?" ("+ap.position+")":"")),zeile("Telefon",tel),zeile("E-Mail",mail),k&&zeile("Adresse",[k.adresse,[k.plz,k.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "))].filter(Boolean).join("");
+ const btn=(k2,l,pr)=>`<button type="button" class="btn ${pr||AUF_PANEL==k2?"p":""}" data-apbtn="${k2}" style="font-size:16px">${l}</button>`;
+ setTimeout(()=>{if(AUF_PANEL){const x=AUF_PANEL;AUF_PANEL="";aufPanel(x)}},0);
+ return `<div class="tools noprint" style="margin:0 0 10px"><button type="button" class="btn s" data-aufback>← Zurück zu ${esc(VIEWS[AUF_BACK]||"Mein Fokus")}</button></div>
+ <div class="card" style="border-left:8px solid ${a.done?"var(--line)":b.rot?"var(--pink)":"var(--sea)"};padding:20px 22px">
+  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:240px"><div class="note" style="text-transform:uppercase;letter-spacing:.06em">${a.wer==ich?"Deine Aufgabe":"Aufgabe von "+esc(vn(a.wer||"–"))}</div>
+   <h1 style="font-size:clamp(26px,4vw,38px);margin:2px 0 4px;line-height:1.15">${ic} ${esc(t1)}</h1>${tr.length?`<div style="font-size:17px">${esc(tr.join(" – "))}</div>`:""}</div>
+   <div style="text-align:right"><div class="note">bis</div><div style="font-size:22px;font-weight:700;${b.rot?"color:var(--pink)":""}">${esc(b.t)}</div>${a.von&&a.von!=a.wer?`<div class="note">vergeben von ${esc(vn(a.von))}</div>`:""}</div></div>
+  <div style="margin-top:10px;font-size:16px">${kid||a.kname?`👤 <b>${esc(k?kn(kid):a.kname)}</b>`:""}${d?` · 🏠 ${esc(d.titel)} <span class="tag">${esc(d.stage)}</span>`:p?` · 🏠 ${esc(p.name)}`:""}</div>
+  ${tel||mail?`<div class="tools" style="margin:10px 0 0">${tel?`<a class="btn p" href="tel:${esc(tel.replace(/\s/g,""))}" style="font-size:17px">📞 ${esc(tel)}</a>`:""}${mail?`<a class="btn" href="mailto:${esc(mail)}">✉️ ${esc(mail)}</a>`:""}</div>`:""}
+  ${a.done?`<div class="msg ok" style="margin-top:12px;padding:10px 12px;border-radius:9px">✓ Erledigt${a.erledigt_am?" am "+fdt(a.erledigt_am):""}${a.ergebnis?" – "+esc(a.ergebnis):""}</div>`:`
+  <div class="tools" style="margin:16px 0 0;gap:8px">${haupt?`<button type="button" class="btn p" data-aufhaupt="${haupt}" style="font-size:16px">${(AKTIONEN.find(x=>x[0]==haupt)||[])[1]} ${(AKTIONEN.find(x=>x[0]==haupt)||[])[2]}</button>`:""}
+   ${btn("fertig","✓ Erledigt",!haupt)}${btn("neu","➕ Zusätzliche Aufgabe")}${darf?btn("schieben","📅 Verschieben")+btn("geben","➡️ Übergeben"):""}${btn("andere","… Andere Aktion")}</div>
+  ${darf?"":`<p class="note" style="margin:6px 0 0">Verschieben und Übergeben kann bei Schritten anderer nur der Projektleiter (${esc(vn(d?.betreuer||"–"))}) oder die GF.</p>`}
+  <div id="apanel" style="display:none;margin-top:14px;padding:14px 16px;border:2px solid var(--sea);border-radius:14px;background:light-dark(#f7fbfc,#16202a)"></div>`}</div>
+ ${a.notiz?`<div class="card"><h2>📝 Notiz zur Aufgabe</h2><div style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(a.notiz)}</div></div>`:""}
+ <div class="card"><h2>💬 Gesprächsnotizen & Verlauf <span class="note" style="font-weight:400">– inkl. Kalkulation, Angebot, Muster, Rechnungen</span></h2>${!a.done?`<form data-gnotiz style="display:flex;gap:8px;margin-bottom:10px"><input name="gn" placeholder="Gesprächsnotiz schreiben …" style="flex:1;margin:0"><button class="btn p">Speichern</button></form>`:""}
+  ${vl.length?`<ul class="list">${vl.map((v,i)=>`<li ${i>=5?'data-vlx style="display:none"':""}><span style="flex:1"><span class="note">${fdate(v.datum)}${v.beleg?"":" · "+esc(vn(v.wer))+" · "+esc(v.art||"")}</span><br><b>${v.beleg?v.icon+" ":""}${esc(v.ergebnis||"")}</b>${v.notiz?`<div style="white-space:pre-wrap">${esc(v.notiz.slice(0,600))}</div>`:""}</span></li>`).join("")}</ul>${vl.length>5?`<button type="button" class="btn s" data-aufmehr>Ältere anzeigen (${vl.length-5})</button>`:""}`:'<p class="note">Noch keine Gesprächsnotizen.</p>'}</div>
+ ${weitere.length?`<div class="card"><h2>📋 Weitere offene Aufgaben ${d?"bei diesem Projekt":"bei diesem Kontakt"}</h2><ul class="list">${weitere.map(x=>{const bb=bisTxt(x.bis);return `<li data-aakt="${x.id}" style="cursor:pointer;display:flex;gap:12px;align-items:flex-start;justify-content:space-between"><div style="flex:1;min-width:0"><b>${esc(x.t)}</b><div class="note">👤 ${esc(vn(x.wer||"noch niemand"))}</div></div><div style="white-space:nowrap;${bb.rot?"color:var(--pink);font-weight:700":""}">${fdate(x.bis)}</div></li>`}).join("")}</ul></div>`:""}
+ <details class="card"${a.deal?"":" open"}><summary style="cursor:pointer;font-weight:700;font-size:17px">${d||p?"🏠 Projektdaten & Kontakt":"👤 Kontaktdaten"}</summary>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px">${pdaten}${kdaten}</div>
+  <div class="tools" style="margin:12px 0 0">${pid?`<button type="button" class="btn" data-proj="${pid}">📁 Projektmappe öffnen</button>`:""}${d?`<button type="button" class="btn" data-edit="deal" data-id="${d.id}">✏️ Anfrage bearbeiten</button>`:""}${k?`<button type="button" class="btn" data-kontakt="${kid}">👤 Kontakt öffnen</button>`:""}${!pid&&k&&!hatProjekt(kid)&&!a.done?`<button type="button" class="btn" data-zuprojekt="${kid}" data-zuauf="${a.id}">🏠 Wird ein Bauprojekt</button>`:""}</div></details>`};
 async function aktionStart(a,art){const d=dealById(a.deal);
  if(art=="nur"){aufgabeFertig(a,null);return}
  if(art=="rueckruf"||art=="info"){aufgabeFertig(a,art);return}
@@ -3341,11 +3432,11 @@ async function rechnungAnBH(a,d,art){const tr=art=="tr";
   await reload();render();aufgabeFertig(a,art,{erg:(tr?"Teilrechnung":"Rechnung")+" an die Buchhaltung übergeben"})}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 
 /** Abschluss jeder Aktion: erledigt + (nächster) Schritt */
-function aufgabeFertig(a,art,o){o=o||{};const d=dealById(a.deal);const offenDeal=d&&(AKTIV.includes(d.stage)||d.stage=="Verschoben");
+function aufgabeFertig(a,art,o,box){o=o||{};const d=dealById(a.deal);const offenDeal=d&&(AKTIV.includes(d.stage)||d.stage=="Verschoben");
  const rest=d?schritteVon(d.id).filter(x=>x.id!=a.id):[];const muss=!!(a.schritt&&offenDeal&&!rest.length);const kann=!!(d&&(offenDeal||WON.includes(d.stage)));
  const [na,tage]=NACH[art]||["Nachfassen",7];const pl=d?.betreuer||"";const zur=muss&&pl&&pl!=meName();const call=art=="rueckruf";
  const label=(AKTIONEN.find(x=>x[0]==art)||[])[2];
- openDlg(`<h2>✓ Aufgabe erledigt?</h2><p class="note" style="margin-top:-8px">${esc(a.t)}${d?" · "+esc(d.titel):""}</p><div class="f">
+ const html=`${box?"":`<h2>✓ Aufgabe erledigt?</h2><p class="note" style="margin-top:-8px">${esc(a.t)}${d?" · "+esc(d.titel):""}</p>`}<div class="f">
  ${call?`<div class="w"><div class="note" style="margin-bottom:6px">Ergebnis des Anrufs</div><input type="hidden" name="callerg"><div class="tools" style="margin:0" data-cerg>${["Erreicht","Nicht erreicht","Termin vereinbart","Muster gewünscht","Angebot gewünscht","Kein Interesse"].map(x=>`<button type="button" class="btn s" data-ce="${x}">${x}</button>`).join("")}</div></div>`:""}
  <label class="w">${art=="info"?"Information / Gesprächsnotiz":call?"Gesprächsnotiz":"Ergebnis"} <span class="note">${art=="info"?"":"(optional)"}</span><textarea name="erg" rows="2" ${art=="info"?"required":""} placeholder="${art=="info"?"Was wurde besprochen, was ist neu?":"z. B. Kunde meldet sich nächste Woche"}">${esc(o.erg||"")}</textarea></label>
  ${art=="info"&&(a.projekt||d?.projekt)?`<div class="w"><button type="button" class="btn s" data-pinfo2="${a.projekt||d.projekt}">📋 Projekt-Info: soll anfragen / Zuschlag …</button></div>`:""}</div>
@@ -3353,21 +3444,23 @@ function aufgabeFertig(a,art,o){o=o||{};const d=dealById(a.deal);const offenDeal
  <div class="f">${muss?"":`<label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="neu" style="width:22px;min-height:22px" ${art&&art!="info"?"checked":""}> Nächsten Schritt anlegen</label>`}
  <label class="w" data-ns>Aktion${aktSel("nt",na,true)}</label><label data-ns>Mitarbeiter<select name="nwer">${teamOpts(meName())}</select></label><label data-ns>Datum<input name="nbis" type="date" value="${addDays(today(),tage)}"></label></div>
  ${zur?`<p class="note">Unklar, wie es weitergeht? „↩ Zurückgeben“ – ${esc(pl)} bekommt „Nächsten Schritt festlegen“.</p>`:""}`:""}
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button>${zur?`<button class="btn" value="zurueck" formnovalidate>↩ An ${esc(vn(pl))} zurückgeben</button>`:""}<button class="btn p" value="ok">✓ Erledigt</button></div>`,async f=>{
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button>${zur?`<button class="btn" value="zurueck" formnovalidate>↩ An ${esc(vn(pl))} zurückgeben</button>`:""}<button class="btn p" value="ok">✓ Erledigt</button></div>`;
+ const fertigOk=async f=>{
   const erg=val(f,"erg"),ce=f.elements.callerg?.value||"";const neu=kann&&(muss||f.elements.neu?.checked);
   try{if(neu){const nt=val(f,"nt"),nb=f.elements.nbis.value;if(!nt||!nb){toast("⚠ Bitte Aktion und Datum für den nächsten Schritt");return}
     await saveRec("aufgaben",{firma:d.firma||FIRMA,t:nt,wer:f.elements.nwer.value,bis:nb,deal:d.id,kunde:d.kunde,projekt:d.projekt||0,schritt:true,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:""})}
    if((erg||ce||art)&&a.deal)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:a.deal||0,kunde:a.kunde||d?.kunde||0,art:call?"Anruf":"Notiz",ergebnis:ce||label||"Erledigt",notiz:[a.t+" – erledigt",erg].filter(Boolean).join("\n"),wer:meName(),datum:today()});
    if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;
-   await store("aufgaben",{...a,done:true,ergebnis:[ce,erg].filter(Boolean).join(" – ").slice(0,1900)},"Erledigt ✓"+(neu?" – nächster Schritt: "+val(f,"nt"):""))}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- const f=dlg.querySelector("form");
+   await store("aufgaben",{...a,done:true,ergebnis:[ce,erg].filter(Boolean).join(" – ").slice(0,1900)},"Erledigt ✓"+(neu?" – nächster Schritt: "+val(f,"nt"):""));if(box)aufZurueck()}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}};
+ let f;if(box){box.innerHTML=`<form>${html}</form>`;f=box.querySelector("form");f.onsubmit=e=>{e.preventDefault();const b=e.submitter?.value;if(b=="x"){aufPanel("");return}if(b=="ok"){if(!f.checkValidity()){f.reportValidity();return}fertigOk(f)}}}
+ else{openDlg(html,fertigOk);f=dlg.querySelector("form")}
  const ns=()=>{const on=muss||f.elements.neu?.checked;f.querySelectorAll("[data-ns]").forEach(x=>x.style.display=on?"":"none");f.querySelectorAll("[data-ns] input,[data-ns] select").forEach(x=>{if(x.name=="nt"||x.name=="nbis")x.required=!!on&&x.type!="hidden"})};if(f.elements.neu)f.elements.neu.onchange=ns;if(kann)ns();
  const cb=f.querySelector("[data-cerg]");if(cb)cb.onclick=e=>{const b=e.target.closest("[data-ce]");if(!b)return;cb.querySelectorAll("[data-ce]").forEach(x=>x.classList.toggle("p",x==b));f.elements.callerg.value=b.dataset.ce;
   const v={"Nicht erreicht":["Rückruf",1],"Termin vereinbart":["Beratungstermin",3],"Muster gewünscht":["Muster senden",1],"Angebot gewünscht":["Angebot erstellen",2]}[b.dataset.ce];
   if(v&&f.elements.nt){const sel=f.querySelector("select[data-akt]");const inp=f.elements.nt;if(NEXT_AKT.includes(v[0])){sel.value=v[0];inp.type="hidden";inp.value=v[0]}else{sel.value="_frei";inp.type="text";inp.value=v[0]}f.elements.nbis.value=addDays(today(),v[1]);if(f.elements.neu){f.elements.neu.checked=true;ns()}}};
- const pi=f.querySelector("[data-pinfo2]");if(pi)pi.onclick=()=>{dlg.close();setTimeout(()=>pinfoDlg(+pi.dataset.pinfo2),0)};
- f.addEventListener("submit",e=>{if(e.submitter?.value!="zurueck")return;e.preventDefault();e.stopImmediatePropagation();dlg.close();
-  if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;store("aufgaben",{...a,done:true,ergebnis:val(f,"erg"),_zurueck:true},"Erledigt ✓ – "+vn(pl)+" legt den nächsten Schritt fest")},true)}
+ const pi=f.querySelector("[data-pinfo2]");if(pi)pi.onclick=()=>{if(!box)dlg.close();setTimeout(()=>pinfoDlg(+pi.dataset.pinfo2),0)};
+ f.addEventListener("submit",async e=>{if(e.submitter?.value!="zurueck")return;e.preventDefault();e.stopImmediatePropagation();if(!box)dlg.close();
+  if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;await store("aufgaben",{...a,done:true,ergebnis:val(f,"erg"),_zurueck:true},"Erledigt ✓ – "+vn(pl)+" legt den nächsten Schritt fest");if(box)aufZurueck()},true)}
 
 /* ===================== Projektleiter & nächste Schritte ===================== */
 const schritteVon=did=>D.aufgaben.filter(a=>a.deal==did&&a.schritt&&!a.done).sort((a,b)=>(a.bis||"9999").localeCompare(b.bis||"9999")||a.id-b.id);
