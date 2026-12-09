@@ -700,7 +700,7 @@ R.auswertung=function(){const src=awAlle?D.deals:V.deals;const lost=src.filter(d
   <div class="kpi"><div class="v">${lost.length+won.length?num(won.length/(lost.length+won.length)*100):"–"} %</div><div class="l">Abschlussquote</div></div><div class="kpi"><div class="v">${num(lost.reduce((a,d)=>a+(d.m2||0),0))} m²</div><div class="l">verlorene Fläche · ${eur(lost.reduce((a,d)=>a+(d.wert||0),0))}</div></div></div>
  <div class="card"><h2>Verlustgründe</h2>${rows.length?`<table class="stack"><thead><tr><th>Grund</th><th style="width:35%">Anteil</th><th class="num">Anzahl</th><th class="num">m²</th><th class="num">Wert</th></tr></thead><tbody>${rows.map(([k,x])=>`<tr><td><b>${esc(k)}</b></td><td><div style="height:12px;border-radius:6px;background:var(--line)"><div style="height:12px;border-radius:6px;width:${x.n/max*100}%;background:var(--pink)"></div></div><span class="note">${num(x.n/lost.length*100)} %</span></td><td class="num">${x.n}</td><td class="num">${num(x.m2)}</td><td class="num">${eur(x.wert)}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine verlorenen Chancen im gewählten Zeitraum.</p>'}</div>
  <div class="card"><h2>Verlorene Chancen (${lost.length})</h2>${lost.length?`<ul class="list">${lost.sort((a,b)=>(b.geschlossen_am||"").localeCompare(a.geschlossen_am||"")).map(d=>`<li class="c" data-edit="deal" data-id="${d.id}" style="cursor:pointer"><span><b>${esc(d.titel)}</b> · ${esc(kn(d.kunde))}<div class="note">${esc(d.verlust||"ohne Grund")}${d.verlust_notiz?" – "+esc(d.verlust_notiz):""} · ${esc(d.produkt||"")}</div></span><span class="who">${esc(d.betreuer||"")} · ${fdate(d.geschlossen_am)}</span></li>`).join("")}</ul>`:'<p class="empty">Keine.</p>'}</div>`};
-let FOKUS_TAB="arbeit",FOKUS_F="alle",FOKUS_S="prio";
+let FOKUS_TAB="arbeit",FOKUS_F="alle",FOKUS_S="prio",TODO_S="datum";try{TODO_S=localStorage.getItem("todo_s")||"datum"}catch(e){}
 /** Fokus rechts: meine Projekte (als Projektleiter) kompakt – Dringendes zuerst, mit nächstem Schritt */
 function meineProjekte(deals,alle,voll){const t=today();const kl=d=>(D.klinks||[]).find(l=>l.gewaehlt&&(V.kalks||[]).some(k=>k.id==l.kalk&&k.deal==d.id));
  const xs=deals.map(d=>{const ss=schritteVon(d.id),n=ss[0],gew=kl(d),ent=entschFaellig(d),pt=prioTage(d);
@@ -730,8 +730,9 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const prio=kp.filter(a=>(a.prio||2)==1||(a.bis&&a.bis<t)).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||ordne(x,y));
  const bis6=addDays(t,6),woche=kp.filter(a=>!prio.includes(a)&&a.bis&&a.bis>=t&&a.bis<=bis6),spaeter=kp.filter(a=>!prio.includes(a)&&!woche.includes(a)).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||ordne(x,y));
  /* Reiter 2: To-dos & Intern – Aufgaben ohne Kunde/Projekt */
- const privat=offen.filter(a=>a.kat=="privat").sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||prioSort(x,y));
- const intMir=offen.filter(a=>!istKP(a)&&a.kat!="privat"&&((a.kat||"job")=="intern"||(a.kat||"job")=="job")&&a.wer&&!isAbt(a.wer)&&(alle||a.wer==me)).sort((x,y)=>prioSort(x,y)||(x.bis||"9999").localeCompare(y.bis||"9999"));
+ const tdSort=(x,y)=>TODO_S=="prio"?prioSort(x,y)||(x.bis||"9999").localeCompare(y.bis||"9999"):(x.bis||"9999").localeCompare(y.bis||"9999")||prioSort(x,y);
+ const privat=offen.filter(a=>a.kat=="privat").sort(tdSort);
+ const intMir=offen.filter(a=>!istKP(a)&&a.kat!="privat"&&((a.kat||"job")=="intern"||(a.kat||"job")=="job")&&a.wer&&!isAbt(a.wer)&&(alle||a.wer==me)).sort(tdSort);
  const intOffen=offen.filter(a=>a.kat=="intern"&&!a.wer).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999"));
  const intVerg=alle?[]:offen.filter(a=>!istKP(a)&&a.kat!="privat"&&a.von==me&&a.wer&&a.wer!=me).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999"));
  const kpVerg=alle?[]:offen.filter(a=>istKP(a)&&(a.kat||"job")=="job"&&a.von==me&&a.wer&&a.wer!=me).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999"));
@@ -751,8 +752,8 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const liste=(xs,o)=>`<ul class="list" style="margin-top:4px">${xs.map(a=>zeile(a,o)).join("")}</ul>`;
  if(FOKUS_TAB=="proj")return kopf+meineProjekte(deals,alle,true);
  if(FOKUS_TAB=="todo"){
-  const neuP=`<form data-todoneu style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><input name="t" placeholder="Neues To-do … (Enter)" style="flex:1;min-width:200px;margin:0"><input name="bis" type="date" style="width:auto;margin:0" title="bis wann (optional)"><button class="btn p">➕</button></form>`;
-  return kopf+(true?`<div class="card" style="border-left:6px solid var(--sea)"><h2 style="margin:0">🔒 Meine To-dos <span class="note" style="font-weight:400">– nur für dich sichtbar</span></h2>${neuP}
+  const neuP=`<form data-todoneu style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><input name="t" placeholder="Neues To-do … (Enter)" style="flex:1;min-width:200px;margin:0"><input name="bis" type="date" style="width:auto;margin:0" title="bis wann (optional)"><select name="prio" style="width:auto;margin:0" title="Priorität">${PRIOS.map(([n,l])=>`<option value="${n}" ${n==2?"selected":""}>${n} · ${l}</option>`).join("")}</select><button class="btn p">➕</button></form>`;
+  return kopf+(true?`<div class="card" style="border-left:6px solid var(--sea)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">🔒 Meine To-dos <span class="note" style="font-weight:400">– nur für dich sichtbar</span></h2><span class="note">Sortieren:</span><button type="button" class="btn s ${TODO_S!="prio"?"p":""}" data-tdsort="datum">📅 Datum</button><button type="button" class="btn s ${TODO_S=="prio"?"p":""}" data-tdsort="prio">🔥 Prio</button></div>${neuP}
    ${privat.length?`<ul class="list alist">${privat.map(a=>aRow(a,false)).join("")}</ul>`:'<p class="empty" style="padding:8px 0">Keine offenen To-dos. 👍</p>'}</div>`:"")+
   `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">🏢 Intern (Team) <span class="note" style="font-weight:400">– ohne Kunde, z. B. Geschirrspüler-Tabs, Kopierpapier</span></h2><button type="button" class="btn s p" data-aneuintern>➕ Interne Aufgabe</button></div>
    <div class="note" style="margin:12px 0 2px;font-weight:600;color:var(--ink)">${alle?"Zugewiesen":"Mir zugewiesen"} · ${intMir.length}</div>${intMir.length?`<ul class="list alist">${intMir.map(a=>aRow(a,alle,{von:true})).join("")}</ul>`:'<p class="note">Nichts offen.</p>'}
@@ -768,8 +769,23 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const abtCard=abtEin.length?`<div class="card" style="border-left:6px solid var(--pink)"><h2>${alle?"Abteilungs-Eingang":"In deiner Abteilung"} – bitte übernehmen oder zuweisen <span class="tag pink">${abtEin.length}</span></h2><ul class="list">${abtEin.map(a=>`<li><span>${themaTag(a.thema)}<span class="tag">🏢 ${esc(a.wer)}</span> <b>${esc(a.t)}</b>${a.von?` <span class="note">· von ${esc(a.von)}</span>`:""}${taskLinks(a)}${zuweisHtml(a)}</span><span class="who">${fdate(a.bis)}</span></li>`).join("")}</ul></div>`:"";
  const verg=kpVerg.length?`<details class="card" ${FOKUS_AUF.has("verg")?"open":""} data-fdet="verg"><summary style="cursor:pointer;font-weight:700;font-size:17px">📤 Von mir vergeben – noch offen <span class="tag">${kpVerg.length}</span></summary>${liste(kpVerg,{datum:true}).replace(/<div class="note">/g,'<div class="note">')}</details>`:"";
  return kopf+prioCard+wocheCard+abtCard+ohneSchrittCard(me,alle)+(istGF()&&(alle||eigen)?gfCard():"")+(darfBH()&&(alle||eigen)?bhCard():"")+verg+`<p class="note"><a href="#aufgaben">📋 Alle Aufgaben öffnen →</a></p>`};
+/** Privates To-do bearbeiten: Text, Datum (Schnellwahl), Prio, erledigt */
+function todoDlg(a){const t=today(),nm=(()=>{const x=new Date(t);x.setDate(x.getDate()+((8-x.getDay())%7||7));return x.toISOString().slice(0,10)})();
+ const ch=[["Heute",t],["Morgen",addDays(t,1)],["Nächste Woche",nm],["Ohne Datum",""]];
+ openDlg(`<h2>🔒 To-do bearbeiten</h2><div class="f"><label class="w">Was<input name="t" required value="${esc(a.t)}"></label>
+  <div class="w"><div class="note" style="margin-bottom:6px">Bis wann?</div><div class="tools" style="margin:0 0 6px">${ch.map(([l,v])=>`<button type="button" class="btn s ${v==(a.bis||"")?"p":""}" data-tdd="${v}">${l}</button>`).join("")}</div><input name="bis" type="date" value="${esc(a.bis||"")}" style="max-width:220px"></div>
+  <div class="w"><div class="note" style="margin-bottom:6px">Priorität</div><input type="hidden" name="prio" value="${a.prio||2}"><div class="tools" style="margin:0">${PRIOS.map(([n,l])=>`<button type="button" class="btn s ${n==(a.prio||2)?"p":""}" data-tdp="${n}">${n} · ${l}</button>`).join("")}</div></div>
+  <label class="w">Notiz <span class="note">(optional)</span><textarea name="notiz" rows="2">${esc(a.notiz||"")}</textarea></label></div>
+  <div class="act">${delBtn(a)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button type="button" class="btn" data-tdfertig>✓ Erledigt</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
+   if(del){destroy("aufgaben",a.id,"To-do gelöscht");return}
+   await store("aufgaben",{...a,t:val(f,"t"),bis:f.elements.bis.value||"",prio:f.elements.prio.value,notiz:val(f,"notiz")},"To-do gespeichert")});
+ const f=dlg.querySelector("form");f.addEventListener("click",e=>{const b=e.target.closest("[data-tdd],[data-tdp],[data-tdfertig]");if(!b)return;e.preventDefault();
+  if(b.dataset.tdfertig!=null){dlg.close();store("aufgaben",{...a,done:true},"✓ Erledigt");return}
+  if(b.dataset.tdd!=null){f.elements.bis.value=b.dataset.tdd;f.querySelectorAll("[data-tdd]").forEach(x=>x.classList.toggle("p",x==b))}
+  else{f.elements.prio.value=b.dataset.tdp;f.querySelectorAll("[data-tdp]").forEach(x=>x.classList.toggle("p",x==b))}})}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-tdsort]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();TODO_S=t.dataset.tdsort;try{localStorage.setItem("todo_s",TODO_S)}catch(x){}render()},true);
 document.addEventListener("submit",async e=>{const f=e.target.closest&&e.target.closest("form[data-todoneu]");if(!f)return;e.preventDefault();const tt=f.elements.t.value.trim();if(!tt)return;
- try{await saveRec("aufgaben",{firma:FIRMA,t:tt,bis:f.elements.bis.value||"",wer:meName(),kat:"privat",von:meName(),done:false,prio:"2",typ:"",ergebnis:"",notiz:"",kunde:0,projekt:0,deal:0});await reload();render();
+ try{await saveRec("aufgaben",{firma:FIRMA,t:tt,bis:f.elements.bis.value||"",wer:meName(),kat:"privat",von:meName(),done:false,prio:f.elements.prio?.value||"2",typ:"",ergebnis:"",notiz:"",kunde:0,projekt:0,deal:0});await reload();render();
   const n=document.querySelector("form[data-todoneu] input[name=t]");if(n)n.focus();toast("✓ To-do angelegt")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}},true);
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-aneuintern]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();aufgabeNeu("intern")},true);
 
@@ -1051,7 +1067,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  const pa2=e.target.closest("[data-paufg]");if(pa2){aufgabeNeu("job",{projekt:+pa2.dataset.paufg});return}
  const fa=e.target.closest("[data-fauf]");if(fa){const k=fa.dataset.fauf;FOKUS_AUF.has(k)?FOKUS_AUF.delete(k):FOKUS_AUF.add(k);render();return}
  const mt=e.target.closest("[data-mtask]");if(mt){MTASK=mt.dataset.mtask;render();return}
- const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;const ta=D.aufgaben.find(z=>z.id==id);if(ta&&!ta.done&&ta.kat!="privat"){aufOeffnen(ta.id);return}AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
+ const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;const ta=D.aufgaben.find(z=>z.id==id);if(ta&&!ta.done&&ta.kat=="privat"){todoDlg(ta);return}if(ta&&!ta.done){aufOeffnen(ta.id);return}AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
 document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="arbeitsplatz";render();return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[data-srole],[data-sedit],[data-snew],[data-sreset],[data-tedit]");if(!b)return;
  if(b.dataset.stab){stab=b.dataset.stab;render()}
