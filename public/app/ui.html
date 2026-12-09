@@ -1620,7 +1620,7 @@ R.kalk=function(){const k=pkFind(PK),v=pkVer();if(!k||!v||!PKS)return head("Kalk
   acts.push(v.angebot&&D.auftraege.some(o=>o.id==v.angebot)?`<button class="btn" data-pkoffer="${v.angebot}">Angebot öffnen</button>`:`<button class="btn ${v.status=="versendet"?"p":""}" data-pkang>Kunde hat gewählt → Angebot</button>`)}
  if(!offen)acts.push('<button class="btn p" data-pkver title="Übernimmt alles aus dieser Version zum Anpassen – die versendete bleibt unverändert gespeichert">📝 Neue Version (übernehmen &amp; anpassen)</button>');
  return head(esc(k.nr),`${esc(kn(k.kunde))}${d?` · <a href="#" data-dedit="${d.id}">${esc(d.titel)}</a>`:""}`,`<span class="tools" style="margin:0"><a class="btn" href="#kalkulation">← Alle</a><button type="button" class="btn" data-pkdel2="${k.id}" title="Kalkulation löschen">🗑 Löschen</button>${k.versionen.map(x=>`<button class="btn s ${x.nr==PKV?"p":""}" data-pkv="${x.nr}" title="${(PK_STAT[x.status]||[""])[0]}">V${x.nr}</button>`).join("")}</span>`)+
- `<div class="card"><div class="pkchips" style="margin:0">${pkTag(v)}<span class="note">Version ${v.nr} · ${fdate(v.datum)} · ${esc(v.von||"")}</span>${v.freigabe?`<span class="note">· Freigabe ${esc(v.freigabe.status)}${v.freigabe.durch?" von "+esc(v.freigabe.durch):""}${v.freigabe.grund?" · Grund: "+esc(v.freigabe.grund):""}${v.freigabe.kommentar?" · „"+esc(v.freigabe.kommentar)+"“":""}</span>`:""}${v.versendet?`<span class="note">· versendet ${fdate(v.versendet.am)} (Variante ${esc(v.versendet.varianten.join(", "))})</span>`:""}<span class="note" id="pkst" style="margin-left:auto">${esc(PKST)}</span>${pkEdit()?'<button type="button" class="btn s p" data-pksave>💾 Kalkulation speichern</button>':""}</div>
+ `<div class="card"><div class="pkchips" style="margin:0">${pkTag(v)}<span class="note">Version ${v.nr} · ${fdate(v.datum)} · ${esc(v.von||"")}</span>${v.freigabe?`<span class="note">· Freigabe ${esc(v.freigabe.status)}${v.freigabe.durch?" von "+esc(v.freigabe.durch):""}${v.freigabe.grund?" · Grund: "+esc(v.freigabe.grund):""}${v.freigabe.kommentar?" · „"+esc(v.freigabe.kommentar)+"“":""}</span>`:""}${v.versendet?`<span class="note">· versendet ${fdate(v.versendet.am)} (Variante ${esc(v.versendet.varianten.join(", "))})</span>`:""}<span class="note" id="pkst" style="margin-left:auto">${esc(PKST)}</span>${pkEdit()?'<button type="button" class="btn s p" data-pksave>💾 Kalkulation speichern</button><button type="button" class="btn s" data-pkfertig title="Speichern, zur Übersicht und den nächsten Schritt festlegen">✅ Speichern &amp; schließen</button>':""}</div>
   ${r&&r.varianten.some(x=>!x.leer)?`<div class="pkchips"><span class="note">Varianten:</span>${r.varianten.filter(x=>!x.leer).map(x=>`<button type="button" class="chip" data-pkgo>${x.key} · ${eur(x.summe)}${x.unter_grenze||!x.db_ok||x.fehler.length?" ⚠":""}</button>`).join("")}</div>`:""}
   <div class="tools" style="margin:12px 0 0">${acts.join("")}</div>
   ${!ed&&v.status!="freigabe"?'<p class="note" style="margin:10px 0 0">Diese Version bleibt unverändert gespeichert. Für Änderungen (z. B. 400 → 380 m²) „Neue Version“.</p>':""}</div>
@@ -1656,6 +1656,17 @@ document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[da
 document.addEventListener("keydown",e=>{const li=e.target.closest&&e.target.closest("[data-pkopen]");if(li&&e.key=="Enter")pkOpen(+li.dataset.pkopen)});
 
 /* Klicks */
+/** „Speichern & schließen“: speichern, zurück zur Übersicht und gleich fragen, wie es weitergeht */
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pkfertig]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ PKDIRTY=true;if(!(await pkSave()))return;const k=pkFind(PK),d=k&&k.deal?dealById(k.deal):null;
+ const ctx=AKT_CTX&&D.aufgaben.find(x=>x.id==AKT_CTX.aid&&!x.done);
+ const task=ctx||(d?schritteVon(d.id).find(x=>!isAbt(x.wer)&&aufArt(x)=="kalk"):null);
+ location.hash="kalkulation";toast("✓ Kalkulation "+(k?k.nr:"")+" gespeichert");
+ const gesendet=k&&(k.versionen||[]).some(x=>x.versendet);
+ setTimeout(()=>{if(task){aufgabeFertig(task,"kalk",{erg:"Kalkulation "+(k?k.nr:"")+" erstellt",next:gesendet?["Kalkulation nachfassen",5]:["Kalkulation "+(k?k.nr:"")+" an Kunden senden",1]});return}
+  if(d&&(AKTIV.includes(d.stage)||d.stage=="Verschoben")){schrittDlg(d);const f=dlg.querySelector("form");if(!f)return;
+   f.querySelector("h2").insertAdjacentHTML("afterend",`<div class="msg ok" style="padding:8px 12px;border-radius:9px;margin:-4px 0 10px">✓ Kalkulation ${esc(k.nr)} gespeichert – wie geht's weiter?</div>`);
+   const sel=f.querySelector("select[data-akt]"),inp=f.elements.t;if(sel&&inp){sel.value="_frei";inp.type="text";inp.value="Kalkulation "+k.nr+" an Kunden senden"}if(f.elements.bis)f.elements.bis.value=addDays(today(),1)}},250)},true);
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pksave],[data-pknew],[data-pknewdeal],[data-pkopen],[data-pkv],[data-pkhadd],[data-pkhdel],[data-pkhv],[data-pkhnew],[data-pkeadd],[data-pkedel],[data-pkev],[data-pkvdel],[data-pkvmr],[data-pkvzu],[data-pkfrei],[data-pkok],[data-pkdoc],[data-pkang],[data-pkver],[data-pkoffer],[data-pkw],[data-pksent],[data-pkback],[data-k2pk]");if(!t)return;
  const ds=t.dataset;
  if(ds.pknew!=null){if(!(await loadKat()))return;pkNeuDlg();return}
@@ -3548,7 +3559,7 @@ async function rechnungAnBH(a,d,art){const tr=art=="tr";
 /** Abschluss jeder Aktion: erledigt + (nächster) Schritt */
 function aufgabeFertig(a,art,o,box){o=o||{};const d=dealById(a.deal);const offenDeal=d&&(AKTIV.includes(d.stage)||d.stage=="Verschoben");
  const rest=d?schritteVon(d.id).filter(x=>x.id!=a.id):[];const restV=rest.filter(x=>!isAbt(x.wer));const muss=!!(a.schritt&&offenDeal&&!rest.filter(x=>!isAbt(x.wer)).length&&!isAbt(a.wer));const kann=!!(d&&(offenDeal||WON.includes(d.stage)));
- const [na,tage]=NACH[art]||["Nachfassen",7];const pl=d?.betreuer||"";const zur=muss&&pl&&pl!=meName();const call=art=="rueckruf";
+ const [na,tage]=o.next||NACH[art]||["Nachfassen",7];const pl=d?.betreuer||"";const zur=muss&&pl&&pl!=meName();const call=art=="rueckruf";
  const label=(AKTIONEN.find(x=>x[0]==art)||[])[2];
  const html=`${box?"":`<h2>✓ Aufgabe erledigt?</h2><p class="note" style="margin-top:-8px">${esc(a.t)}${d?" · "+esc(d.titel):""}</p>`}<div class="f">
  ${call?`<div class="w"><div class="note" style="margin-bottom:6px">Ergebnis des Anrufs</div><input type="hidden" name="callerg"><div class="tools" style="margin:0" data-cerg>${["Erreicht","Nicht erreicht","Termin vereinbart","Muster gewünscht","Unterlagen gewünscht","Angebot gewünscht","Kein Interesse"].map(x=>`<button type="button" class="btn s" data-ce="${x}">${x}</button>`).join("")}</div><div data-cejbox style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:2px solid var(--sea)"><b data-cejtxt></b> <span class="note">– jetzt gleich erledigen oder unten als nächsten Schritt vergeben</span><div style="margin-top:6px"><button type="button" class="btn p" data-cejetzt>▶ Jetzt gleich</button></div></div></div>`:""}
