@@ -21,7 +21,7 @@ nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;hei
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
 nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
-.aktsel{display:grid;gap:6px}.srow{display:grid;grid-template-columns:1.4fr 1fr 150px auto;gap:6px;margin-bottom:6px;align-items:center}.srow .btn{min-height:40px}
+.aktsel{display:grid;gap:6px}.aktgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.aktgrid .btn{justify-content:flex-start;min-height:54px;text-align:left;gap:8px}.srow{display:grid;grid-template-columns:1.4fr 1fr 150px auto;gap:6px;margin-bottom:6px;align-items:center}.srow .btn{min-height:40px}
 @media (max-width:700px){.srow{grid-template-columns:1fr 1fr auto}.srow input[name=s_t]{grid-column:1/-1}}
 .schritt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:6px}
 .kwb{width:100%;justify-content:flex-start;font-weight:400;text-align:left}.kwpop{position:fixed;z-index:99;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0003;padding:10px;width:318px;max-width:calc(100vw - 16px)}
@@ -1001,7 +1001,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  const pa2=e.target.closest("[data-paufg]");if(pa2){aufgabeNeu("job",{projekt:+pa2.dataset.paufg});return}
  const fa=e.target.closest("[data-fauf]");if(fa){const k=fa.dataset.fauf;FOKUS_AUF.has(k)?FOKUS_AUF.delete(k):FOKUS_AUF.add(k);render();return}
  const mt=e.target.closest("[data-mtask]");if(mt){MTASK=mt.dataset.mtask;render();return}
- const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
+ const x=e.target.closest("[data-aex]");if(x&&!e.target.closest("a,button,select,input,.adet")){const id=+x.dataset.aex;const ta=D.aufgaben.find(z=>z.id==id);if(ta&&!ta.done&&(ta.deal||ta.projekt)&&(ta.kat||"job")=="job"){aufgabeAktion(ta);return}AEXP.has(id)?AEXP.delete(id):AEXP.add(id);render()}});
 document.addEventListener("click",e=>{const fb=e.target.closest("[data-firma]");if(fb){setFirma(+fb.dataset.firma);location.hash="arbeitsplatz";render();return}});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-stab],[data-srole],[data-sedit],[data-snew],[data-sreset],[data-tedit]");if(!b)return;
  if(b.dataset.stab){stab=b.dataset.stab;render()}
@@ -1694,7 +1694,7 @@ async function posDialog(i,typ){const o=OFFER;const p=i!=null?o.pos[i]:{typ,art:
   const np={typ,art:f.elements.art.value,ref:p.ref??null,t:val(f,"t"),m:+f.elements.m.value||0,p:+f.elements.p.value||0,einheit:val(f,"einheit")};
   if(i!=null)o.pos[i]={...p,...np};else o.pos.push(np);saveOffer()})}
 
-function printView(){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.find(r=>r.kunde==o.kunde&&r.firma==(o.firma||FIRMA))||{};const g=firmaObj()||{};const pj=o.projekt&&projekt(o.projekt);
+function printView(doc,pct){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.find(r=>r.kunde==o.kunde&&r.firma==(o.firma||FIRMA))||{};const g=firmaObj()||{};const pj=o.projekt&&projekt(o.projekt);
  const main=o.pos.map((p,i)=>({p,i})).filter(x=>(x.p.art||"haupt")=="haupt"),alt=o.pos.map((p,i)=>({p,i})).filter(x=>x.p.art=="alternative"),opt=o.pos.map((p,i)=>({p,i})).filter(x=>x.p.art=="optional");
  const line=({p,i})=>{const info=p.info||{};return `<tr><td>${i+1}</td><td>${p.typ=="holz"&&p.params&&bildUrl(p.params.familie)?`<img src="${bildUrl(p.params.familie)}" alt="" style="float:left;width:70px;height:70px;object-fit:cover;border-radius:4px;margin:2px 12px 4px 0">`:""}<b>${esc(p.t.replace(/(\d+)×(\d+) mm/,"ca. $1×$2 mm"))}</b>${p.typ=="holz"?`<div class="sm">${esc(info.profil_de||"")}${p.params&&p.params.seite=="3S"?" · 3 Seiten gebrannt (Vorderseite und Längsseiten)":p.params&&p.params.seite=="4S"?" · 4 Seiten gebrannt":""}${info.bretter?" · "+info.bretter+" Bretter à "+(info.laenge/1000).toLocaleString("de-AT")+" m":""}${info.sicht_m2?" · entspricht ca. "+num(info.sicht_m2)+" m² Sichtfläche":""}</div><div class="sm">Menge in m² Brettmaß</div>`:""}</td><td class="r">${num(p.m)} ${esc(p.einheit||"")}</td><td class="r">${eur2(p.p)}</td><td class="r">${eur2(p.m*p.p)}</td></tr>`};
  const tbl=(arr,title)=>arr.length?`<h3>${title}</h3><table class="pt"><thead><tr><th>Pos.</th><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead><tbody>${arr.map(line).join("")}</tbody></table>`:"";
@@ -1708,7 +1708,13 @@ function printView(){const o=OFFER;const k=kunde(o.kunde)||{};const rel=D.kf.fin
  <li>Lieferzeit ca. 12–16 Wochen ab Eingang der vereinbarten Anzahlung.</li><li>Zustellung mit DSV; Entladung bauseits mit geeignetem Gabelstapler und Zufahrt, Pakete max. 1.000 kg.</li>
  <li>Mengen in m² Brettmaß; Maße sind ca.-Angaben. Mengentoleranz ±3 %.</li><li>Gültigkeit 30 Tage. Verbindlich wird der Auftrag erst mit der unterschriebenen Auftragsbestätigung.</li></ul>
  <p class="sm" style="margin-top:24px;color:#888">Entwurf aus dem BRM-ERP – Texte und Bedingungen vor dem Echtbetrieb rechtlich prüfen (OPEN-01).</p></div>`;
- document.getElementById("main").innerHTML=`<div class="noprint tools"><button class="btn" data-oback>← Zurück zum Angebot</button><button class="btn p" onclick="window.print()">Drucken / als PDF speichern</button></div>`+html}
+ let out=html;if(doc=="ab"){const abnr=(o.nr||"").replace(/^AN-/,"AB-"),sum=posSum(o,"haupt"),p=pct||50;
+  out=out.replace(`Angebot <b>${esc(o.nr)}</b>`,`Auftragsbestätigung <b>${esc(abnr)}</b>`).replace(`gültig bis ${fdate(o.gueltig_bis)}`,`zu Angebot ${esc(o.nr)}`).replace(`<h1>Angebot ${esc(o.nr)}</h1>`,`<h1>Auftragsbestätigung ${esc(abnr)}</h1><p>Vielen Dank für Ihren Auftrag. Wir bestätigen die Lieferung zu folgenden Bedingungen:</p>`)
+  .replace(/<h3>Bedingungen<\/h3><ul class="sm">[\s\S]*?<\/ul>/,`<h3>Bedingungen</h3><ul class="sm"><li>${p>=100?"100 % Vorauszahlung abzüglich 2 % Skonto: "+eur2(sum*0.98)+" netto, sofort fällig":`Anzahlung ${p} %: <b>${eur2(sum*p/100)}</b> netto zzgl. USt., sofort nach Rückzeichnung fällig; Rest bei Auslieferung`}.</li>
+   <li>${o.liefer_kw?"Geplante Lieferwoche: "+kwText(o.liefer_kw)+" (ab "+fdate(o.liefer_kw)+")":"Lieferzeit ca. 12–16 Wochen ab Eingang der Anzahlung"}; Produktion startet nach Zahlungseingang.</li>
+   <li>Zustellung mit DSV; Entladung bauseits mit geeignetem Gabelstapler und Zufahrt, Pakete max. 1.000 kg.</li><li>Mengen in m² Brettmaß; Mengentoleranz ±3 %; abgerechnet wird die gelieferte Menge.</li></ul>
+   <p style="margin-top:36px">Bitte unterschrieben retournieren.</p><table style="width:100%;margin-top:30px"><tr><td style="border-top:1px solid #999;width:45%;padding-top:4px" class="sm">Ort, Datum</td><td></td><td style="border-top:1px solid #999;width:45%;padding-top:4px" class="sm">Unterschrift Auftraggeber</td></tr></table>`)}
+ document.getElementById("main").innerHTML=ctxBanner()+`<div class="noprint tools"><button class="btn" data-oback>← Zurück zum Angebot</button><button class="btn p" onclick="window.print()">Drucken / als PDF speichern</button></div>`+out}
 
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest('a[href="#"]');if(a)e.preventDefault()},true);
 document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest("[data-gonew]");if(!g)return;const f=document.getElementById("newtask");if(f){f.scrollIntoView({behavior:"smooth"});setTimeout(()=>{const i=f.querySelector('input[name="t"]');if(i)i.focus()},400)}});
@@ -2879,6 +2885,120 @@ async function angebotAusPitch(d){if(!(await loadKat())||!KAT){toast("⚠ Produk
  await saveOffer("Angebot angelegt: "+fam.name+" · "+o.pos.length+" Position"+(o.pos.length>1?"en (weitere Breiten als Alternative)":"")+(naeh.length?" · laut Preisliste: "+naeh.join(", "):"")+(fehlt.length?" – ohne Preis: "+fehlt.join(", "):""))}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-angpitch]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();if(dlg.open)dlg.close();const d=dealById(+b.dataset.angpitch);if(d)angebotAusPitch(d)},true);
 
+
+/* ===================== Aufgabe anklicken → „Was möchtest du machen?“ ===================== */
+const AKTIONEN=[["muster","📦","Muster versenden"],["unterlagen","📎","Unterlagen senden"],["rueckruf","📞","Rückruf"],["kalk","🧮","Kalkulation erstellen"],["angebot","📄","Angebot erstellen"],
+ ["ab","✅","Auftragsbestätigung erstellen"],["tr","🧾","Teilrechnung erstellen"],["re","🧾","Rechnung erstellen"],["info","ℹ️","Informationen anlegen"]];
+const aktAus=t=>{const x=(t||"").toLowerCase();return /muster/.test(x)?"muster":/unterlage|material/.test(x)?"unterlagen":/rückruf|anruf|nachfass|telefon/.test(x)?"rueckruf":/kalkul/.test(x)?"kalk":/auftragsbest|\bab\b/.test(x)?"ab":/teilrech/.test(x)?"tr":/rechnung/.test(x)?"re":/angebot/.test(x)?"angebot":/info|notiz/.test(x)?"info":""};
+/** nächster Schritt, der nach einer Aktion naheliegt */
+const NACH={muster:["Muster nachfassen",7],unterlagen:["Nachfassen",5],rueckruf:["Nachfassen",7],kalk:["Kalkulation nachfassen",5],angebot:["Angebot nachfassen",7],ab:["Anzahlung prüfen",10],tr:["Anzahlung prüfen",10],re:["Schlusszahlung prüfen",14],info:["Nachfassen",7]};
+let AKT_CTX=null; // {aid, art} – Aufgabe, die gerade über Kalkulation / Angebot / AB bearbeitet wird
+const ctxBanner=()=>{if(!AKT_CTX)return "";const a=D.aufgaben.find(x=>x.id==AKT_CTX.aid);if(!a||a.done){AKT_CTX=null;return ""}
+ return `<div class="card noprint" style="border-left:6px solid var(--sea);display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span style="flex:1;min-width:200px">📌 Du arbeitest an der Aufgabe <b>${esc(a.t)}</b>${a.deal&&dealById(a.deal)?` · ${esc(dealById(a.deal).titel)}`:""}<div class="note">PDF: über „Kundenansicht“ → „Drucken / als PDF speichern“, dann selbst per Mail senden.</div></span>
+ <button type="button" class="btn p" data-ctxok>✓ Fertig – Aufgabe erledigen</button><button type="button" class="btn s" data-ctxx title="Hinweis ausblenden">✕</button></div>`};
+for(const k of["kalk","kdoc","angebot"]){const alt=R[k];R[k]=function(){return ctxBanner()+alt.apply(this,arguments)}}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ctxok],[data-ctxx],[data-aakt]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.dataset.ctxx!=null){AKT_CTX=null;render();return}
+ if(t.dataset.ctxok!=null){const a=D.aufgaben.find(x=>x.id==AKT_CTX?.aid),art=AKT_CTX?.art;if(a)aufgabeFertig(a,art);return}
+ if(t.dataset.aakt){const inD=t.closest("dialog");if(inD&&inD.open)inD.close();setTimeout(()=>aufgabeAktion(D.aufgaben.find(x=>x.id==t.dataset.aakt)),0)}},true);
+
+/** Das Auswahlfenster */
+function aufgabeAktion(a){if(!a)return;const d=dealById(a.deal);const vor=aktAus(a.t);const k=a.kunde||d?.kunde,pj=a.projekt||d?.projekt;
+ openDlg(`<h2>${esc(a.t)}</h2><p class="note" style="margin-top:-8px">${k?"👤 "+esc(kn(k)):""}${pj&&projekt(pj)?" · 🏠 "+esc(projekt(pj).name):""}${d?" · "+esc(d.titel)+" · <span class='tag'>"+esc(d.stage)+"</span>":""}${a.bis?" · fällig "+fdate(a.bis):""}${a.von&&a.von!=a.wer?" · von "+esc(vn(a.von)):""}</p>
+ ${a.notiz?`<div class="msg" style="background:var(--bg);padding:8px 12px;border-radius:9px;margin-bottom:10px">${esc(a.notiz).replace(/\n/g,"<br>")}</div>`:""}
+ <div class="note" style="margin-bottom:8px"><b style="color:var(--ink)">Was möchtest du machen?</b></div>
+ <div class="aktgrid">${AKTIONEN.map(([key,ic,l])=>`<button type="button" class="btn ${key==vor?"p":""}" data-akt-go="${key}" ${!d&&["kalk","angebot","ab","tr","re"].includes(key)?'disabled title="Nur bei Aufgaben zu einer Anfrage"':""}><span style="font-size:20px">${ic}</span> ${l}</button>`).join("")}</div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Schließen</button><button type="button" class="btn" data-akt-go="nur">✓ Nur erledigt</button></div>`,()=>{});
+ dlg.querySelectorAll("[data-akt-go]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();dlg.close();setTimeout(()=>aktionStart(a,b.dataset.akt_go||b.dataset.aktGo),0)})}
+
+async function aktionStart(a,art){const d=dealById(a.deal);
+ if(art=="nur"){aufgabeFertig(a,null);return}
+ if(art=="rueckruf"||art=="info"){aufgabeFertig(a,art);return}
+ if(art=="muster"){musterAusAufgabe(a,d);return}
+ if(art=="unterlagen"){unterlagenDlg(a,d);return}
+ if(!d){toast("⚠ Diese Aufgabe gehört zu keiner Anfrage");return}
+ if(art=="kalk"){if(!(await loadKat())||!KAT){toast("⚠ Produktdaten konnten nicht geladen werden");return}AKT_CTX={aid:a.id,art};
+  const ks=(D.kalks||[]).filter(k=>k.deal==d.id);if(ks.length&&!confirmKalk(ks))return;await pkNeu(d.id,kalkStart(d));return}
+ if(art=="angebot"){AKT_CTX={aid:a.id,art};const ks=(D.kalks||[]).filter(k=>k.deal==d.id);
+  if(ks.length){const k=ks[ks.length-1];pkOpen(k.id);toast("Kalkulation "+k.nr+" – „Kunde hat gewählt → Angebot“ erstellt das Angebot aus der Variante");return}
+  const x=pitchDaten(d);if(x.br.length&&x.m2&&x.prod){await angebotAusPitch(d);return}
+  const o=newOffer(d.kunde);o.projekt=d.projekt||0;if(d.betreuer)o.betreuer=d.betreuer;openOffer(o);toast("Neues Angebot – Positionen hinzufügen");return}
+ if(art=="ab"){abAusAngebot(a,d);return}
+ if(art=="tr"||art=="re"){rechnungAnBH(a,d,art);return}}
+const confirmKalk=ks=>{toast("Hinweis: zu dieser Anfrage gibt es schon "+ks.map(k=>k.nr).join(", ")+" – es wird eine weitere angelegt");return true};
+/** Kalkulation vorbefüllen: jede Breite aus dem Pitch = eine Variante */
+function kalkStart(d){const x=pitchDaten(d);const fam=famAusText(x.prod);if(!fam||!x.m2)return null;const vs=varsFor(fam).filter(v=>!x.prof||v.profil==x.prof);
+ const br=x.br.length?x.br:[...new Set(vs.map(v=>v.breite))].slice(0,1);const holz=[],varianten=[];
+ br.forEach(b=>{const v=vs.find(v=>v.breite==b)||vs.filter(v=>Math.abs(v.breite-b)<=6).sort((p,q)=>Math.abs(p.breite-b)-Math.abs(q.breite-b))[0];if(!v)return;
+  const key="ABCDEFGHIJ"[varianten.length];varianten.push({key,name:fam.name+" "+v.breite+" mm"});
+  holz.push({id:"h"+key,familie:fam.code,seite:v.seite,profil:v.profil,breite:v.breite,staerke:v.staerke,laenge:0,modus:"brett",menge:x.m2,sichtbreite:0,anwendung:(x.p&&x.p.anwendung)||"",var:[key]})});
+ return holz.length?{holz,extras:[],varianten}:null}
+/** Muster aus der Aufgabe */
+function musterAusAufgabe(a,d){const kid=a.kunde||d?.kunde;const k=kunde(kid)||{};const pid=a.projekt||d?.projekt||0;const prod=(d&&d.produkt)||(pid&&projekt(pid)?.produkt)||"";
+ const adr=[k.firma,k.ist_firma&&k.kontakt?"z. H. "+k.kontakt:"",k.adresse,[k.plz,k.ort].filter(Boolean).join(" ")].filter(Boolean).join("\n");
+ openDlg(`<h2>📦 Muster versenden</h2><p class="note" style="margin-top:-8px">${esc(kn(kid))}</p><div class="f">
+ <label class="w">Welche Muster<input name="artikel" required value="${esc(prod?"Musterset: "+prod:"")}" placeholder="z. B. Musterset Karbonisierte Lärche"></label>
+ <label class="w">Lieferadresse<textarea name="adr" rows="4" required>${esc(adr)}</textarea></label></div>
+ <p class="note">Der Musterversand bekommt den Auftrag; „Nachfassen“ kommt automatisch beim Versand.</p>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Musterversand anlegen</button></div>`,async f=>{
+  try{await saveRec("muster",{firma:FIRMA,kunde:kid,projekt:pid,artikel:val(f,"artikel"),datum:today(),status:"Offen",adresse:val(f,"adr")});await reload();render();
+   aufgabeFertig(a,"muster",{erg:"Musterversand angelegt: "+val(f,"artikel")})}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
+/** Unterlagen: Dateien der Mappe herunterladen oder neue hochladen, dann selbst per Mail senden */
+function unterlagenDlg(a,d){const pid=a.projekt||d?.projekt||0,kid=a.kunde||d?.kunde||0;const ent=pid?"projekte":"kunden",id=pid||kid;
+ if(!id){toast("⚠ Kein Kontakt oder Bauvorhaben zugeordnet");return}
+ openDlg(`<h2>📎 Unterlagen senden</h2><p class="note" style="margin-top:-8px">${esc(kn(kid))}${pid&&projekt(pid)?" · 🏠 "+esc(projekt(pid).name):""}</p>
+ <p class="note">Unterlagen hier herunterladen (oder neue hochladen) und dann über dein Mailprogramm senden.</p><div id="files"></div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">✓ Gesendet</button></div>`,()=>setTimeout(()=>aufgabeFertig(a,"unterlagen",{erg:"Unterlagen gesendet"}),0));filesBlock(ent,id)}
+/** AB aus dem Angebot (PDF über die Kundenansicht) + Anzahlung → Phase „Teilrechnung erstellen“ */
+function abAusAngebot(a,d){const os=V.auftraege.filter(o=>o.kunde==d.kunde&&(!d.projekt||!o.projekt||o.projekt==d.projekt)).sort((x,y)=>(OSTAT.indexOf(y.status)==2)-(OSTAT.indexOf(x.status)==2)||y.id-x.id);
+ if(!os.length){toast("⚠ Zu dieser Anfrage gibt es noch kein Angebot – zuerst „Angebot erstellen“");return}
+ openDlg(`<h2>✅ Auftragsbestätigung erstellen</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · ${esc(kn(d.kunde))}</p><div class="f">
+ <label class="w">Aus welchem Angebot?<select name="o">${os.map(o=>`<option value="${o.id}">${esc(o.nr)} · ${esc(o.status)} · ${eur(posSum(o,"haupt"))}</option>`).join("")}</select></label>
+ <div class="w"><div class="note" style="margin-bottom:6px">Anzahlung</div><input type="hidden" name="pct" value="${d.anzahlung_pct||50}"><div class="tools" style="margin:0" data-pct>${[[50,"50 % Anzahlung"],[100,"100 % Vorauszahlung (2 % Skonto)"]].map(([v,l])=>`<button type="button" class="btn s ${(d.anzahlung_pct||50)==v?"p":""}" data-pv="${v}">${l}</button>`).join("")}</div></div></div>
+ <p class="note">Das Angebot wird „Angenommen“, die AB öffnet sich zum Drucken / als PDF speichern. Die Anfrage geht in <b>„Teilrechnung erstellen“</b> – die Buchhaltung wird informiert.</p>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">AB erstellen</button></div>`,async f=>{
+  const o=D.auftraege.find(x=>x.id==+f.elements.o.value),pct=+f.elements.pct.value||50;
+  try{if(o.status!="Angenommen"&&["Entwurf","Versendet"].includes(o.status))await saveRec("auftraege",{...o,status:"Angenommen"});
+   const wert=Math.round(posSum(o,"haupt"));await saveRec("deals",{...d,stage:"Teilrechnung erstellen",wahrsch:100,anzahlung_pct:pct,wert:d.wert||wert});
+   await reload();scope();OFFER=structuredClone(D.auftraege.find(x=>x.id==o.id));AKT_CTX={aid:a.id,art:"ab"};location.hash="angebot";render();setTimeout(()=>printView("ab",pct),120);toast("✓ Auftrag erhalten – Buchhaltung ist informiert, die Aufgabe ist erledigt. Jetzt AB als PDF speichern und senden.")}
+  catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
+ const f=dlg.querySelector("form"),box=f.querySelector("[data-pct]");box.onclick=e=>{const b=e.target.closest("[data-pv]");if(!b)return;box.querySelectorAll("[data-pv]").forEach(x=>x.classList.toggle("p",x==b));f.elements.pct.value=b.dataset.pv}}
+/** Teil-/Schlussrechnung: bis sevDesk angebunden ist, macht es die Buchhaltung */
+async function rechnungAnBH(a,d,art){const tr=art=="tr";
+ if(tr&&!WON.includes(d.stage)){toast("⚠ Zuerst die Auftragsbestätigung erstellen – dann bekommt die Buchhaltung die Teilrechnung automatisch");return}
+ if(tr&&d.stage=="Teilrechnung erstellen"&&D.aufgaben.some(x=>x.deal==d.id&&x.wer=="Buchhaltung"&&!x.done)){toast("Die Buchhaltung hat die Teilrechnung schon als Aufgabe");aufgabeFertig(a,art,{erg:"An die Buchhaltung übergeben"});return}
+ try{await saveRec("aufgaben",{firma:d.firma||FIRMA,t:"💶 "+(tr?"Teilrechnung":"Schlussrechnung")+" erstellen – "+d.titel,wer:"Buchhaltung",abteilung:"Buchhaltung",thema:"Buchhaltung",bis:addDays(today(),2),deal:d.id,kunde:d.kunde,projekt:d.projekt||0,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:"Erstellt aus der Aufgabe „"+a.t+"“ – in sevDesk anlegen und die Nummer im ERP eintragen."});
+  await reload();render();aufgabeFertig(a,art,{erg:(tr?"Teilrechnung":"Rechnung")+" an die Buchhaltung übergeben"})}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
+
+/** Abschluss jeder Aktion: erledigt + (nächster) Schritt */
+function aufgabeFertig(a,art,o){o=o||{};const d=dealById(a.deal);const offenDeal=d&&(AKTIV.includes(d.stage)||d.stage=="Verschoben");
+ const rest=d?schritteVon(d.id).filter(x=>x.id!=a.id):[];const muss=!!(a.schritt&&offenDeal&&!rest.length);const kann=!!(d&&(offenDeal||WON.includes(d.stage)));
+ const [na,tage]=NACH[art]||["Nachfassen",7];const pl=d?.betreuer||"";const zur=muss&&pl&&pl!=meName();const call=art=="rueckruf";
+ const label=(AKTIONEN.find(x=>x[0]==art)||[])[2];
+ openDlg(`<h2>✓ Aufgabe erledigt?</h2><p class="note" style="margin-top:-8px">${esc(a.t)}${d?" · "+esc(d.titel):""}</p><div class="f">
+ ${call?`<div class="w"><div class="note" style="margin-bottom:6px">Ergebnis des Anrufs</div><input type="hidden" name="callerg"><div class="tools" style="margin:0" data-cerg>${["Erreicht","Nicht erreicht","Termin vereinbart","Muster gewünscht","Angebot gewünscht","Kein Interesse"].map(x=>`<button type="button" class="btn s" data-ce="${x}">${x}</button>`).join("")}</div></div>`:""}
+ <label class="w">${art=="info"?"Information / Gesprächsnotiz":call?"Gesprächsnotiz":"Ergebnis"} <span class="note">${art=="info"?"":"(optional)"}</span><textarea name="erg" rows="2" ${art=="info"?"required":""} placeholder="${art=="info"?"Was wurde besprochen, was ist neu?":"z. B. Kunde meldet sich nächste Woche"}">${esc(o.erg||"")}</textarea></label>
+ ${art=="info"&&(a.projekt||d?.projekt)?`<div class="w"><button type="button" class="btn s" data-pinfo2="${a.projekt||d.projekt}">📋 Projekt-Info: soll anfragen / Zuschlag …</button></div>`:""}</div>
+ ${kann?`<div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)"><b style="color:var(--ink)">Nächster Schritt</b> ${muss?'<span class="note">– Pflicht: das war der letzte offene Schritt</span>':`<span class="note">– optional${rest.length?", offen sind noch "+rest.length:""}</span>`}</div>
+ <div class="f">${muss?"":`<label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="neu" style="width:22px;min-height:22px" ${art&&art!="info"?"checked":""}> Nächsten Schritt anlegen</label>`}
+ <label class="w" data-ns>Aktion${aktSel("nt",na,true)}</label><label data-ns>Mitarbeiter<select name="nwer">${teamOpts(meName())}</select></label><label data-ns>Datum<input name="nbis" type="date" value="${addDays(today(),tage)}"></label></div>
+ ${zur?`<p class="note">Unklar, wie es weitergeht? „↩ Zurückgeben“ – ${esc(pl)} bekommt „Nächsten Schritt festlegen“.</p>`:""}`:""}
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button>${zur?`<button class="btn" value="zurueck" formnovalidate>↩ An ${esc(vn(pl))} zurückgeben</button>`:""}<button class="btn p" value="ok">✓ Erledigt</button></div>`,async f=>{
+  const erg=val(f,"erg"),ce=f.elements.callerg?.value||"";const neu=kann&&(muss||f.elements.neu?.checked);
+  try{if(neu){const nt=val(f,"nt"),nb=f.elements.nbis.value;if(!nt||!nb){toast("⚠ Bitte Aktion und Datum für den nächsten Schritt");return}
+    await saveRec("aufgaben",{firma:d.firma||FIRMA,t:nt,wer:f.elements.nwer.value,bis:nb,deal:d.id,kunde:d.kunde,projekt:d.projekt||0,schritt:true,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:""})}
+   if((erg||ce||art)&&a.deal)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:a.deal||0,kunde:a.kunde||d?.kunde||0,art:call?"Anruf":"Notiz",ergebnis:ce||label||"Erledigt",notiz:[a.t+" – erledigt",erg].filter(Boolean).join("\n"),wer:meName(),datum:today()});
+   if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;
+   await store("aufgaben",{...a,done:true,ergebnis:[ce,erg].filter(Boolean).join(" – ").slice(0,1900)},"Erledigt ✓"+(neu?" – nächster Schritt: "+val(f,"nt"):""))}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
+ const f=dlg.querySelector("form");
+ const ns=()=>{const on=muss||f.elements.neu?.checked;f.querySelectorAll("[data-ns]").forEach(x=>x.style.display=on?"":"none");f.querySelectorAll("[data-ns] input,[data-ns] select").forEach(x=>{if(x.name=="nt"||x.name=="nbis")x.required=!!on&&x.type!="hidden"})};if(f.elements.neu)f.elements.neu.onchange=ns;if(kann)ns();
+ const cb=f.querySelector("[data-cerg]");if(cb)cb.onclick=e=>{const b=e.target.closest("[data-ce]");if(!b)return;cb.querySelectorAll("[data-ce]").forEach(x=>x.classList.toggle("p",x==b));f.elements.callerg.value=b.dataset.ce;
+  const v={"Nicht erreicht":["Rückruf",1],"Termin vereinbart":["Beratungstermin",3],"Muster gewünscht":["Muster senden",1],"Angebot gewünscht":["Angebot erstellen",2]}[b.dataset.ce];
+  if(v&&f.elements.nt){const sel=f.querySelector("select[data-akt]");const inp=f.elements.nt;if(NEXT_AKT.includes(v[0])){sel.value=v[0];inp.type="hidden";inp.value=v[0]}else{sel.value="_frei";inp.type="text";inp.value=v[0]}f.elements.nbis.value=addDays(today(),v[1]);if(f.elements.neu){f.elements.neu.checked=true;ns()}}};
+ const pi=f.querySelector("[data-pinfo2]");if(pi)pi.onclick=()=>{dlg.close();setTimeout(()=>pinfoDlg(+pi.dataset.pinfo2),0)};
+ f.addEventListener("submit",e=>{if(e.submitter?.value!="zurueck")return;e.preventDefault();e.stopImmediatePropagation();dlg.close();
+  if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;store("aufgaben",{...a,done:true,ergebnis:val(f,"erg"),_zurueck:true},"Erledigt ✓ – "+vn(pl)+" legt den nächsten Schritt fest")},true)}
+
 /* ===================== Projektleiter & nächste Schritte ===================== */
 const schritteVon=did=>D.aufgaben.filter(a=>a.deal==did&&a.schritt&&!a.done).sort((a,b)=>(a.bis||"9999").localeCompare(b.bis||"9999")||a.id-b.id);
 const dealById=id=>D.deals.find(d=>d.id==id);
@@ -2897,7 +3017,7 @@ function schrittInfo(d,o){o=o||{};const ss=schritteVon(d.id);const plus=o.plus?`
 /** Schritte in der Anfrage */
 function schrittePanel(d){const ss=schritteVon(d.id);const t=today();
  return `<div class="w" data-need><div class="note" style="margin-bottom:4px">Nächste Schritte <span class="note">– jeder Schritt ist eine Aufgabe; die Anfrage braucht immer mindestens einen</span></div>
- <div class="schritte">${ss.length?ss.map(a=>`<div class="schritt"><span style="flex:1;min-width:160px"><b>${esc(a.t)}</b> · 👤 ${esc(a.wer||"–")} · <span ${a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)} · ${kwText(a.bis)}</span>${a.notiz?`<div class="note">${esc(a.notiz)}</div>`:""}</span>
+ <div class="schritte">${ss.length?ss.map(a=>`<div class="schritt"><span style="flex:1;min-width:160px;cursor:pointer" data-aakt="${a.id}" title="Was möchtest du machen?"><b>${esc(a.t)}</b> · 👤 ${esc(a.wer||"–")} · <span ${a.bis&&a.bis<t?'style="color:var(--pink);font-weight:600"':""}>${fdate(a.bis)} · ${kwText(a.bis)}</span>${a.notiz?`<div class="note">${esc(a.notiz)}</div>`:""}</span>
   <button type="button" class="btn s p" data-sok="${a.id}">✓ Erledigt</button><button type="button" class="btn s" data-sed="${a.id}" title="Ändern / verschieben">✏️</button></div>`).join(""):`<div class="schritt" style="color:var(--pink);font-weight:600">⚠ kein nächster Schritt</div>`}</div>
  <button type="button" class="btn s" data-sneu="${d.id}" style="margin-top:6px">➕ weiteren Schritt</button>
  <input type="hidden" name="next_action" value="${esc(d.next_action||"")}"><input type="hidden" name="next_date" value="${esc(d.next_date||"")}"><span data-dlabel hidden></span></div>`}
@@ -2923,18 +3043,7 @@ function schrittDlg(d,a){if(!d)return;const fremd=!!(a&&a.wer&&a.wer!=meName()&&
 /** Schritt erledigen: der letzte offene Schritt braucht einen Nachfolger oder geht an den Projektleiter zurück */
 function schrittErledigen(a){if(!a)return;const d=dealById(a.deal);const rest=schritteVon(a.deal).filter(x=>x.id!=a.id);
  if(!d||!(AKTIV.includes(d.stage)||d.stage=="Verschoben")||rest.length){store("aufgaben",{...a,done:true},"Erledigt ✓"+(rest.length?" – nächster Schritt: "+rest[0].t+" ("+vn(rest[0].wer)+")":""));return}
- const pl=d.betreuer||"";const zur=pl&&pl!=meName();
- openDlg(`<h2>✓ ${esc(a.t)}</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} – das ist der <b>letzte offene Schritt</b>. Eine Anfrage braucht immer einen nächsten Schritt.</p>
- <div class="f"><label class="w">Ergebnis <span class="note">(optional)</span><input name="erg" placeholder="z. B. Muster verschickt, Kunde meldet sich"></label></div>
- <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
- <label class="w">Nächster Schritt${aktSel("t","",true)}</label>
- <label>Mitarbeiter<select name="wer">${teamOpts(meName())}</select></label><label>Datum<input name="bis" type="date" required value="${addDays(today(),2)}"></label></div>
- ${zur?`<p class="note">Du weißt nicht, wie es weitergeht? Dann gib die Anfrage an den Projektleiter <b>${esc(pl)}</b> zurück – er bekommt die Aufgabe „Nächsten Schritt festlegen“.</p>`:""}
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button>${zur?`<button class="btn" value="zurueck" formnovalidate>↩ An ${esc(vn(pl))} zurückgeben</button>`:""}<button class="btn p" value="ok">Erledigt & Schritt anlegen</button></div>`,async f=>{
-  try{await saveRec("aufgaben",{firma:d.firma||FIRMA,t:val(f,"t"),wer:f.elements.wer.value,bis:f.elements.bis.value,deal:d.id,kunde:d.kunde,projekt:d.projekt||0,schritt:true,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:""});
-   await store("aufgaben",{...a,done:true,ergebnis:val(f,"erg")},"Erledigt ✓ – nächster Schritt: "+val(f,"t"))}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- const f=dlg.querySelector("form");f.addEventListener("submit",e=>{if(e.submitter?.value!="zurueck")return;e.preventDefault();e.stopImmediatePropagation();dlg.close();
-  store("aufgaben",{...a,done:true,ergebnis:val(f,"erg"),_zurueck:true},"Erledigt ✓ – "+vn(pl)+" legt den nächsten Schritt fest")},true)}
+ aufgabeFertig(a,null)}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-sok],[data-sed],[data-sneu]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();
  const inD=b.closest("dialog");if(inD&&inD.open)inD.close();
  setTimeout(()=>{if(b.dataset.sok)schrittErledigen(D.aufgaben.find(a=>a.id==b.dataset.sok));else if(b.dataset.sed){const a=D.aufgaben.find(x=>x.id==b.dataset.sed);if(a)schrittDlg(dealById(a.deal),a)}else schrittDlg(dealById(+b.dataset.sneu))},0)},true);
@@ -2981,7 +3090,7 @@ function rfWire(f){if(!f.elements.rechtsform)return;f.querySelectorAll("[data-rf
  const u=f.elements.uidnr;if(u)u.addEventListener("blur",()=>{u.value=u.value.toUpperCase().replace(/\s+/g,"")})}
 const firmaExtraLesen=f=>{const c=f.elements.ist_firma;return f.elements.rechtsform&&c&&(c.type=="checkbox"?c.checked:!!c.value)}
 const firmaExtra=f=>firmaExtraLesen(f)?{rechtsform:f.elements.rechtsform.value,uidnr:val(f,"uidnr").toUpperCase().replace(/\s+/g,"")}:{};
-const NEXT_AKT=["Materialauswahl senden","Muster senden","Beratungstermin vereinbaren","Rückruf","Unterlagen senden","Angebot erstellen","Teilrechnung erstellen"];
+const NEXT_AKT=["Rückruf","Nachfassen","Beratungstermin vereinbaren","Materialauswahl senden","Muster senden","Unterlagen senden","Kalkulation erstellen","Angebot erstellen","Angebot nachfassen","Auftragsbestätigung erstellen","Teilrechnung erstellen","Rechnung erstellen","Informationen einholen"];
 const POSITIONEN=["Geschäftsführer","Inhaber / Eigentümer","Projektleiter","Bauleiter","Einkauf","Buchhaltung","Assistenz","Sonstiges"];
 const apVon=kid=>(D.ansprechpartner||[]).filter(a=>a.kunde==kid);
 const apName=a=>a?[a.titel,a.vorname,a.nachname].filter(Boolean).join(" "):"";
