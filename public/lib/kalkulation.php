@@ -695,7 +695,7 @@ function kalkulieren(array $in, bool $gf): array
     $ek = ek_preis($fam['holz'], $profil, $seite, $fam['ausfuehrung'], $breite, $staerke);
     $ekSh = ek_preis($fam['holz'], 'SH', $seite, $fam['ausfuehrung'], $breite, $staerke);
     if (!$ek) {
-        throw new InputError("Für {$fam['name']} {$seite} {$profil} {$breite}×{$staerke} gibt es keinen gültigen EN-Wood-Preis – Ausführung nicht verfügbar oder Preis fehlt.");
+        throw new InputError("Für {$fam['name']} {$seite} {$profil} {$staerke}×{$breite} gibt es keinen gültigen EN-Wood-Preis – Ausführung nicht verfügbar oder Preis fehlt.");
     }
     if (!$ekSh && empty($ek['vk_lfm'])) {
         $sperre[] = "SH-Referenzpreis für {$breite} mm fehlt – Zuordnung durch GF bestätigen, bis dahin keine Verkaufspreisfreigabe (PRICE-06).";

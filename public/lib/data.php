@@ -1545,7 +1545,7 @@ function build_positions(mixed $pos, array $row): array
                 $r['vk_m2'] = $fix;
                 $r['db_netto_m2'] = $dbFix;
             }
-            $txt = isset($r['produkt']) ? sprintf('%s %s %s %d×%d mm%s', $r['produkt'], $r['seite'], $r['profil'], $r['breite'], $r['staerke'],
+            $txt = isset($r['produkt']) ? sprintf('%s %s %s %d×%d mm%s', $r['produkt'], $r['seite'], $r['profil'], $r['staerke'], $r['breite'],
                 $r['laenge'] ? ', Länge ' . number_format($r['laenge'] / 1000, 1, ',', '') . ' m' : '') : 'Holzposition';
             $zusatz = trim((string)($p['t2'] ?? ''));
             $info = array_intersect_key($r, array_flip(['bretter', 'lfm', 'sicht_m2', 'profil_de', 'profil_en', 'gesamt_m2', 'laenge', 'faktor', 'warnung']));
