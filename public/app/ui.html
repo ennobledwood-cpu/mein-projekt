@@ -2908,13 +2908,23 @@ const PROFILE_L=[["SH","Glattkant"],["RH","Rhombus 60°"],["UYS","Wechselfalz ge
 const profilText=c=>{const p=PROFILE_L.find(x=>x[0]==c);return p?p[0]+" – "+p[1]:""};
 const profilCode=t=>{const c=(t||"").split(/\s*[–-]\s*/)[0].trim().toUpperCase();return PROFILE_L.some(x=>x[0]==c)?c:""};
 const breitenAus=t=>((t||"").match(/\d+/g)||[]).map(Number).filter(n=>BREITEN.includes(n)||n>=30&&n<=400);
-const bpHtml=()=>`<div class="w" data-nurprojekt><div class="note" style="margin:2px 0 6px">Breite (mm) <span class="note">– optional, mehrere möglich</span></div><input type="hidden" name="breiten">
+const bpHtml=()=>`<div class="w" data-nurprojekt><div class="note" style="margin:2px 0 6px">Breite (mm) <span class="note">– optional, mehrere möglich <span data-bphint></span></span></div><input type="hidden" name="breiten">
  <div class="tools" style="margin:0" data-bw>${BREITEN.map(b=>`<button type="button" class="btn s" data-br="${b}">${b}</button>`).join("")}</div>
  <div class="note" style="margin:10px 0 6px">Profil <span class="note">– optional</span></div><input type="hidden" name="profil">
  <div class="tools" style="margin:0" data-pw>${PROFILE_L.map(([c,n])=>`<button type="button" class="btn s" data-prf="${c}" title="${esc(c)}">${esc(n)}</button>`).join("")}</div></div>`;
-function bpWire(f){const bw=f.querySelector("[data-bw]");if(!bw)return;
- bw.querySelectorAll("[data-br]").forEach(b=>b.onclick=()=>{b.classList.toggle("p");f.elements.breiten.value=[...bw.querySelectorAll("[data-br].p")].map(x=>x.dataset.br).join(", ")});
- const pw=f.querySelector("[data-pw]");pw.querySelectorAll("[data-prf]").forEach(b=>b.onclick=()=>{const on=!b.classList.contains("p");pw.querySelectorAll("[data-prf]").forEach(x=>x.classList.remove("p"));if(on)b.classList.add("p");f.elements.profil.value=on?profilText(b.dataset.prf):""})}
+function bpWire(f){const bw=f.querySelector("[data-bw]");if(!bw)return;const pw=f.querySelector("[data-pw]");
+ bw.addEventListener("click",e=>{const b=e.target.closest("[data-br]");if(!b)return;b.classList.toggle("p");f.elements.breiten.value=[...bw.querySelectorAll("[data-br].p")].map(x=>x.dataset.br).join(", ")});
+ pw.addEventListener("click",e=>{const b=e.target.closest("[data-prf]");if(!b)return;const on=!b.classList.contains("p");pw.querySelectorAll("[data-prf]").forEach(x=>x.classList.remove("p"));if(on)b.classList.add("p");f.elements.profil.value=on?profilText(b.dataset.prf):""});
+ const upd=()=>bpUpdate(f);f.elements.produkt.addEventListener("input",upd);if(SERVER&&!KAT)loadKat().then(upd);else upd()}
+/** Nur Breiten und Profile anbieten, die es für die gewählten Produkte in der Preisliste gibt (jede Holzart hat eigene Dimensionen) */
+function bpUpdate(f){const bw=f.querySelector("[data-bw]"),pw=f.querySelector("[data-pw]"),hint=f.querySelector("[data-bphint]");if(!bw)return;
+ const fams=(f.elements.produkt.value||"").split(/\s*,\s*/).filter(Boolean).map(n=>famAusText(n)).filter(Boolean);
+ const vs=KAT?fams.flatMap(fm=>varsFor(fm)):[];const selB=new Set(f.elements.breiten.value.split(/\s*,\s*/).filter(Boolean));const selP=profilCode(f.elements.profil.value);
+ const br=vs.length?[...new Set(vs.map(v=>v.breite))].sort((a,b)=>b-a):BREITEN;const pr=vs.length?PROFILE_L.filter(([c])=>vs.some(v=>v.profil==c)):PROFILE_L;
+ bw.innerHTML=br.map(b=>`<button type="button" class="btn s ${selB.has(String(b))?"p":""}" data-br="${b}">${b}</button>`).join("");
+ pw.innerHTML=pr.map(([c,n])=>`<button type="button" class="btn s ${c==selP?"p":""}" data-prf="${c}">${esc(n)}</button>`).join("");
+ f.elements.breiten.value=br.filter(b=>selB.has(String(b))).join(", ");if(selP&&!pr.some(([c])=>c==selP))f.elements.profil.value="";
+ if(hint)hint.textContent=vs.length?"– laut Preisliste für "+[...new Set(fams.map(x=>x.name))].join(", "):fams.length?"– für dieses Produkt gibt es noch keine Preise":"– erst Produkt wählen, dann passen die Breiten";}
 /** Welche Produktfamilie steckt im Produkttext der Anfrage? */
 function famAusText(t){const namen=(t||"").split(/\s*,\s*/).filter(Boolean);for(const n of namen){for(const w of WELTEN)for(const[c,nm]of w.produkte)if(nm==n||c==n){const f=famBy(c);if(f)return f}}
  const lc=(t||"").toLowerCase();return KAT?KAT.familien.find(f=>f.aktiv&&lc.includes((f.name||"").toLowerCase())):null}
@@ -2923,8 +2933,7 @@ const angPitchBtn=d=>{if(!SERVER||!d||!d.kunde)return "";const x=pitchDaten(d);r
 async function angebotAusPitch(d){if(!(await loadKat())||!KAT){toast("⚠ Produktdaten konnten nicht geladen werden");return}
  const x=pitchDaten(d);const fam=famAusText(x.prod);if(!fam){toast("⚠ Produkt „"+x.prod+"“ nicht in der Preisliste gefunden – Angebot bitte von Hand anlegen");return}
  const vs=varsFor(fam);const o=newOffer(d.kunde);o.projekt=d.projekt||0;if(d.betreuer)o.betreuer=d.betreuer;const fehlt=[];
- const naeh=[];x.br.forEach(b=>{const cand=vs.filter(v=>!x.prof||v.profil==x.prof);let v=cand.find(v=>v.breite==b);
-  if(!v){const nah=cand.filter(v=>Math.abs(v.breite-b)<=6).sort((p,q)=>Math.abs(p.breite-b)-Math.abs(q.breite-b))[0];if(nah){v=nah;naeh.push(b+" → "+nah.breite+" mm")}}
+ const naeh=[];x.br.forEach(b=>{const v=vs.find(v=>v.breite==b&&(!x.prof||v.profil==x.prof));
   if(!v){fehlt.push(b+" mm");return}
   const haupt=!o.pos.length;o.pos.push({typ:"holz",art:haupt?"haupt":"alternative",ref:haupt?null:0,params:{familie:fam.code,seite:v.seite,profil:v.profil,breite:v.breite,staerke:v.staerke,laenge:0,modus:"brett",menge:x.m2,sichtbreite:""},t2:"",t:"wird berechnet …",m:x.m2,p:0,einheit:"m²"})});
  if(!o.pos.length){toast("⚠ Für "+fam.name+(x.prof?" "+x.prof:"")+" in "+fehlt.join(", ")+" gibt es keinen Preis – Angebot bitte von Hand anlegen");return}
@@ -3075,7 +3084,7 @@ async function aktionStart(a,art){const d=dealById(a.deal);
 /** Kalkulation vorbefüllen: jede Breite aus dem Pitch = eine Variante */
 function kalkStart(d){const x=pitchDaten(d);const fam=famAusText(x.prod);if(!fam||!x.m2)return null;const vs=varsFor(fam).filter(v=>!x.prof||v.profil==x.prof);
  const br=x.br.length?x.br:[...new Set(vs.map(v=>v.breite))].slice(0,1);const holz=[],varianten=[];
- br.forEach(b=>{const v=vs.find(v=>v.breite==b)||vs.filter(v=>Math.abs(v.breite-b)<=6).sort((p,q)=>Math.abs(p.breite-b)-Math.abs(q.breite-b))[0];if(!v)return;
+ br.forEach(b=>{const v=vs.find(v=>v.breite==b);if(!v)return;
   const key="ABCDEFGHIJ"[varianten.length];varianten.push({key,name:fam.name+" "+v.breite+" mm"});
   holz.push({id:"h"+key,familie:fam.code,seite:v.seite,profil:v.profil,breite:v.breite,staerke:v.staerke,laenge:0,modus:"brett",menge:x.m2,sichtbreite:0,anwendung:(x.p&&x.p.anwendung)||"",var:[key]})});
  return holz.length?{holz,extras:[],varianten}:null}
