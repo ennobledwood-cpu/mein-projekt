@@ -730,7 +730,7 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const prio=kp.filter(a=>(a.prio||2)==1||(a.bis&&a.bis<t)).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||ordne(x,y));
  const bis6=addDays(t,6),woche=kp.filter(a=>!prio.includes(a)&&a.bis&&a.bis>=t&&a.bis<=bis6),spaeter=kp.filter(a=>!prio.includes(a)&&!woche.includes(a)).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||ordne(x,y));
  /* Reiter 2: To-dos & Intern – Aufgaben ohne Kunde/Projekt */
- const privat=eigen?offen.filter(a=>a.kat=="privat").sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||prioSort(x,y)):[];
+ const privat=offen.filter(a=>a.kat=="privat").sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999")||prioSort(x,y));
  const intMir=offen.filter(a=>!istKP(a)&&a.kat!="privat"&&((a.kat||"job")=="intern"||(a.kat||"job")=="job")&&a.wer&&!isAbt(a.wer)&&(alle||a.wer==me)).sort((x,y)=>prioSort(x,y)||(x.bis||"9999").localeCompare(y.bis||"9999"));
  const intOffen=offen.filter(a=>a.kat=="intern"&&!a.wer).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999"));
  const intVerg=alle?[]:offen.filter(a=>!istKP(a)&&a.kat!="privat"&&a.von==me&&a.wer&&a.wer!=me).sort((x,y)=>(x.bis||"9999").localeCompare(y.bis||"9999"));
@@ -751,8 +751,8 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const liste=(xs,o)=>`<ul class="list" style="margin-top:4px">${xs.map(a=>zeile(a,o)).join("")}</ul>`;
  if(FOKUS_TAB=="proj")return kopf+meineProjekte(deals,alle,true);
  if(FOKUS_TAB=="todo"){
-  const neuP=eigen?`<form data-todoneu style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><input name="t" placeholder="Neues To-do … (Enter)" style="flex:1;min-width:200px;margin:0"><input name="bis" type="date" style="width:auto;margin:0" title="bis wann (optional)"><button class="btn p">➕</button></form>`:"";
-  return kopf+(eigen?`<div class="card" style="border-left:6px solid var(--sea)"><h2 style="margin:0">🔒 Meine To-dos <span class="note" style="font-weight:400">– nur für dich sichtbar</span></h2>${neuP}
+  const neuP=`<form data-todoneu style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><input name="t" placeholder="Neues To-do … (Enter)" style="flex:1;min-width:200px;margin:0"><input name="bis" type="date" style="width:auto;margin:0" title="bis wann (optional)"><button class="btn p">➕</button></form>`;
+  return kopf+(true?`<div class="card" style="border-left:6px solid var(--sea)"><h2 style="margin:0">🔒 Meine To-dos <span class="note" style="font-weight:400">– nur für dich sichtbar</span></h2>${neuP}
    ${privat.length?`<ul class="list alist">${privat.map(a=>aRow(a,false)).join("")}</ul>`:'<p class="empty" style="padding:8px 0">Keine offenen To-dos. 👍</p>'}</div>`:"")+
   `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">🏢 Intern (Team) <span class="note" style="font-weight:400">– ohne Kunde, z. B. Geschirrspüler-Tabs, Kopierpapier</span></h2><button type="button" class="btn s p" data-aneuintern>➕ Interne Aufgabe</button></div>
    <div class="note" style="margin:12px 0 2px;font-weight:600;color:var(--ink)">${alle?"Zugewiesen":"Mir zugewiesen"} · ${intMir.length}</div>${intMir.length?`<ul class="list alist">${intMir.map(a=>aRow(a,alle,{von:true})).join("")}</ul>`:'<p class="note">Nichts offen.</p>'}
