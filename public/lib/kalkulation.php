@@ -17,7 +17,7 @@ const PROFILE = [
     'SP' => ['Sonderprofil', 'Custom profile'],
 ];
 const AUSFUEHRUNGEN = ['karbonisiert', 'gebürstet + Öl'];
-const KUNDENGRUPPEN = ['Privat' => 0.0, 'Handwerker / Zimmerer' => 0.075, 'Großhandel' => 0.15];
+const KUNDENGRUPPEN = ['Privat' => 0.0, 'Handwerker / Zimmerer' => 0.075, 'Großhandel' => 0.125];   // Händler 12,5 % (Dez. 2026)
 const PROFILAUFSCHLAG = 3.90;   // €/m² netto für Nicht-SH-Standardprofil, nach Rabatt (PRICE-07)
 const MINDEST_DB = 20.00;       // €/m² Brettmaß, unantastbar (PRICE-02)
 

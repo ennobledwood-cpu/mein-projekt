@@ -120,6 +120,18 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 .doc .dh{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #0a2540;padding-bottom:14px}.doc .dlogo{font-size:20px;font-weight:700;color:#0a2540}.doc .sm{font-size:12px;color:#555}.doc .r{text-align:right}
 .doc .addr{margin:28px 0 8px;min-height:70px}.doc .pt{width:100%;border-collapse:collapse}.doc .pt th{font-size:11px;color:#555;border-bottom:1px solid #999;padding:6px 4px;text-align:left}.doc .pt th.r{text-align:right}.doc .pt td{border-bottom:1px solid #ddd;padding:7px 4px;vertical-align:top}.doc .pt td.r{white-space:nowrap}
 .doc .tot{text-align:right;margin-top:10px;font-size:16px}.doc ul{padding-left:18px}
+.pkpos{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}.pkrow{display:flex;gap:8px;align-items:center}.pkrow select,.pkrow input{flex:1;min-width:0}
+.pkg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.pkg label,.pksr{font-size:14px;color:var(--mut);display:grid;gap:4px}.pkg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pkmehr{margin-top:8px}.pkmehr summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32px;display:flex;align-items:center}
+.pkchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}.chip{font:inherit;font-size:15px;min-height:40px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--sea);border-color:var(--sea);color:#fff;font-weight:600}.chip.on.opt{background:var(--sky);border-color:var(--sky);color:var(--sea)}.chip:disabled{cursor:default;opacity:.85}
+.pkvar{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}.pkvar.alarm{border-color:var(--pink)}.pkkey{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--sea);color:#fff;font-weight:700}
+.pkname{font-weight:600;font-size:17px;border-color:transparent;background:transparent}.pkname:focus,.pkname:hover:not(:disabled){border-color:var(--line);background:var(--bg)}
+.pkz{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}.pkz>span:first-child{min-width:0;flex:1}.pkz.pksum{font-size:18px;border-bottom:0;border-top:2px solid var(--ink);margin-top:4px}
+.pkopt{background:var(--bg);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:15px}.pksr{display:flex;align-items:center;gap:6px}.pksr input{width:110px}
+.pkmsg{white-space:normal;display:block;margin:8px 0 0}.pkradio{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink)}.pkradio input{width:22px;min-height:22px;flex:none}
+.pkdeal{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.pkl li{cursor:pointer}.pkkpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media(max-width:600px){.pkg3{grid-template-columns:1fr 1fr}.pkg3 label:first-child{grid-column:1/-1}.pkvar{padding:10px}}
 @media print{nav,.noprint,.toast{display:none!important}.app{display:block}main{padding:0;max-width:none}body{background:#fff}.doc{padding:0;border-radius:0}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -190,7 +202,7 @@ projekte:[
 const KEY="brm-erp-v2";
 const ME=window.ERP_USER||null, SERVER=!!ME;
 let D;
-if(SERVER){D={kunden:[],kf:[],projekte:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[],verlauf:[]}}
+if(SERVER){D={kunden:[],kf:[],projekte:[],deals:[],auftraege:[],muster:[],aufgaben:[],dateien:[],verlauf:[],kalks:[]}}
 else{try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){} if(!D)D=structuredClone(SEED)}
 if(!D.dateien)D.dateien=[];if(!D.verlauf)D.verlauf=[];if(!D.projekte)D.projekte=[];
 if(!D.kf)D.kf=D.kunden.map(k=>({id:k.id,kunde:k.id,firma:1,typ:k.typ||"Interessent",betreuer:k.betreuer||"",kundennr:"K-EN-"+String(k.id).padStart(4,"0"),notiz:k.notiz||"",newsletter:false}));
@@ -314,21 +326,21 @@ const vollTag=(k,r)=>{const v=vollst(k,r);return v.ok?"":`<span class="tag warn"
 const angelegt=c=>{if(!c)return "";const d=new Date(c.replace(" ","T")+(c.length<=19?"Z":""));if(isNaN(d))return "";
  const tag=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
  return tag==today()?"heute "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"):tag==addDays(today(),-1)?"gestern":fdate(tag)};
-const VIEWS={arbeitsplatz:"Mein Fokus",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulator:"Kalkulator",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte",auftragsliste:"Aufträge",eingang:"Anfrage-Eingang",shop:"Onlineshop",shopprodukte:"Shop-Produkte"};
+const VIEWS={arbeitsplatz:"Mein Fokus",uebersicht:"Übersicht",kunden:"Kunden",projekte:"Bauvorhaben",verkauf:"Laufende Projekte",interessenten:"Interessenten",kalkulation:"Projektkalkulation",kalkulator:"Schnellkalkulation",mengen:"Mengenrechner",kalk:"Kalkulation",kdoc:"Kalkulation · Kundenansicht",auftraege:"Angebote & Aufträge",muster:"Musterversand",aufgaben:"Aufgaben",produktion:"Produktion & Auslastung",auswertung:"Auswertung Verluste",empfehler:"Empfehler",produkte:"Produkte",preise:"Preisliste",team:"Team",angebot:"Angebot",mappe:"Projektmappe",kontakte:"Alle Kontakte",einstellungen:"Einstellungen",firmen:"Firmenübersicht",chat:"Teamchat",topprodukte:"Top-Produkte",auftragsliste:"Aufträge",eingang:"Anfrage-Eingang",shop:"Onlineshop",shopprodukte:"Shop-Produkte"};
 /* Menü: wenige Hauptpunkte, darunter Reiter (alte Links bleiben gültig) */
 const GRUPPEN=[["arbeitsplatz","🏠","Mein Fokus",["arbeitsplatz","aufgaben"]],["verkauf","📋","Laufende Projekte",["eingang","verkauf","auftragsliste"]],["projekte","🗺️","Bauvorhaben",["projekte","mappe"]],
- ["kunden","👥","Kontakte",["kunden","interessenten","empfehler","kontakte"]],["auftraege","📄","Angebote & Aufträge",["auftraege","kalkulator","angebot"]],["muster","📦","Musterversand",["muster"]],["shop","🛒","Onlineshop",["shop","shopprodukte"]],
+ ["kunden","👥","Kontakte",["kunden","interessenten","empfehler","kontakte"]],["kalkulation","🧮","Kalkulation",["kalkulation","kalkulator","mengen","kalk","kdoc"]],["auftraege","📄","Angebote & Aufträge",["auftraege","angebot"]],["muster","📦","Musterversand",["muster"]],["shop","🛒","Onlineshop",["shop","shopprodukte"]],
  ["produkte","🪵","Produkte",["produkte","preise","topprodukte"]],["chat","💬","Teamchat",["chat"]],["uebersicht","📊","Auswertung",["uebersicht","auswertung","produktion"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
-const TABNAME={arbeitsplatz:"Übersicht",aufgaben:"Alle Aufgaben",kunden:"Kontakte",interessenten:"Interessenten",empfehler:"Empfehler",kontakte:"Alle Firmen",auftraege:"Angebote & Aufträge",kalkulator:"Kalkulator",produkte:"Sortiment",preise:"Preisliste & Margen",topprodukte:"Top-Produkte",uebersicht:"Übersicht",auswertung:"Verlustgründe",produktion:"Produktion & Auslastung",einstellungen:"Einstellungen",team:"Team & Rollen",eingang:"📥 Eingang",verkauf:"Verkauf (1–4)",auftragsliste:"Aufträge (5–10)",shop:"Bestellungen",shopprodukte:"Produkte im Shop"};
+const TABNAME={arbeitsplatz:"Übersicht",aufgaben:"Alle Aufgaben",kunden:"Kontakte",interessenten:"Interessenten",empfehler:"Empfehler",kontakte:"Alle Firmen",auftraege:"Angebote & Aufträge",kalkulation:"Projektkalkulation",kalkulator:"Schnellkalkulation",mengen:"Mengenrechner",produkte:"Sortiment",preise:"Preisliste & Margen",topprodukte:"Top-Produkte",uebersicht:"Übersicht",auswertung:"Verlustgründe",produktion:"Produktion & Auslastung",einstellungen:"Einstellungen",team:"Team & Rollen",eingang:"📥 Eingang",verkauf:"Verkauf (1–4)",auftragsliste:"Aufträge (5–10)",shop:"Bestellungen",shopprodukte:"Produkte im Shop"};
 const darfPreise=()=>isGF()||istGF()||rolesOf(meName()).includes("Buchhaltung");
-const tabOk=k=>!["angebot","mappe"].includes(k)&&!(k=="kontakte"&&!canSeeAll())&&!(["preise","topprodukte"].includes(k)&&!darfPreise())&&!(k=="preise"&&!SERVER);
+const tabOk=k=>!["angebot","mappe","kalk","kdoc"].includes(k)&&!(k=="kontakte"&&!canSeeAll())&&!(["preise","topprodukte"].includes(k)&&!darfPreise())&&!(k=="preise"&&!SERVER);
 const gruppeVon=v=>GRUPPEN.find(g=>g[3].includes(v));
-function subnav(v){const g=gruppeVon(v);if(!g||["angebot","mappe"].includes(v))return "";const ts=g[3].filter(tabOk);if(ts.length<2)return "";
- return `<nav class="subnav" aria-label="${esc(g[2])}">${ts.map(k=>`<a href="#${k}" class="${k==v?"on":""}">${esc(TABNAME[k]||VIEWS[k])}</a>`).join("")}</nav>`}
+function subnav(v){const g=gruppeVon(v);if(!g||["angebot","mappe","kdoc"].includes(v))return "";const ts=g[3].filter(tabOk);if(ts.length<2)return "";
+ return `<nav class="subnav" aria-label="${esc(g[2])}">${ts.map(k=>`<a href="#${k}" class="${k==v||(v=="kalk"&&k=="kalkulation")?"on":""}">${esc(TABNAME[k]||VIEWS[k])}</a>`).join("")}</nav>`}
 let q="",filt="",atab="mine",fthema="";
 const dlg=document.getElementById("dlg");
 /* ===== Firmen-Kontext: man arbeitet immer in genau einer Firma (ARCH-07) ===== */
-const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte","pinfos","eingang"];
+const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte","pinfos","eingang","kalks"];
 let FIRMA=1;try{FIRMA=+localStorage.getItem("brm-firma")||1}catch(e){} /* Start: ENNOBLED GmbH (PLAN-04) */
 let V=D;
 function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.firma||1)==FIRMA)}
@@ -1006,9 +1018,9 @@ async function kCalc(){if(!SERVER)return;kFix();try{kRes=await api("calc",kIn);k
 function kSchedule(){clearTimeout(kTimer);kTimer=setTimeout(kCalc,250)}
 
 R.kalkulator=function(){
- if(!SERVER)return head("Kalkulator","Nur in der Online-Version mit Anmeldung – die Einkaufspreise liegen geschützt auf dem Server.");
- if(!KAT){loadKat().then(()=>{if(KAT){kIn=kIn||kDefaults();kCalc()}});return head("Kalkulator","Lade Produktdaten …")}
- if(!KAT.varianten.length)return head("Kalkulator","Noch keine Preise vorhanden")+`<div class="card"><p>Die EN-Wood-Preisliste ist noch nicht importiert.${isGF()?' <a href="#preise">Jetzt importieren →</a>':" Bitte bei der Geschäftsführung melden."}</p></div>`;
+ if(!SERVER)return head("Schnellkalkulation","Nur in der Online-Version mit Anmeldung – die Einkaufspreise liegen geschützt auf dem Server.");
+ if(!KAT){loadKat().then(()=>{if(KAT){kIn=kIn||kDefaults();kCalc()}});return head("Schnellkalkulation","Lade Produktdaten …")}
+ if(!KAT.varianten.length)return head("Schnellkalkulation","Noch keine Preise vorhanden")+`<div class="card"><p>Die EN-Wood-Preisliste ist noch nicht importiert.${isGF()?' <a href="#preise">Jetzt importieren →</a>':" Bitte bei der Geschäftsführung melden."}</p></div>`;
  kIn=kIn||kDefaults();kFix();const f=famBy(kIn.familie);const vs=varsFor(f).filter(v=>v.seite==kIn.seite);const r=kRes;const gf=KAT.gf;
  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${String(v)==String(cur)?"selected":""}>${esc(l)}</option>`).join("");
  const fams=KAT.familien.filter(x=>x.aktiv).map(x=>[x.code,x.name+(varsFor(x).length?"":" – noch kein Preis")]);
@@ -1016,7 +1028,7 @@ R.kalkulator=function(){
  const brs=vs.filter(v=>v.profil==kIn.profil).map(v=>[mm(v),mm(v)+" mm"]);
  const row=(l,v,strong)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="note" style="color:var(--mut)">${l}</span><span class="num"${strong?' style="font-weight:600"':""}>${v}</span></div>`;
  const e2=n=>n==null?"–":new Intl.NumberFormat("de-AT",{style:"currency",currency:"EUR"}).format(n);
- return head("Kalkulator","Verkaufspreis je m² Brettmaß nach Staffel, Kundengruppe und Profil – mit Mindest-DB-Prüfung",gf?'<button class="btn" id="kBeispiel">Kontrollbeispiel PRICE-08</button>':"")+`<div class="grid2">
+ return head("Schnellkalkulation","Schnell ein Preis, z. B. am Telefon – ohne Anfrage. Passt er, mit einem Klick als Projektkalkulation speichern.",gf?'<button class="btn" id="kBeispiel">Kontrollbeispiel PRICE-08</button>':"")+`<div class="grid2">
  <div class="card"><h2>Position</h2><div class="f" id="kform">
   <label class="w">Produkt<select data-k="familie">${opt(fams,kIn.familie)}</select></label>
   <label>Seiten<select data-k="seite">${opt([...new Set(varsFor(f).map(v=>v.seite))].map(s=>[s,s=="3S"?"3S – 3 Seiten gebrannt":"4S – inkl. Rückseite"]),kIn.seite)}</select></label>
@@ -1037,7 +1049,7 @@ R.kalkulator=function(){
   <div class="card" style="border-left:6px solid ${r.freigabe?"var(--ok)":"var(--pink)"}">${bildUrl(kIn.familie)?`<img src="${bildUrl(kIn.familie)}" alt="" style="float:right;width:84px;height:84px;object-fit:cover;border-radius:8px;margin-left:12px">`:""}<div class="note">${esc(r.sku)}</div>
    <div style="font-size:clamp(34px,5vw,48px);font-weight:300;line-height:1.1;margin:6px 0">${r.vk_m2!=null?e2(r.vk_m2)+'<span style="font-size:18px"> / m² netto</span>':"–"}</div>
    <div>${r.vk_m2!=null?"Position: <b>"+e2(r.summe)+"</b> netto für "+num(r.brett_m2)+" m² Brettmaß":""}</div>
-   <div style="margin-top:10px">${r.vk_m2!=null?'<button class="btn p s" data-k2o style="float:right">In Angebot übernehmen</button>':""}${(r.warnung||[]).map(w=>`<div class="tag warn" style="white-space:normal;margin:3px 0;display:block">⚠ ${esc(w)}</div>`).join("")}${r.freigabe?'<span class="tag ok">✓ Preis freigabefähig</span>':r.sperre.map(s=>`<div class="tag pink" style="white-space:normal;margin:3px 0;display:block">⛔ ${esc(s)}</div>`).join("")}</div></div>
+   <div style="margin-top:10px">${r.vk_m2!=null?'<span style="float:right;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn p s" data-k2pk>Als Projektkalkulation speichern</button><button class="btn s" data-k2o>In Angebot übernehmen</button></span>':""}${(r.warnung||[]).map(w=>`<div class="tag warn" style="white-space:normal;margin:3px 0;display:block">⚠ ${esc(w)}</div>`).join("")}${r.freigabe?'<span class="tag ok">✓ Preis freigabefähig</span>':r.sperre.map(s=>`<div class="tag pink" style="white-space:normal;margin:3px 0;display:block">⛔ ${esc(s)}</div>`).join("")}</div></div>
   <div class="card"><h2>Mengen</h2>${row("Profil",esc(r.profil+" – "+r.profil_de))}${row("Für EN Wood",esc(r.profil_en))}${r.bretter!=null?row("Bretter à "+(r.laenge/1000).toLocaleString("de-AT")+" m",r.bretter):""}${row("Laufmeter",num(r.lfm)+" lfm")}${row("Brettmaß",num(r.brett_m2)+" m²",1)}${r.sicht_m2!=null?row("Sichtfläche",num(r.sicht_m2)+" m²"):""}${row("Staffelmenge Projekt",num(r.gesamt_m2)+" m²")}${r.hinweise.map(h=>`<p class="note">${esc(h)}</p>`).join("")}</div>
   ${gf&&r.ek_lfm!=null?`<div class="card"><h2>Kalkulation <span class="tag">nur Geschäftsführung</span></h2>${row("SH-Referenz EK",e2(r.ek_sh_lfm)+" / lfm")}${row("SH-Basis",e2(r.sh_basis_m2)+" / m²")}${row("× Mengenfaktor",r.faktor.toLocaleString("de-AT"))}${row("− Kundenrabatt",(r.rabatt*100).toLocaleString("de-AT")+" %")}${row("+ Profilaufschlag (ohne Rabatt)",e2(r.aufschlag))}${row("= Verkaufspreis",e2(r.vk_m2)+" / m²",1)}
    ${row("Tatsächlicher EK "+esc(r.profil),e2(r.ek_lfm)+" / lfm = "+e2(r.ek_m2)+" / m²")}${row("DB vor weiteren Kosten",e2(r.db_m2)+" / m²",1)}${r.skonto||r.provision||r.kosten_m2?row("DB nach Skonto/Provision/Kosten",e2(r.db_netto_m2)+" / m²",1):""}${row("DB Position",e2(r.db_summe))}${row("Mindest-DB",e2(20)+" / m²")}</div>`:""}`}
@@ -1076,7 +1088,7 @@ function editFam(id){const f=KAT.familien.find(x=>x.id==id);if(!f)return;
 function showFam(code){const f=famBy(code);const vs=varsFor(f);const gf=KAT.gf;
  openDlg(`${bildUrl(f.code)?`<img src="${bildUrl(f.code)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:""}<h2>${esc(f.name)}</h2><p class="note">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}${f.oberflaeche?" · "+esc(f.oberflaeche):""} · ${esc(f.status)}</p>
  ${vs.length?`<div class="scroll"><table><thead><tr><th>Seiten</th><th>Profil</th><th>B × H mm</th><th>SKU (Beispiel)</th>${gf?'<th class="num">EK €/lfm</th><th class="num">EK €/m²</th>':""}</tr></thead><tbody>${vs.map(v=>`<tr><td>${v.seite}</td><td>${v.profil}</td><td>${mm(v)}</td><td class="note">${esc(f.code+"-"+v.seite+"-"+v.profil+"-"+v.breite+"-"+v.staerke+"-"+(f.laengen[1]||f.laengen[0]))}</td>${gf?`<td class="num">${v.ek_lfm.toFixed(2).replace(".",",")}</td><td class="num">${(v.ek_lfm/(v.breite/1000)).toFixed(2).replace(".",",")}</td>`:""}</tr>`).join("")}</tbody></table></div>`:'<p>Für dieses Produkt liegt noch keine Preisliste vor – nicht kalkulierbar und nicht freigeschaltet (PRICE-06).</p>'}
- <div class="act"><button class="btn" value="x">Schließen</button>${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">Im Kalkulator öffnen</button>`:""}</div>`,()=>{})}
+ <div class="act"><button class="btn" value="x">Schließen</button>${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">In Schnellkalkulation öffnen</button>`:""}</div>`,()=>{})}
 
 let PLZ_STAND=null;
 let ptab="vk",PL={vk:null,vkKey:"",det:null,detId:0,listen:null,sel:0},vkG="Privat",vkProv=0,vkSk=false;
@@ -1155,7 +1167,7 @@ document.addEventListener("change",e=>{const t=e.target;
  else if(t.id=="pFile"&&t.files[0]){t.files[0].text().then(importCsv)}});
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.k&&t.type=="number"){kIn[t.dataset.k]=t.value;kSchedule()}});
 document.addEventListener("click",e=>{const t=e.target;
- if(t.id=="kBeispiel"){kIn={...kDefaults(),familie:"KHLDC",seite:"3S",profil:"UTS",breite:140,staerke:21,laenge:0,menge:200,gruppe:"Privat"};kCalc();toast("PRICE-08: 200 m² Lärche 140 UTS – erwartet 83,67 / 77,68 / 71,70 € je Kundengruppe");return}
+ if(t.id=="kBeispiel"){kIn={...kDefaults(),familie:"KHLDC",seite:"3S",profil:"UTS",breite:140,staerke:21,laenge:0,menge:200,gruppe:"Privat"};kCalc();toast("PRICE-08: 200 m² Lärche 140 UTS – erwartet 83,67 / 77,68 / 73,70 € je Kundengruppe (Händler 12,5 %)");return}
  if(t.id=="pImp"){const v=document.getElementById("pCsv").value;if(v.trim())importCsv(v);return}
  if(t.closest("[data-pnew]")){newPrice();return}
  const pd=t.closest("[data-pdel]");if(pd){api("preis_delete&id="+pd.dataset.pdel,{}).then(r=>plAfter("Aus Entwurf Nr. "+r.entwurf+" genommen")).catch(err=>{if(err.message!="login")toast("⚠ "+err.message)});return}
@@ -1167,6 +1179,237 @@ document.addEventListener("click",e=>{const t=e.target;
  const pls=t.closest("[data-plsel]");if(pls){PL.sel=+pls.dataset.plsel;plLoad().then(render);return}
  const kf=t.closest("[data-kfam]");if(kf){kIn={...(kIn||kDefaults()),familie:kf.dataset.kfam,profil:"",breite:0};location.hash="kalkulator";kCalc();return}
  const fm=t.closest("[data-fam]");if(fm){showFam(fm.dataset.fam)}});
+
+/* ===== Kalkulation (KALK-01…08): Projektkalkulation mit Varianten · Schnellkalkulation · Mengenrechner =====
+   Projektkalkulation = unverbindliche Preisindikation an einer Anfrage, mit Versionen und Varianten (nach Preis sortiert).
+   Gerechnet wird am Server (api.php?a=pk_calc) – hier nur Eingabe und Anzeige. EK/DB sieht nur die Geschäftsführung. */
+let PK=0,PKV=0,PKS=null,PKR=null,PKERR="",PKST="",PKT=null,PKSAVE=null,PKDIRTY=false,PKQ="",PKDOC=null;
+const PK_STAT={entwurf:["Entwurf",""],freigabe:["Freigabe angefragt","warn"],freigegeben:["Freigegeben","ok"],versendet:["Versendet","ok"],angebot:["Angebot erstellt","ok"]};
+const PK_GRUPPEN=[["Privat","Privat",0],["Handwerker / Zimmerer","Zimmerer / Handwerker",7.5],["Großhandel","Händler",12.5]];
+const PK_ZUB=["Fassadenschrauben Edelstahl","Terrassenschrauben Edelstahl","Unterkonstruktion","Insektenschutzgitter","Lüftungsprofil","Clipsystem Terrasse"];
+const pkTag=v=>{const s=PK_STAT[v.status]||[v.status,""];return `<span class="tag ${s[1]}">${s[0]}</span>`};
+const pkFind=id=>(D.kalks||[]).find(k=>k.id==id);
+const pkLast=k=>k.versionen[k.versionen.length-1];
+const pkVer=()=>{const k=pkFind(PK);return k&&k.versionen.find(v=>v.nr==PKV)};
+const pkEdit=()=>{const v=pkVer();return !!v&&v.status=="entwurf"};
+const pkDeal=k=>k&&D.deals.find(d=>d.id==k.deal);
+const e2c=n=>n==null?"–":new Intl.NumberFormat("de-AT",{style:"currency",currency:"EUR"}).format(n);
+const pkM=n=>(n/1000).toLocaleString("de-AT")+" m";
+
+function pkOpen(id,nr){const k=pkFind(id);if(!k)return;const v=nr?k.versionen.find(x=>x.nr==nr):pkLast(k);if(!v)return;
+ PK=k.id;PKV=v.nr;PKS=structuredClone(v.daten);PKR=null;PKERR="";PKST="";PKDIRTY=false;location.hash="kalk";render();pkCalc()}
+async function pkCalc(){if(!PKS)return;try{PKR=await api("pk_calc",PKS);PKERR=""}catch(e){PKR=null;PKERR=e.message=="login"?"":e.message}if(["kalk","kdoc"].includes(view()))render()}
+function pkChanged(calc){if(!pkEdit())return;PKDIRTY=true;PKST="Änderungen …";if(calc!==false){clearTimeout(PKT);PKT=setTimeout(pkCalc,300)}clearTimeout(PKSAVE);PKSAVE=setTimeout(pkSave,900)}
+async function pkSave(){if(!PKDIRTY||!pkEdit())return true;clearTimeout(PKSAVE);
+ if(PKS.extras.some(e=>!String(e.name||"").trim())){PKST="Nicht gespeichert: Zusatzleistung braucht eine Bezeichnung";if(view()=="kalk")pkStatusZeile();return false}
+ try{await api("pk_save",{id:PK,v:PKV,daten:PKS});PKDIRTY=false;PKST="✓ automatisch gespeichert";if(view()=="kalk")pkStatusZeile();return true}
+ catch(e){PKST="Nicht gespeichert: "+e.message;if(view()=="kalk")pkStatusZeile();return false}}
+function pkStatusZeile(){const el=document.getElementById("pkst");if(el)el.textContent=PKST}
+async function pkReload(){await reload();scope();const k=pkFind(PK);const v=k&&k.versionen.find(x=>x.nr==PKV);if(v&&!PKDIRTY)PKS=structuredClone(v.daten)}
+
+/* Holzposition: Auswahl auf verfügbare Ausführungen einschränken (wie im Kalkulator) */
+function pkFix(h){const f=famBy(h.familie)||KAT.familien.find(x=>varsFor(x).length);if(!f)return;h.familie=f.code;const vs=varsFor(f);
+ if(!vs.some(v=>v.seite==h.seite))h.seite=(vs[0]||{}).seite||"3S";const vp=vs.filter(v=>v.seite==h.seite);
+ if(!vp.some(v=>v.profil==h.profil))h.profil=(vp[0]||{}).profil||"SH";const vb=vp.filter(v=>v.profil==h.profil);
+ if(!vb.some(v=>v.breite==h.breite&&v.staerke==h.staerke)){h.breite=(vb[0]||{}).breite||0;h.staerke=(vb[0]||{}).staerke||21}
+ if(!f.laengen.includes(+h.laenge))h.laenge=f.laengen.includes(4000)?4000:(f.laengen[1]||f.laengen[0]||0)}
+function pkNeueVariante(){const keys=PKS.varianten.map(x=>x.key);const key="ABCDEFGHIJ".split("").find(c=>!keys.includes(c));if(!key){toast("⚠ Maximal 10 Varianten");return null}
+ const vor=PKS.varianten[0]&&PKS.varianten[0].key;PKS.varianten.push({key,name:"",mengenrabatt:false,zuschlag_erlassen:false,sonderrabatt:0});
+ PKS.extras.forEach(e=>{e.var=e.var&&!Array.isArray(e.var)?e.var:{};if(vor&&e.var[vor])e.var[key]=e.var[vor]});return key}
+function pkStartMenge(){const k=pkFind(PK),d=pkDeal(k),p=k&&k.projekt&&projekt(k.projekt);return (d&&d.m2)||(p&&p.flaeche)||100}
+
+/* ---------- Liste ---------- */
+R.kalkulation=function(){
+ if(!SERVER)return head("Projektkalkulation","Nur in der Online-Version mit Anmeldung – die Preise rechnet der Server.");
+ const q=PKQ.trim().toLowerCase();const ks=(V.kalks||[]).filter(k=>!q||[k.nr,kn(k.kunde),(pkDeal(k)||{}).titel].join(" ").toLowerCase().includes(q));
+ return head("Projektkalkulation","Preisindikation mit Varianten an einer Anfrage. Hat der Kunde gewählt, wird daraus mit einem Klick das Angebot.",'<button class="btn p" data-pknew>+ Neue Kalkulation</button>')+
+ `<div class="tools"><input id="pkq" type="search" placeholder="Suchen: KA-Nummer, Kunde, Anfrage …" value="${esc(PKQ)}"></div>
+ <div class="card">${ks.length?`<ul class="list pkl">${ks.map(k=>{const v=pkLast(k),d=pkDeal(k);return `<li data-pkopen="${k.id}" tabindex="0"><span><b>${esc(k.nr)}</b> <span class="note">V${v.nr}</span><br>${esc(kn(k.kunde))}${d?` <span class="note">· ${esc(d.titel)}</span>`:""}</span><span class="who">${pkTag(v)}<br>${fdate(v.datum)}</span></li>`}).join("")}</ul>`
+  :`<p class="empty">${q?"Nichts gefunden.":"Noch keine Kalkulation. Tipp: in der Anfrage oder hier oben „+ Neue Kalkulation“."}</p>`}</div>`};
+
+function pkNeuDlg(start){const ds=V.deals.filter(d=>AKTIV.includes(d.stage)||d.stage=="Verschoben").sort((a,b)=>b.id-a.id);
+ if(!ds.length){toast("⚠ Es gibt noch keine laufende Anfrage – zuerst über den 40-Sek-Pitch anlegen");return}
+ openDlg(`<h2>🧮 Neue Projektkalkulation</h2><div class="f"><label class="w">Für welche Anfrage?<select name="deal" required>${ds.map(d=>`<option value="${d.id}">${esc(kn(d.kunde))} · ${esc(d.titel)}</option>`).join("")}</select></label></div>
+ <p class="note">Kundengruppe und Rabatt kommen automatisch aus dem Kontakt (z. B. Zimmerer 7,5 %), die m² aus der Anfrage.</p>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Anlegen</button></div>`,f=>pkNeu(+f.elements.deal.value,start))}
+async function pkNeu(dealId,start){try{const r=await api("pk_neu",{deal:dealId,daten:start||null});await reload();scope();toast(r.nr+" angelegt");await loadKat();pkOpen(r.id,1)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
+
+/* ---------- Bearbeiten ---------- */
+R.kalk=function(){const k=pkFind(PK),v=pkVer();if(!k||!v||!PKS)return head("Kalkulation","Keine Kalkulation geöffnet")+'<a class="btn" href="#kalkulation">← Alle Kalkulationen</a>';
+ if(!KAT){loadKat().then(render);return head(esc(k.nr),"Lade Produktdaten …")}
+ const ed=pkEdit(),dis=ed?"":"disabled",d=pkDeal(k),r=PKR,gf=KAT.gf;const keys=PKS.varianten.map(x=>x.key);const offen=k.versionen.some(x=>["entwurf","freigabe"].includes(x.status));
+ const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${String(v)==String(cur)?"selected":""}>${esc(l)}</option>`).join("");
+ const fams=KAT.familien.filter(x=>x.aktiv&&varsFor(x).length).map(x=>[x.code,x.name]);
+ const mat=id=>{if(!r)return "";for(const x of r.varianten)for(const h of x.holz)if(h.id==id)return h.fehler?`<div class="tag pink" style="white-space:normal;display:block;margin-top:6px">⛔ ${esc(h.fehler)}</div>`:`<p class="note" style="margin:6px 0 0">→ ${num(h.brett_m2)} m² Brettmaß${h.sicht_m2?" · "+num(h.sicht_m2)+" m² Sicht":""}${h.bretter?" · "+h.bretter+" Bretter à "+pkM(h.laenge):""} · ${num(h.lfm)} lfm</p>`;return ""};
+ const holz=PKS.holz.map((h,i)=>{pkFix(h);const f=famBy(h.familie);const vs=varsFor(f).filter(x=>x.seite==h.seite);
+  const profs=[...new Set(vs.map(x=>x.profil))].map(p=>[p,p+" – "+KAT.profile[p][0]]),brs=vs.filter(x=>x.profil==h.profil).map(x=>[mm(x),mm(x)+" mm"]);
+  return `<div class="pkpos"><div class="pkrow">${bildTag(h.familie,44,44)}<select id="pk-h${i}-familie" data-pkh="${i}" data-f="familie" ${dis} aria-label="Produkt">${opt(fams,h.familie)}</select>${ed?`<button type="button" class="btn s" data-pkhdel="${i}" aria-label="Produkt entfernen">✕</button>`:""}</div>
+  <div class="pkg"><label>m² ${h.modus=="sicht"?"Sichtfläche":"Brettmaß"}<input id="pk-h${i}-menge" data-pkh="${i}" data-f="menge" type="number" inputmode="decimal" min="0" step="any" value="${esc(h.menge)}" ${dis}></label>
+   <label>Breite × Stärke<select id="pk-h${i}-bxs" data-pkh="${i}" data-f="bxs" ${dis}>${opt(brs,h.breite+"×"+h.staerke)}</select></label>
+   <label>Profil<select id="pk-h${i}-profil" data-pkh="${i}" data-f="profil" ${dis}>${opt(profs,h.profil)}</select></label>
+   <label>Länge<select id="pk-h${i}-laenge" data-pkh="${i}" data-f="laenge" ${dis}>${opt(f.laengen.map(l=>[l,pkM(l)]),h.laenge)}</select></label></div>
+  <details class="pkmehr"><summary>Mehr: Seiten, Sichtbreite, Anwendung</summary><div class="pkg">
+   <label>Seiten<select id="pk-h${i}-seite" data-pkh="${i}" data-f="seite" ${dis}>${opt([...new Set(varsFor(f).map(x=>x.seite))].map(s=>[s,s=="3S"?"3S – 3 Seiten gebrannt":"4S – inkl. Rückseite"]),h.seite)}</select></label>
+   <label>m² sind<select id="pk-h${i}-modus" data-pkh="${i}" data-f="modus" ${dis}>${opt([["sicht","Sichtfläche"],["brett","Brettmaß"]],h.modus)}</select></label>
+   <label>Sichtbreite mm<input id="pk-h${i}-sichtbreite" data-pkh="${i}" data-f="sichtbreite" type="number" inputmode="numeric" min="0" value="${esc(h.sichtbreite||"")}" placeholder="≈ Breite − 10" ${dis}></label>
+   <label>Anwendung<input id="pk-h${i}-anwendung" data-pkh="${i}" data-f="anwendung" list="pkanw" value="${esc(h.anwendung||"")}" placeholder="Fassade, Terrasse …" ${dis}></label></div></details>
+  ${mat(h.id)}
+  <div class="pkchips"><span class="note">In Variante</span>${keys.map(key=>`<button type="button" class="chip ${h.var.includes(key)?"on":""}" data-pkhv="${i}" data-key="${key}" ${dis}>${key}</button>`).join("")}${ed?`<button type="button" class="chip" data-pkhnew="${i}">+ neue</button>`:""}${h.var.length?"":'<span class="tag warn">in keiner Variante</span>'}</div></div>`}).join("");
+ const mt=m=>m=="inkl"?"inkl.":m=="opt"?"optional":"–";
+ const extras=PKS.extras.map((e,i)=>`<div class="pkpos"><div class="pkrow"><input id="pk-e${i}-name" data-pke="${i}" data-f="name" list="pkzub" value="${esc(e.name)}" placeholder="z. B. Fassadenschrauben" ${dis} aria-label="Bezeichnung">${ed?`<button type="button" class="btn s" data-pkedel="${i}" aria-label="Entfernen">✕</button>`:""}</div>
+  <div class="pkg pkg3"><label>Menge<input id="pk-e${i}-menge" data-pke="${i}" data-f="menge" type="number" inputmode="decimal" min="0" step="any" value="${esc(e.menge)}" ${dis}></label>
+   <label>Einheit<input id="pk-e${i}-einheit" data-pke="${i}" data-f="einheit" value="${esc(e.einheit)}" ${dis}></label>
+   <label>€ je Einheit<input id="pk-e${i}-preis" data-pke="${i}" data-f="preis" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(e.preis)}" ${dis}></label></div>
+  <div class="pkchips">${keys.map(key=>{const m=(e.var||{})[key];return `<button type="button" class="chip ${m?"on":""} ${m=="opt"?"opt":""}" data-pkev="${i}" data-key="${key}" ${dis}>${key}: ${mt(m)}</button>`}).join("")}<span class="note">= ${e2c((+e.menge||0)*(+e.preis||0))}</span></div></div>`).join("");
+ const gr=PK_GRUPPEN.find(g=>g[0]==PKS.gruppe)||PK_GRUPPEN[0];
+ const vari=!r?`<p class="note">${PKERR?"⚠ "+esc(PKERR):"Rechne …"}</p>`:r.varianten.map(x=>{const va=PKS.varianten.find(y=>y.key==x.key)||{};
+  if(x.leer)return `<div class="pkvar"><div class="pkrow"><span class="pkkey">${x.key}</span><span class="note" style="flex:1">Noch kein Produkt in dieser Variante.</span>${ed?`<button type="button" class="btn s" data-pkvdel="${x.key}">Löschen</button>`:""}</div></div>`;
+  const zl=(l,b,cls)=>`<div class="pkz ${cls||""}"><span>${l}</span><span class="num">${b}</span></div>`;
+  return `<div class="pkvar ${x.unter_grenze||!x.db_ok||x.fehler.length?"alarm":""}"><div class="pkrow"><span class="pkkey">${x.key}</span><input id="pk-v${x.key}-name" class="pkname" data-pkvn="${x.key}" value="${esc(va.name||"")}" placeholder="${esc(x.name)}" ${dis} aria-label="Name der Variante für den Kunden">${ed&&PKS.varianten.length>1?`<button type="button" class="btn s" data-pkvdel="${x.key}" aria-label="Variante löschen">✕</button>`:""}</div>
+   ${x.holz.map(h=>h.fehler?zl(esc(h.produkt),"–"):zl(`${esc(h.produkt)}<br><span class="note">${num(h.brett_m2)} m² · ${h.zuschlag?"inkl. Mindermengenzuschlag · ":""}${e2c(h.preis_m2)}/m²${r.rabatt?` (−${num(r.rabatt)} %)`:""}</span>`,e2c(h.summe))).join("")}
+   ${x.mengenrabatt?zl("Mengenrabatt","−"+e2c(x.mengenrabatt)):""}${x.zuschlag_erlassen?zl(`Mindermengenzuschlag <s>${e2c(x.zuschlag_erlassen)}</s> entfällt`,"–"):""}
+   ${x.inkl.map(e=>zl(`${esc(e.name)} <span class="note">${num(e.menge)} ${esc(e.einheit)}</span>`,e2c(e.summe))).join("")}
+   ${x.sonderrabatt?zl("Sonderrabatt","−"+e2c(x.sonderrabatt)):""}${zl(x.liefer_art=="lieferung"?"Lieferung (Schätzwert)":"Abholung",x.liefer_art=="lieferung"?e2c(x.lieferung):"–")}
+   ${zl("<b>Summe netto</b>","<b>"+e2c(x.summe)+"</b>","pksum")}<p class="note" style="text-align:right;margin:2px 0 0">zzgl. der gesetzlichen Mehrwertsteuer</p>
+   ${x.opt.length?`<div class="pkopt"><b>Optional zuwählbar</b>${x.opt.map(e=>zl(esc(e.name),"+ "+e2c(e.summe))).join("")}</div>`:""}
+   <div class="pkchips">${x.mr_moeglich>0?`<button type="button" class="btn s ${va.mengenrabatt?"p":""}" data-pkvmr="${x.key}" ${dis}>${va.mengenrabatt?"✓ Mengenrabatt gewährt":"Mengenrabatt möglich: "+eur(x.mr_moeglich)}</button>`:""}
+    ${x.hat_zuschlag?`<button type="button" class="btn s ${va.zuschlag_erlassen?"p":""}" data-pkvzu="${x.key}" ${dis}>${va.zuschlag_erlassen?"✓ Mindermengenzuschlag erlassen":"Mindermengenzuschlag erlassen"}</button>`:""}
+    <label class="pksr">Sonderrabatt €<input id="pk-v${x.key}-sr" data-pkvsr="${x.key}" type="number" inputmode="decimal" min="0" step="10" value="${esc(va.sonderrabatt||"")}" placeholder="0" ${dis}></label></div>
+   ${x.fehler.map(t=>`<div class="tag pink pkmsg">⛔ ${esc(t)}</div>`).join("")}${x.hinweise.map(t=>`<div class="tag warn pkmsg">⚠ ${esc(t)}</div>`).join("")}
+   ${!x.db_ok?`<div class="tag pink pkmsg">⛔ Dieser Preis ist nicht möglich${gf?` – Deckungsbeitrag ${e2c(x.db_m2)}/m² unter dem Mindest-DB von 20 €/m² (unantastbar)`:" – bitte Rabatt verringern oder die Geschäftsführung fragen"}.</div>`
+    :x.unter_grenze?`<div class="tag warn pkmsg">Preis unter dem Gruppenpreis (${esc(gr[1])}) → Freigabe der Geschäftsführung nötig.</div>`:""}
+   ${gf&&x.ek!=null?`<p class="note" style="margin:8px 0 0">Nur GF: Faktor ${num(x.faktor)} · EK ${e2c(x.ek)} · DB ${e2c(x.db_summe)} (${e2c(x.db_m2)}/m²)</p>`:""}</div>`}).join("");
+ const acts=[];const sendOk=r&&r.sendbar&&!r.freigabe_noetig;
+ if(v.status=="entwurf"){if(r&&r.freigabe_noetig&&!r.gesperrt)acts.push('<button class="btn p" data-pkfrei>Freigabe anfragen</button>');
+  acts.push(`<button class="btn ${sendOk?"p":""}" data-pkdoc ${sendOk?"":"disabled"}>Kundenansicht &amp; senden</button>`,`<button class="btn" data-pkang ${sendOk?"":"disabled"}>Kunde hat gewählt → Angebot</button>`)}
+ if(v.status=="freigabe")acts.push(istGF()?'<button class="btn p" data-pkok="1">✓ Freigeben</button><button class="btn" data-pkok="0">Ablehnen</button>':'<span class="note">Die Geschäftsführung ist per Aufgabe informiert.</span>');
+ if(["freigegeben","versendet","angebot"].includes(v.status)){acts.push(`<button class="btn ${v.status=="freigegeben"?"p":""}" data-pkdoc>Kundenansicht &amp; senden</button>`);
+  acts.push(v.angebot&&D.auftraege.some(o=>o.id==v.angebot)?`<button class="btn" data-pkoffer="${v.angebot}">Angebot öffnen</button>`:`<button class="btn ${v.status=="versendet"?"p":""}" data-pkang>Kunde hat gewählt → Angebot</button>`)}
+ if(!offen)acts.push('<button class="btn" data-pkver>Neue Version</button>');
+ return head(esc(k.nr),`${esc(kn(k.kunde))}${d?` · <a href="#" data-dedit="${d.id}">${esc(d.titel)}</a>`:""}`,`<span class="tools" style="margin:0"><a class="btn" href="#kalkulation">← Alle</a>${k.versionen.map(x=>`<button class="btn s ${x.nr==PKV?"p":""}" data-pkv="${x.nr}" title="${(PK_STAT[x.status]||[""])[0]}">V${x.nr}</button>`).join("")}</span>`)+
+ `<div class="card"><div class="pkchips" style="margin:0">${pkTag(v)}<span class="note">Version ${v.nr} · ${fdate(v.datum)} · ${esc(v.von||"")}</span>${v.freigabe?`<span class="note">· Freigabe ${esc(v.freigabe.status)}${v.freigabe.durch?" von "+esc(v.freigabe.durch):""}${v.freigabe.grund?" · Grund: "+esc(v.freigabe.grund):""}${v.freigabe.kommentar?" · „"+esc(v.freigabe.kommentar)+"“":""}</span>`:""}${v.versendet?`<span class="note">· versendet ${fdate(v.versendet.am)} (Variante ${esc(v.versendet.varianten.join(", "))})</span>`:""}<span class="note" id="pkst" style="margin-left:auto">${esc(PKST)}</span></div>
+  ${r&&r.varianten.some(x=>!x.leer)?`<div class="pkchips"><span class="note">Varianten:</span>${r.varianten.filter(x=>!x.leer).map(x=>`<button type="button" class="chip" data-pkgo>${x.key} · ${eur(x.summe)}${x.unter_grenze||!x.db_ok||x.fehler.length?" ⚠":""}</button>`).join("")}</div>`:""}
+  <div class="tools" style="margin:12px 0 0">${acts.join("")}</div>
+  ${!ed&&v.status!="freigabe"?'<p class="note" style="margin:10px 0 0">Diese Version bleibt unverändert gespeichert. Für Änderungen (z. B. 400 → 380 m²) „Neue Version“.</p>':""}</div>
+ <div class="grid2"><div>
+  <div class="card"><h2>1 · Produkte</h2>${ed?'<p class="note" style="margin-top:-6px">Jedes neue Produkt wird eine eigene Variante. Mit den Buchstaben legst du fest, in welchen Varianten es vorkommt – z. B. Fassade Lärche + Terrasse Kebony in einer Variante.</p>':""}${holz||'<p class="empty">Noch kein Produkt.</p>'}${ed?'<button type="button" class="btn" data-pkhadd>+ Produkt</button>':""}</div>
+  <div class="card"><h2>2 · Zusatzleistungen</h2><p class="note" style="margin-top:-6px">Je Variante antippen: <b>–</b> nicht dabei → <b>inkl.</b> in der Summe → <b>optional</b> (Kunde kann zuwählen).</p>${extras}${ed?'<button type="button" class="btn" data-pkeadd>+ Zusatzleistung</button>':""}</div>
+  <div class="card"><h2>3 · Konditionen</h2><div class="pkg">
+   <label>Kundengruppe<select id="pk-gruppe" data-pkk="gruppe" ${dis}>${opt(PK_GRUPPEN.map(g=>[g[0],g[1]+" (bis "+num(g[2])+" %)"]),PKS.gruppe)}</select></label>
+   <label>Rabatt %<input id="pk-rabatt" data-pkk="rabatt" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${esc(PKS.rabatt)}" ${dis}></label>
+   <label>Lieferung<select id="pk-lart" data-pkk="lart" ${dis}>${opt([["lieferung","Lieferung"],["abholung","Abholung"]],PKS.lieferung.art)}</select></label>
+   ${PKS.lieferung.art=="lieferung"?`<label>Schätzwert €<input id="pk-lbetrag" data-pkk="lbetrag" type="number" inputmode="decimal" min="0" step="10" value="${esc(PKS.lieferung.betrag||"")}" placeholder="z. B. ${frachtRichtwert(pkStartMenge())}" ${dis}></label>`:""}</div>
+   <p class="note">Bis ${num(gr[2])} % entscheidest du selbst. Mehr geht nur mit Freigabe der Geschäftsführung. Unter dem Mindest-Deckungsbeitrag geht nichts.</p></div>
+ </div><div><div class="card" id="pkvarbox"><h2>4 · Varianten <span class="note" style="font-weight:400">· günstigste zuerst</span></h2>${vari}</div></div></div>
+ <datalist id="pkzub">${PK_ZUB.map(z=>`<option value="${esc(z)}">`).join("")}</datalist><datalist id="pkanw">${ANWENDUNG.map(a=>`<option value="${esc(a)}">`).join("")}</datalist>`};
+
+/* Eingaben */
+document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||view()!="kalk"||!PKS)return;
+ if(t.dataset.pkh!=null&&t.tagName=="INPUT"){const h=PKS.holz[+t.dataset.pkh];h[t.dataset.f]=t.dataset.f=="anwendung"?t.value:+t.value||0;pkChanged(t.dataset.f!="anwendung");return}
+ if(t.dataset.pke!=null){const x=PKS.extras[+t.dataset.pke];x[t.dataset.f]=["menge","preis"].includes(t.dataset.f)?+t.value||0:t.value;pkChanged();return}
+ if(t.dataset.pkvn){PKS.varianten.find(y=>y.key==t.dataset.pkvn).name=t.value;pkChanged(false);return}
+ if(t.dataset.pkk=="rabatt"){PKS.rabatt=+t.value||0;pkChanged();return}
+ if(t.dataset.pkk=="lbetrag"){PKS.lieferung.betrag=+t.value||0;pkChanged();return}});
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset)return;
+ if(t.id=="pkq"){PKQ=t.value;render();return}
+ if(view()!="kalk"||!PKS)return;
+ if(t.dataset.pkh!=null&&t.tagName=="SELECT"){const h=PKS.holz[+t.dataset.pkh],f=t.dataset.f;if(f=="bxs"){const[b,s]=t.value.split("×");h.breite=+b;h.staerke=+s}else h[f]=f=="laenge"?+t.value:t.value;
+  if(f=="familie"){h.profil="";h.breite=0}pkFix(h);pkChanged();render();return}
+ if(t.dataset.pkvsr){PKS.varianten.find(y=>y.key==t.dataset.pkvsr).sonderrabatt=+t.value||0;pkChanged();return}
+ if(t.dataset.pkk=="gruppe"){PKS.gruppe=t.value;PKS.rabatt=(PK_GRUPPEN.find(g=>g[0]==t.value)||[0,0,0])[2];pkChanged();render();return}
+ if(t.dataset.pkk=="lart"){PKS.lieferung.art=t.value;pkChanged();render();return}});
+document.addEventListener("input",e=>{if(e.target.id=="pkq"){PKQ=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById("pkq");if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}}});
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-pkgo]")){const b=document.getElementById("pkvarbox");if(b)b.scrollIntoView({behavior:"smooth"})}});
+document.addEventListener("keydown",e=>{const li=e.target.closest&&e.target.closest("[data-pkopen]");if(li&&e.key=="Enter")pkOpen(+li.dataset.pkopen)});
+
+/* Klicks */
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pknew],[data-pknewdeal],[data-pkopen],[data-pkv],[data-pkhadd],[data-pkhdel],[data-pkhv],[data-pkhnew],[data-pkeadd],[data-pkedel],[data-pkev],[data-pkvdel],[data-pkvmr],[data-pkvzu],[data-pkfrei],[data-pkok],[data-pkdoc],[data-pkang],[data-pkver],[data-pkoffer],[data-pkw],[data-pksent],[data-pkback],[data-k2pk]");if(!t)return;
+ const ds=t.dataset;
+ if(ds.pknew!=null){if(!(await loadKat()))return;pkNeuDlg();return}
+ if(ds.pknewdeal){if(dlg.open)dlg.close();if(!(await loadKat()))return;pkNeu(+ds.pknewdeal);return}
+ if(ds.pkopen){if(dlg.open)dlg.close();await loadKat();pkOpen(+ds.pkopen);return}
+ if(ds.k2pk!=null){const h={id:"h1",familie:kIn.familie,seite:kIn.seite,profil:kIn.profil,breite:kIn.breite,staerke:kIn.staerke,laenge:kIn.laenge,modus:kIn.modus,menge:+kIn.menge||0,sichtbreite:+kIn.sichtbreite||0,anwendung:"",var:["A"]};
+  pkNeuDlg({holz:[h],extras:[],varianten:[{key:"A"}],gruppe:kIn.gruppe,rabatt:(PK_GRUPPEN.find(g=>g[0]==kIn.gruppe)||[0,0,0])[2]});return}
+ if(ds.pkback!=null){location.hash="kalk";render();return}
+ if(ds.pkoffer){const o=D.auftraege.find(x=>x.id==+ds.pkoffer);if(o)openOffer(o);return}
+ if(ds.pkw){const k=ds.pkw;PKDOC.wahl=PKDOC.wahl.includes(k)?PKDOC.wahl.filter(x=>x!=k):[...PKDOC.wahl,k];render();return}
+ if(ds.pksent!=null){try{await api("pk_versendet",{id:PK,v:PKV,varianten:PKDOC.wahl});await pkReload();toast("Als versendet markiert · Nachfassen in 7 Tagen");location.hash="kalk";render()}catch(err){if(err.message!="login")toast("⚠ "+err.message)}return}
+ if(!PKS)return;
+ if(ds.pkv){if(!(await pkSave()))return;pkOpen(PK,+ds.pkv);return}
+ const ed=pkEdit();
+ if(ed&&ds.pkhadd!=null){const last=PKS.holz[PKS.holz.length-1],used=PKS.holz.map(h=>h.familie);const f=KAT.familien.find(x=>x.aktiv&&varsFor(x).length&&!used.includes(x.code))||KAT.familien.find(x=>varsFor(x).length);
+  const key=!PKS.holz.length?PKS.varianten[0].key:pkNeueVariante();if(!key)return;
+  const h={id:"h"+Date.now().toString(36),familie:f.code,seite:last?last.seite:"3S",profil:last?last.profil:"",breite:last?last.breite:0,staerke:last?last.staerke:21,laenge:4000,modus:last?last.modus:"sicht",menge:last?last.menge:pkStartMenge(),sichtbreite:0,anwendung:last?last.anwendung:"",var:[key]};
+  pkFix(h);PKS.holz.push(h);pkChanged();render();return}
+ if(ed&&ds.pkhdel){PKS.holz.splice(+ds.pkhdel,1);pkChanged();render();return}
+ if(ed&&ds.pkhv){const h=PKS.holz[+ds.pkhv];h.var=h.var.includes(ds.key)?h.var.filter(x=>x!=ds.key):[...h.var,ds.key];pkChanged();render();return}
+ if(ed&&ds.pkhnew){const key=pkNeueVariante();if(!key)return;PKS.holz[+ds.pkhnew].var.push(key);pkChanged();render();return}
+ if(ed&&ds.pkeadd!=null){const v={};PKS.varianten.forEach(x=>v[x.key]="inkl");PKS.extras.push({id:"e"+Date.now().toString(36),name:"",einheit:"Stk",menge:0,preis:0,var:v});render();const n=document.getElementById("pk-e"+(PKS.extras.length-1)+"-name");if(n)n.focus();return}
+ if(ed&&ds.pkedel){PKS.extras.splice(+ds.pkedel,1);pkChanged();render();return}
+ if(ed&&ds.pkev){const x=PKS.extras[+ds.pkev];x.var=x.var&&!Array.isArray(x.var)?x.var:{};const m=x.var[ds.key];if(!m)x.var[ds.key]="inkl";else if(m=="inkl")x.var[ds.key]="opt";else delete x.var[ds.key];pkChanged();render();return}
+ if(ed&&ds.pkvdel){if(PKS.varianten.length<2){toast("Eine Variante muss bleiben");return}const k=ds.pkvdel;PKS.varianten=PKS.varianten.filter(y=>y.key!=k);PKS.holz.forEach(h=>h.var=h.var.filter(y=>y!=k));PKS.extras.forEach(x=>{if(x.var)delete x.var[k]});pkChanged();render();return}
+ if(ed&&ds.pkvmr){const x=PKS.varianten.find(y=>y.key==ds.pkvmr);x.mengenrabatt=!x.mengenrabatt;pkChanged();return}
+ if(ed&&ds.pkvzu){const x=PKS.varianten.find(y=>y.key==ds.pkvzu);x.zuschlag_erlassen=!x.zuschlag_erlassen;pkChanged();return}
+ if(ds.pkver!=null){try{const r=await api("pk_version",{id:PK});await reload();scope();toast("Version "+r.nr+" angelegt");pkOpen(PK,r.nr)}catch(err){if(err.message!="login")toast("⚠ "+err.message)}return}
+ if(ds.pkfrei!=null){if(!(await pkSave()))return;openDlg(`<h2>Freigabe anfragen</h2><p class="note" style="margin-top:-8px">Der Preis liegt unter dem Gruppenpreis. Die Geschäftsführung bekommt eine Aufgabe und eine E-Mail.</p><div class="f"><label class="w">Begründung (optional)<textarea name="grund" rows="3" placeholder="z. B. Mitbewerber bietet 82 €/m², Referenzobjekt"></textarea></label></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Anfragen</button></div>`,async f=>{try{await api("pk_freigabe",{id:PK,v:PKV,grund:val(f,"grund")});await pkReload();render();toast("Freigabe angefragt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});return}
+ if(ds.pkok!=null){const ok=ds.pkok=="1";openDlg(`<h2>${ok?"Freigeben":"Ablehnen"}</h2><div class="f"><label class="w">Kommentar (optional)<textarea name="k" rows="3"></textarea></label></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">${ok?"Freigeben":"Ablehnen"}</button></div>`,async f=>{try{await api("pk_entscheid",{id:PK,v:PKV,ok,kommentar:val(f,"k")});await pkReload();render();toast(ok?"Freigegeben":"Abgelehnt – zurück an den Verkauf")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});return}
+ if(ds.pkdoc!=null){if(!(await pkSave()))return;const v=pkVer();PKDOC={wahl:v.versendet?v.versendet.varianten.slice():(PKR?PKR.varianten.filter(x=>!x.leer).map(x=>x.key):[])};location.hash="kdoc";render();return}
+ if(ds.pkang!=null){if(!(await pkSave()))return;if(!PKR){toast("Rechne noch …");return}const vs=PKR.varianten.filter(x=>!x.leer);
+  openDlg(`<h2>Kunde hat gewählt → Angebot</h2><p class="note" style="margin-top:-8px">Welche Variante? Optionen, die der Kunde dazu möchte, anhaken.</p>${vs.map((x,i)=>`<div class="pkpos"><label class="pkradio"><input type="radio" name="va" value="${x.key}" ${i?"":"checked"}><b>${x.key} · ${esc(x.name)}</b><span class="num" style="margin-left:auto">${e2c(x.summe)}</span></label>
+   ${x.opt.map(o=>`<label class="pkradio" style="margin-left:30px"><input type="checkbox" name="o_${x.key}" value="${esc(o.id)}">${esc(o.name)}<span class="num" style="margin-left:auto">+ ${e2c(o.summe)}</span></label>`).join("")}</div>`).join("")}
+   <p class="note">Das Angebot übernimmt genau diese Preise und landet als Entwurf unter „Angebote &amp; Aufträge“.</p>
+   <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Angebot erstellen</button></div>`,async f=>{const key=f.elements.va.value;const opts=[...f.querySelectorAll(`[name="o_${key}"]`)].filter(c=>c.checked).map(c=>c.value);
+   try{const r=await api("pk_angebot",{id:PK,v:PKV,variante:key,optionen:opts});await pkReload();toast(r.nr+" erstellt");const o=D.auftraege.find(x=>x.id==r.id);if(o)openOffer(o)}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});return}});
+
+/* ---------- Kundenansicht (druckbar / PDF) ---------- */
+R.kdoc=function(){const k=pkFind(PK),v=pkVer(),r=PKR;if(!k||!v||!PKDOC)return head("Kalkulation","Keine Kalkulation geöffnet")+'<a class="btn" href="#kalkulation">← Alle Kalkulationen</a>';
+ if(!r)return head(esc(k.nr),"Rechne …");
+ const kd=kunde(k.kunde)||{},rel=D.kf.find(x=>x.kunde==k.kunde&&x.firma==(k.firma||FIRMA))||{},g=firmaObj()||{},pj=k.projekt&&projekt(k.projekt);
+ const alle=r.varianten.filter(x=>!x.leer),sel=alle.filter(x=>PKDOC.wahl.includes(x.key));
+ const darf=v.status!="freigabe"&&r.sendbar&&!(v.status=="entwurf"&&r.freigabe_noetig);
+ const row=(t,m,p,s)=>`<tr><td>${t}</td><td class="r">${m}</td><td class="r">${p}</td><td class="r">${s}</td></tr>`;
+ const block=(x,i)=>`<h3>${sel.length>1?`Variante ${i+1}: `:""}${esc(x.name)}</h3><table class="pt"><thead><tr><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead><tbody>
+  ${x.holz.map(h=>row(`${bildUrl(h.familie)?`<img src="${bildUrl(h.familie)}" alt="" style="float:left;width:56px;height:56px;object-fit:cover;border-radius:4px;margin:2px 10px 4px 0">`:""}<b>${esc(h.produkt)}</b><div class="sm">${h.anwendung?esc(h.anwendung)+" · ":""}${esc(h.profil_de||h.profil)} · ca. ${h.breite}×${h.staerke} mm${h.laenge?" · Länge "+pkM(h.laenge):""}${h.sicht_m2?" · entspricht ca. "+num(h.sicht_m2)+" m² Sichtfläche":""}</div>`,num(h.brett_m2)+" m²",e2c(h.preis_m2),e2c(h.summe))).join("")}
+  ${x.mengenrabatt?row("Mengenrabatt","","","−"+e2c(x.mengenrabatt)):""}${x.zuschlag_erlassen?row(`Mindermengenzuschlag <s>${e2c(x.zuschlag_erlassen)}</s> – entfällt für Sie`,"","","–"):""}
+  ${x.inkl.map(e=>row(esc(e.name),num(e.menge)+" "+esc(e.einheit),e2c(e.preis),e2c(e.summe))).join("")}
+  ${x.sonderrabatt?row("Sonderrabatt","","","−"+e2c(x.sonderrabatt)):""}${row(x.liefer_art=="lieferung"?"Lieferung (Schätzwert)":"Abholung ab Lager","","",x.liefer_art=="lieferung"?e2c(x.lieferung):"–")}</tbody></table>
+  <div class="tot">Summe netto <b>${e2c(x.summe)}</b><div class="sm">zuzüglich der gesetzlichen Mehrwertsteuer</div></div>
+  ${x.opt.length?`<p class="sm"><b>Optional zuwählbar:</b> ${x.opt.map(e=>esc(e.name)+" ("+num(e.menge)+" "+esc(e.einheit)+") + "+e2c(e.summe)).join(" · ")}</p>`:""}`;
+ return `<div class="noprint"><div class="tools"><button class="btn" data-pkback>← Zurück zur Kalkulation</button><button class="btn" onclick="window.print()">Drucken / als PDF speichern</button>${darf?`<button class="btn p" data-pksent ${sel.length?"":"disabled"}>Als versendet markieren</button>`:""}</div>
+  <div class="card"><b>Varianten im Dokument</b><div class="pkchips">${alle.map(x=>`<button type="button" class="chip ${PKDOC.wahl.includes(x.key)?"on":""}" data-pkw="${x.key}">${x.key} · ${esc(x.name)} · ${eur(x.summe)}</button>`).join("")}</div>
+  <p class="note" style="margin:8px 0 0">Nur eine Variante wählen, wenn der Kunde nur diese sehen soll. PDF speichern und per E-Mail schicken – dann „Als versendet markieren“: das Nachfassen in 7 Tagen wird angelegt.</p></div></div>
+ <div class="doc"><div class="dh"><div><div class="dlogo">${esc(g.name||"")}</div><div class="sm">${esc(g.adresse||"")}${g.uid?" · UID "+esc(g.uid):""}</div></div><div class="sm r">Kalkulation <b>${esc(k.nr)}/V${v.nr}</b><br>Datum ${fdate(v.datum)}<br>Ihr Ansprechpartner: ${esc(v.von||"")}</div></div>
+ <div class="addr">${esc(rel.rechnung||[kd.firma,kd.kontakt,kd.adresse,[kd.plz,kd.ort].filter(Boolean).join(" ")].filter(Boolean).join("\n")).replace(/\n/g,"<br>")}</div>
+ <h1>Kalkulation ${esc(k.nr)}</h1>${pj?`<p>Bauvorhaben: <b>${esc(pj.name)}</b>${pj.ort?", "+esc([pj.plz,pj.ort].filter(Boolean).join(" ")):""}</p>`:""}
+ <p>Vielen Dank für Ihre Anfrage. Gerne übermitteln wir Ihnen unsere unverbindliche Preisindikation${sel.length>1?` in ${sel.length} Varianten – Sie wählen die passende aus`:""}.</p>
+ ${sel.map(block).join("")||'<p class="note">Keine Variante gewählt.</p>'}
+ <p class="sm" style="margin-top:24px">Alle Preise in Euro netto, zuzüglich der gesetzlichen Mehrwertsteuer. Lieferkosten sind ein Schätzwert. Mengen in m² Brettmaß, Maße ca.-Angaben.
+ Diese Kalkulation ist eine unverbindliche Preisindikation und kein Angebot – sobald Sie sich entschieden haben, erstellen wir Ihnen gerne das verbindliche Angebot. Bitte geben Sie bei Rückfragen die Nummer <b>${esc(k.nr)}</b> an.</p></div>`};
+
+/* ---------- Mengenrechner (ohne Preise, für alle) ---------- */
+let MG={breite:140,sichtbreite:130,laenge:4,flaeche:100,art:"sicht",verschnitt:5,schrauben:0,uk:0};
+const mgRechnen=m=>{const b=(+m.breite||0)/1000,sb=(+m.sichtbreite||0)/1000,l=+m.laenge||0,a=+m.flaeche||0,v=Math.max(0,+m.verschnitt||0)/100;
+ if(!b||!a)return null;const sicht=m.art=="sicht";if(sicht&&!sb)return {fehler:"Bitte die Sichtbreite angeben (Deckbreite des Bretts)."};
+ const brettBedarf=(sicht?a*b/sb:a)*(1+v);const lfmBed=brettBedarf/b;const bretter=l?Math.ceil(lfmBed/l-1e-9):null;const lfm=l?bretter*l:lfmBed;
+ const sichtM2=sb?lfm*sb:null;const ansicht=sicht?a:(sichtM2||a);
+ return {bretter,lfm,brett:lfm*b,sicht:sichtM2,schrauben:+m.schrauben?Math.ceil(ansicht*(+m.schrauben)):null,uk:+m.uk?ansicht*(+m.uk):null}};
+R.mengen=function(){const r=mgRechnen(MG);const big=(v,l)=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+ const inp=(k,l,extra)=>`<label>${l}<input id="mg-${k}" data-mg="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(MG[k])}" ${extra||""}></label>`;
+ return head("Mengenrechner","Wie viel Material? Bretter, Laufmeter, Brettmaß – ohne Preise, für alle im Team")+`<div class="grid2"><div class="card"><h2>Eingabe</h2><div class="pkg">
+  ${inp("flaeche","Fläche m²")}<label>Fläche ist<select id="mg-art" data-mg="art"><option value="sicht" ${MG.art=="sicht"?"selected":""}>Sichtfläche (Wand)</option><option value="brett" ${MG.art=="brett"?"selected":""}>Brettmaß</option></select></label>
+  ${inp("breite","Brettbreite mm")}${inp("sichtbreite","Sichtbreite mm")}${inp("laenge","Brettlänge m","step=\"0.1\"")}${inp("verschnitt","Verschnitt %")}
+  ${inp("schrauben","Schrauben je m² (optional)")}${inp("uk","Unterkonstruktion lfm je m² (optional)")}</div>
+  <p class="note">Sichtbreite = was vom Brett nach der Montage sichtbar ist (bei Nut und Feder kleiner als die Brettbreite). Verschnitt kommt auf den Bedarf drauf.</p></div>
+ <div>${!r?'<div class="card"><p class="note">Bitte Fläche und Brettbreite eingeben.</p></div>':r.fehler?`<div class="card"><p>${esc(r.fehler)}</p></div>`:`<div class="kpis pkkpi">${r.bretter!=null?big(r.bretter,"Bretter à "+num(MG.laenge)+" m"):""}${big(num(Math.round(r.lfm*10)/10),"Laufmeter")}${big(num(Math.round(r.brett*10)/10),"m² Brettmaß")}${r.sicht?big(num(Math.round(r.sicht*10)/10),"m² Sichtfläche"):""}${r.schrauben?big(num(r.schrauben),"Schrauben"):""}${r.uk?big(num(Math.round(r.uk)),"lfm Unterkonstruktion"):""}</div>
+  <p class="note">inkl. ${num(MG.verschnitt)} % Verschnitt${r.bretter!=null?", auf ganze Bretter aufgerundet":""}. Für einen Preis: <a href="#kalkulator">Schnellkalkulation</a>.</p>`}</div></div>`};
+document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||!t.dataset.mg)return;MG[t.dataset.mg]=t.value;render()});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.mg=="art"){MG.art=t.value;render()}});
+
+/* Kalkulationen in der Anfrage (Dialog „Verkaufschance“) */
+function pkDealHtml(d){if(!SERVER)return "";const ks=(D.kalks||[]).filter(k=>k.deal==d.id);
+ return `<div class="w pkdeal"><b>🧮 Kalkulationen</b> ${ks.map(k=>`<button type="button" class="btn s" data-pkopen="${k.id}">${esc(k.nr)} · V${pkLast(k).nr} · ${(PK_STAT[pkLast(k).status]||[""])[0]}</button>`).join(" ")}<button type="button" class="btn s p" data-pknewdeal="${d.id}">+ Neue Kalkulation</button></div>`}
 
 /* ===== Angebote (QUO-01..03, PRICE-07, ORD-03, LOG-06/07) ===== */
 let OFFER=null,oTimer=null,oState="",MAPPE=null;
@@ -1229,7 +1472,7 @@ R.angebot=function(){const o=OFFER;if(!o)return head("Angebot","Kein Angebot ge�
  ${oExpired(o)?`<div class="card" style="border-left:6px solid var(--pink)"><b>Abgelaufen am ${fdate(o.gueltig_bis)}.</b> Annahme gesperrt – Angebot prüfen und neue Gültigkeit setzen (QUO-03).</div>`:""}
  <div class="card"><div class="f" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
   <div class="w" id="okp">${kpHtml({name:"okunde",val:o.kunde,label:"Kunde"})}</div><label class="w">Bauvorhaben<select data-o="projekt" ${dis}>${projOpts(o.projekt)}</select></label>
-  <label>Kundengruppe<select data-o="gruppe" ${dis}>${opts([["Privat","Privat (0 %)"],["Handwerker / Zimmerer","Handwerker / Zimmerer (7,5 %)"],["Großhandel","Großhandel (15 %)"]],o.gruppe||"Privat")}</select></label>
+  <label>Kundengruppe<select data-o="gruppe" ${dis}>${opts([["Privat","Privat (0 %)"],["Handwerker / Zimmerer","Handwerker / Zimmerer (7,5 %)"],["Großhandel","Großhandel / Händler (12,5 %)"]],o.gruppe||"Privat")}</select></label>
   <label>Fachberater<select data-o="betreuer" ${dis}>${teamOpts(o.betreuer)}</select></label>
   <label>Datum<input type="date" data-o="datum" value="${esc(o.datum)}" ${dis}></label><label>Gültig bis<input type="date" data-o="gueltig_bis" value="${esc(o.gueltig_bis)}" ${o.status=="Versendet"||ed?"":"disabled"}></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink);align-self:end"><input type="checkbox" data-o="skonto" ${o.skonto?"checked":""} ${dis} style="width:22px;min-height:22px"> 100 % Vorauszahlung, 2 % Skonto</label>
@@ -1265,6 +1508,8 @@ async function posDialog(i,typ){const o=OFFER;const p=i!=null?o.pos[i]:{typ,art:
    <p class="note">Der Preis wird beim Speichern vom Server berechnet – Staffel über alle Hauptpositionen dieses Angebots.</p>
    <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Übernehmen</button></div>`};
   const onOk=f=>{const[b,s]=f.elements.bxs.value.split("×");const params={familie:f.elements.familie.value,seite:f.elements.seite.value,profil:f.elements.profil.value,breite:+b,staerke:+s,laenge:+f.elements.laenge.value,modus:f.elements.modus.value,menge:+f.elements.menge.value||0,sichtbreite:f.elements.sichtbreite.value};
+   /* vereinbarter Preis aus der Projektkalkulation bleibt, solange Produkt und Maße gleich sind (nur die Menge ändert sich) */
+   if(p&&p.params&&p.params.fix&&["familie","seite","profil","breite","staerke"].every(k=>String(p.params[k])==String(params[k])))params.fix=p.params.fix;
    const np={typ:"holz",art:f.elements.art.value,ref:null,params,t2:val(f,"t2"),t:"wird berechnet …",m:params.menge,p:0,einheit:"m²"};
    if(np.art=="alternative"){const first=o.pos.findIndex((x,j)=>j!==i&&(x.art||"haupt")=="haupt");np.ref=first>=0?first:null}
    if(i!=null)o.pos[i]={...p,...np};else o.pos.push(np);saveOffer()};
@@ -2045,6 +2290,7 @@ ${d&&aktionGesperrt(d)?`<div class="w" data-need><div class="note" style="margin
  <label data-lost>Weitere Angaben <span class="note">(Pflicht bei „Sonstiger Grund“)</span><input name="verlust_notiz" value="${esc(x.verlust_notiz)}" placeholder="z. B. welcher Mitbewerber, welche Fassade"></label>
  ${srcHtml(x)}</div>
  ${d?verlaufHtml(d)+aendHtml("deals",d.id):""}
+ ${d?pkDealHtml(d):""}
  <p class="note" id="stagehint"></p>
  <div class="act">${delBtn(d)}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
   if(del){destroy("deals",d.id,"Chance gelöscht");return}

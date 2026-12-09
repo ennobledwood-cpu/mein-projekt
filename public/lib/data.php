@@ -1346,12 +1346,30 @@ function build_positions(mixed $pos, array $row): array
         $art = in_array($p['art'] ?? '', ['haupt', 'alternative', 'optional'], true) ? $p['art'] : 'haupt';
         $ref = isset($p['ref']) && is_numeric($p['ref']) ? (int)$p['ref'] : null;
         if ($typ === 'holz') {
-            $params = array_intersect_key((array)($p['params'] ?? []), array_flip(['familie', 'seite', 'profil', 'breite', 'staerke', 'laenge', 'modus', 'menge', 'sichtbreite']));
+            $params = array_intersect_key((array)($p['params'] ?? []), array_flip(['familie', 'seite', 'profil', 'breite', 'staerke', 'laenge', 'modus', 'menge', 'sichtbreite', 'fix']));
+            // fix = vereinbarter Preis €/m² aus der Projektkalkulation (KALK-07). Menge, Material und EK rechnet der Server weiter selbst.
+            $fix = isset($params['fix']) && is_numeric($params['fix']) && (float)$params['fix'] > 0 ? round((float)$params['fix'], 2) : null;
+            if ($fix === null) {
+                unset($params['fix']);
+            }
             $r = $calc($params, $gesamt);
+            if ($fix !== null && isset($r['ek_m2'])) {
+                $skonto = !empty($row['skonto']) ? 0.02 : 0.0;
+                $dbFix = round($fix * (1 - $skonto) - (float)$r['ek_m2'], 2);
+                $r['sperre'] = array_values(array_filter($r['sperre'] ?? [], fn($x) => !str_contains($x, 'Mindest-DB')));
+                if ($dbFix < MINDEST_DB) {
+                    $r['sperre'][] = 'Deckungsbeitrag unter dem Mindest-DB von 20,00 €/m² – gesperrt, auch für die GF (PRICE-02).';
+                }
+                $r['vk_m2'] = $fix;
+                $r['db_netto_m2'] = $dbFix;
+            }
             $txt = isset($r['produkt']) ? sprintf('%s %s %s %d×%d mm%s', $r['produkt'], $r['seite'], $r['profil'], $r['breite'], $r['staerke'],
                 $r['laenge'] ? ', Länge ' . number_format($r['laenge'] / 1000, 1, ',', '') . ' m' : '') : 'Holzposition';
             $zusatz = trim((string)($p['t2'] ?? ''));
             $info = array_intersect_key($r, array_flip(['bretter', 'lfm', 'sicht_m2', 'profil_de', 'profil_en', 'gesamt_m2', 'laenge', 'faktor', 'warnung']));
+            if ($fix !== null) {
+                $info['fixpreis'] = true;
+            }
             if ($r['sperre']) {
                 $sperren[] = 'Pos. ' . ($i + 1) . ': ' . $r['sperre'][0];
             }

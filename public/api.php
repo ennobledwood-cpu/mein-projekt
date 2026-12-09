@@ -6,6 +6,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/kalkulation.php';
 require __DIR__ . '/lib/shop.php';
+require __DIR__ . '/lib/projektkalkulation.php';
 
 boot();
 
@@ -27,6 +28,7 @@ if ((int)$user['must_change'] === 1) {
 
 ensure_kalk_schema();
 ensure_schema();
+ensure_pk_schema();
 daily_backup();
 
 $a = (string)($_GET['a'] ?? '');
@@ -36,7 +38,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         eingang_pruefen();
-        out(load_all($gf, $uid));
+        out(load_all($gf, $uid) + ['kalks' => pk_liste()]);
     }
     if ($a === 'katalog') {
         out(katalog($gf));
@@ -115,6 +117,26 @@ try {
             }
             save_settings((string)file_get_contents('php://input'), $uid);
             out(['ok' => true]);
+        case 'pk_calc':
+            $in = json_decode((string)file_get_contents('php://input'), true);
+            out(pk_rechnen(is_array($in) ? $in : [], $gf));
+        case 'pk_neu':
+        case 'pk_save':
+        case 'pk_version':
+        case 'pk_freigabe':
+        case 'pk_entscheid':
+        case 'pk_versendet':
+        case 'pk_angebot':
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(match ($a) {
+                'pk_neu' => pk_neu($in, $uid),
+                'pk_save' => pk_speichern($in, $uid),
+                'pk_version' => pk_neue_version((int)($in['id'] ?? 0), $uid),
+                'pk_freigabe' => pk_freigabe_anfragen($in, $uid),
+                'pk_entscheid' => pk_entscheiden($in, $uid),
+                'pk_versendet' => pk_versendet($in, $uid),
+                'pk_angebot' => pk_angebot($in, $uid),
+            });
         case 'calc':
             $in = json_decode((string)file_get_contents('php://input'), true);
             out(kalkulieren(is_array($in) ? $in : [], $gf));
