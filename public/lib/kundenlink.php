@@ -41,9 +41,13 @@ function klink_liste(): array
 function klink_neu(array $in, int $uid): array
 {
     $k = pk_holen((int)($in['id'] ?? 0));
-    pk_versendet($in, $uid); // prüft Freigabe/Preise, legt Nachfassen an
     $v = pk_version((int)$k['id'], (int)($in['v'] ?? 0));
-    $keys = (json_decode((string)$v['versendet'], true) ?: [])['varianten'] ?? [];
+    $r = pk_sendbar($v); // prüft Freigabe und Preise – „versendet“ markiert der Mitarbeiter selbst
+    $wahl = array_map('strval', (array)($in['varianten'] ?? []));
+    $keys = array_values(array_filter(array_column(array_filter($r['varianten'], fn($x) => !$x['leer']), 'key'), fn($x) => in_array($x, $wahl, true)));
+    if (!$keys) {
+        throw new InputError('Mindestens eine Variante auswählen.');
+    }
     $pdo = db();
     $bis = date('Y-m-d', strtotime('+' . KLINK_TAGE . ' days'));
     $st = $pdo->prepare("SELECT * FROM kundenlinks WHERE kalk_id = ? AND gesperrt = 0 AND gueltig_bis >= date('now') ORDER BY id DESC LIMIT 1");
