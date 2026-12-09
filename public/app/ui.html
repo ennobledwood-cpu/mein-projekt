@@ -2447,7 +2447,7 @@ deal(d){const x=d||{stage:"Neue Anfrage",wahrsch:10,next_date:addDays(today(),2)
  <label class="w">Produkt / Holz<input name="produkt" list="prodlist" value="${esc(x.produkt)}"><datalist id="prodlist">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
  <label>Fläche (m² Brettmaß)<input name="m2" type="number" min="0" step="any" value="${esc(x.m2)}"></label><label>Wert netto (€)<input name="wert" type="number" min="0" step="any" value="${esc(x.wert)}"></label>
  <label>Stufe<select name="stage">${STAGES.map(s=>`<option ${s==x.stage?"selected":""}>${s}</option>`).join("")}</select></label><label>Wahrscheinlichkeit %<input name="wahrsch" type="number" min="0" max="100" value="${esc(prob(x))}"></label>
-${d?schrittePanel(d):`
+${d?angPitchBtn(d)+schrittePanel(d):`
  <label class="w" data-need>Nächste Aktion<input name="next_action" value="${esc(x.next_action)}" placeholder="z. B. Muster nachfassen, Beratungstermin"></label>
  <label data-need><span data-dlabel>Datum</span><input name="next_date" type="date" value="${esc(x.next_date)}"></label>`}<label>Projektleiter<select name="betreuer" ${d&&!darfPL(d)?'disabled title="Nur Projektleiter oder Geschäftsführung"':""}>${teamOpts(x.betreuer)}</select></label>
  <label data-lost>Verlustgrund<select name="verlust"><option value="">– bitte wählen –</option>${VERLUST.map(v=>`<option ${v==x.verlust?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -2622,7 +2622,8 @@ function vollWire(f,k,r){const box=f.querySelector("[data-vollst]");if(!box)retu
  f.addEventListener("input",upd);f.addEventListener("change",e=>{if(e.target.name!="vollst_ok")upd()});upd()}
 function kontaktWire(f){const cb=f.elements.ist_firma;const tg=()=>{const fi=cb.checked;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none";firmaAnsicht(f,fi)};apWire(f);
  cb.addEventListener("change",()=>{tg();sync()});const sync=personWire(f,()=>cb.checked);tg();telWire(f,"tel","land");plzWire(f,"plz","ort","land")}
-const kontaktLesen=f=>({...personLesen(f),...firmaExtra(f),mobil:f.elements.mobil&&f.elements.mobil.value.trim()?telVal(f,"mobil"):"",firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked,interessen:f.elements.interessen?val(f,"interessen"):"",
+const firmTel=(f,istF)=>istF?(f.elements.apoffice&&f.elements.apoffice.value.trim()?telVal(f,"apoffice"):f.elements.mobil&&f.elements.mobil.value.trim()?telVal(f,"mobil"):""):"";
+const kontaktLesen=f=>({...personLesen(f),...firmaExtra(f),mobil:f.elements.mobil&&f.elements.mobil.value.trim()?telVal(f,"mobil"):"",firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel")||firmTel(f,f.elements.ist_firma.checked),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked,interessen:f.elements.interessen?val(f,"interessen"):"",
  ...(f.elements.kquelle?{quelle:f.elements.kquelle.value,zusatz:[...f.querySelectorAll("[name=kzusatz]:checked")].map(x=>x.value).join(","),vollst_ok:!!(f.elements.vollst_ok&&f.elements.vollst_ok.checked)}:{})});
 /* Lieferadresse für Muster aus dem Pitch */
 const adrFehlt=f=>[["kadresse","Straße"],["kplz","PLZ"],["kort","Ort"]].filter(([n])=>!val(f,n)).map(([,l])=>l);
@@ -2724,6 +2725,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <input type="hidden" name="anwendung"><div class="w"><div class="tools" style="margin:0" data-anw>${ANWENDUNG.map(a=>`<button type="button" class="btn ${a=="Sonstiges"?"s":""}" data-a="${a}">${{Fassade:"🏠 ",Terrasse:"🪵 ",Dach:"🏚️ ",Innenbereich:"🛋️ ",Sonstiges:""}[a]||""}${a}</button>`).join("")}</div></div>
  <div class="w" data-welt></div><div class="w" data-prods></div>
  <label class="w">Produkte <span class="note">(mehrere möglich – antippen oder frei eingeben, mit Komma getrennt)</span><input name="produkt" autocomplete="off" placeholder="wird durch Auswahl gesetzt"></label>
+ ${bpHtml()}
  <div class="w" data-mbox><input type="hidden" name="mlist"><button type="button" class="btn s" data-mopen>📦 An Musterversand übergeben …</button><div data-mpanel></div></div>
  <label data-nurprojekt>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label data-nurprojekt>Lieferwunsch <span class="note">(geplante Umsetzung)</span>${kwFeld("lieferwunsch","")}</label><label data-nurprojekt>Entscheidung erwartet${kwFeld("entscheidung","")}</label></div>
  <div class="f" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
@@ -2736,7 +2738,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Pitch speichern</button></div>`,async f=>{
   const g=n=>val(f,n);const kid=+f.elements.kid.value||0,pid=+f.elements.pid.value||0;
   try{
-   const istF=!!f.elements.ist_firma.value,tel=telVal(f,"tel");
+   const istF=!!f.elements.ist_firma.value,tel=telVal(f,"tel")||firmTel(f,istF);
    const mlist=(f.elements.mlist.value||"").split("|").filter(Boolean);
    if(mlist.length){const fehlt=adrFehlt(f);if(fehlt.length){toast("⚠ Für den Musterversand fehlt noch: "+fehlt.join(", "));return false}}
    const pers=personLesen(f);const kd={...pers,...firmaExtra(f),mobil:f.elements.mobil.value.trim()?telVal(f,"mobil"):"",firma:istF?g("firma"):personName(pers),kontakt:istF?personName(pers):"",rolle:f.elements.rolle.value,tel,mail:g("mail"),adresse:g("kadresse"),plz:g("kplz"),ort:g("kort"),land:f.elements.kland.value,sprache:f.elements.ksprache.value,ist_firma:istF};
@@ -2767,8 +2769,8 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    const nm=x=>x?(x==id?kd.firma:kn(x)):"";
    let proj=pid;const hasP=g("pname")||g("padresse")||g("pplz");
    if(proj){const P=projekt(proj);const ch={};if(bh&&!P.bauherr_id){ch.bauherr_id=bh;if(!P.bauherr)ch.bauherr=nm(bh)}if(ar&&!P.architekt_id){ch.architekt_id=ar;if(!P.architekt)ch.architekt=nm(ar)}
-    if(hw&&!P.handwerker_id){ch.handwerker_id=hw;ch.kein_handwerker=false}else if(keinHw&&!P.handwerker_id)ch.kein_handwerker=true;if(Object.keys(ch).length)await saveRec("projekte",{...P,...ch})}
-   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:f.elements.pland.value,bauherr:nm(bh)||merkN.bh,architekt:nm(ar)||merkN.ar,bauherr_id:bh,architekt_id:ar,handwerker_id:hw,kein_handwerker:keinHw&&!merkN.hw,phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:""});
+    if(g("breiten")&&!P.masse)ch.masse=g("breiten");if(g("profil")&&!P.profil)ch.profil=g("profil");if(hw&&!P.handwerker_id){ch.handwerker_id=hw;ch.kein_handwerker=false}else if(keinHw&&!P.handwerker_id)ch.kein_handwerker=true;if(Object.keys(ch).length)await saveRec("projekte",{...P,...ch})}
+   if(!proj&&hasP)proj=await saveRec("projekte",{firma:FIRMA,name:g("pname")||((g("port")||g("pplz"))+" – "+g("firma")),adresse:g("padresse"),plz:g("pplz"),ort:g("port"),land:f.elements.pland.value,bauherr:nm(bh)||merkN.bh,architekt:nm(ar)||merkN.ar,bauherr_id:bh,architekt_id:ar,handwerker_id:hw,kein_handwerker:keinHw&&!merkN.hw,phase:"",anwendung:f.elements.anwendung.value,flaeche:+f.elements.m2.value||0,entscheidung:f.elements.entscheidung.value,lieferwunsch:f.elements.lieferwunsch.value,fachberater:f.elements.betreuer.value,notiz:"",masse:g("breiten"),profil:g("profil"),produkt:g("produkt")});
    for(const[r,n]of[["Bauherr",merkN.bh],["Architekt",merkN.ar],["Handwerker",merkN.hw]])if(n)await saveRec("aufgaben",{thema:"Projektdaten aktualisieren",abteilung:"",t:`Daten von ${r} ${n} nachtragen`,bis:addDays(today(),2),done:false,kat:"job",von:meName(),notiz:"Aus dem 40-Sek-Pitch – nur der Name ist bekannt. Kontakt suchen (🔎 Web), anlegen und beim Bauvorhaben verknüpfen.",kunde:0,kname:n,ktel:"",projekt:proj||0,deal:0,firma:FIRMA,wer:f.elements.betreuer.value,typ:"",ergebnis:"",abteilung:""});
    if(mlist.length)await saveRec("muster",{firma:FIRMA,kunde:id,projekt:proj||0,artikel:"Musterset: "+mlist.join(", "),datum:today(),status:"Offen",adresse:lieferAdr(f)});
    const src=await srcRead(f);
@@ -2779,7 +2781,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(src._todo)await saveRec("aufgaben",{firma:FIRMA,t:"Empfehler „"+src._todo+"“ als Kontakt vervollständigen (Anfrage "+g("firma")+")",wer:me,bis:addDays(today(),7),done:false});
    await eingangFertig(f,did);if(!SERVER)save();await reload();render();toast("Pitch gespeichert: Kontakt, "+(proj?"Bauvorhaben, ":"")+"Anfrage und "+(schr.length>1?schr.length+" Schritte":"nächster Schritt")+" angelegt")
   }catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
- const f=dlg.querySelector("form");dupWatch();srcWire(f);intakeWire(f);schritteWire(f);
+ const f=dlg.querySelector("form");dupWatch();srcWire(f);intakeWire(f);schritteWire(f);bpWire(f);
  f.addEventListener("submit",e=>{if(e.submitter?.value=="ok"&&f.elements.art_anfrage.value=="projekt"&&!schritteLesen(f).length){e.preventDefault();e.stopImmediatePropagation();toast("⚠ Bitte mindestens einen nächsten Schritt mit Aktion und Datum angeben")}},true);
  const pm=f.querySelector("#pmatch");
  const run=()=>{if(+f.elements.pid.value)return;const pn=(n,c)=>f.elements[c].checked?val(f,"firma"):(+f.elements[n].value?kn(+f.elements[n].value):(f.elements[n.replace("_id","_name")]?.value||""));
@@ -2845,6 +2847,37 @@ function dupWatch(){const f=dlg.querySelector("form"),box=dlg.querySelector("#du
  for(const n of["firma","mail","tel",A,P])if(f.elements[n])f.elements[n].addEventListener("input",()=>{if(!+f.elements.kid.value)run()})}
 
 
+
+
+/* ===================== Breite & Profil im Pitch → Angebot aus den Pitch-Daten ===================== */
+const BREITEN=[195,145,120,95,70,45];
+const PROFILE_L=[["SH","Glattkant"],["RH","Rhombus 60°"],["UYS","Wechselfalz gerade"],["UYV","Wechselfalz abgeschrägt"],["UTS","Nut & Feder gerade"],["UTSH","Nut & Feder, verdeckt verschraubt"],["UTV","Nut & Feder abgeschrägt"],["UTVH","Abgeschrägt, verdeckt verschraubt"],["SP","Sonderprofil"]];
+const profilText=c=>{const p=PROFILE_L.find(x=>x[0]==c);return p?p[0]+" – "+p[1]:""};
+const profilCode=t=>{const c=(t||"").split(/\s*[–-]\s*/)[0].trim().toUpperCase();return PROFILE_L.some(x=>x[0]==c)?c:""};
+const breitenAus=t=>((t||"").match(/\d+/g)||[]).map(Number).filter(n=>BREITEN.includes(n)||n>=30&&n<=400);
+const bpHtml=()=>`<div class="w" data-nurprojekt><div class="note" style="margin:2px 0 6px">Breite (mm) <span class="note">– optional, mehrere möglich</span></div><input type="hidden" name="breiten">
+ <div class="tools" style="margin:0" data-bw>${BREITEN.map(b=>`<button type="button" class="btn s" data-br="${b}">${b}</button>`).join("")}</div>
+ <div class="note" style="margin:10px 0 6px">Profil <span class="note">– optional</span></div><input type="hidden" name="profil">
+ <div class="tools" style="margin:0" data-pw>${PROFILE_L.map(([c,n])=>`<button type="button" class="btn s" data-prf="${c}" title="${esc(c)}">${esc(n)}</button>`).join("")}</div></div>`;
+function bpWire(f){const bw=f.querySelector("[data-bw]");if(!bw)return;
+ bw.querySelectorAll("[data-br]").forEach(b=>b.onclick=()=>{b.classList.toggle("p");f.elements.breiten.value=[...bw.querySelectorAll("[data-br].p")].map(x=>x.dataset.br).join(", ")});
+ const pw=f.querySelector("[data-pw]");pw.querySelectorAll("[data-prf]").forEach(b=>b.onclick=()=>{const on=!b.classList.contains("p");pw.querySelectorAll("[data-prf]").forEach(x=>x.classList.remove("p"));if(on)b.classList.add("p");f.elements.profil.value=on?profilText(b.dataset.prf):""})}
+/** Welche Produktfamilie steckt im Produkttext der Anfrage? */
+function famAusText(t){const namen=(t||"").split(/\s*,\s*/).filter(Boolean);for(const n of namen){for(const w of WELTEN)for(const[c,nm]of w.produkte)if(nm==n||c==n){const f=famBy(c);if(f)return f}}
+ const lc=(t||"").toLowerCase();return KAT?KAT.familien.find(f=>f.aktiv&&lc.includes((f.name||"").toLowerCase())):null}
+const pitchDaten=d=>{const p=d&&d.projekt?projekt(d.projekt):null;return {p,br:breitenAus(p?.masse),prof:profilCode(p?.profil),m2:(d&&d.m2)||(p&&p.flaeche)||0,prod:(d&&d.produkt)||(p&&p.produkt)||""}};
+const angPitchBtn=d=>{if(!SERVER||!d||!d.kunde)return "";const x=pitchDaten(d);return x.br.length&&x.m2&&x.prod?`<div class="w"><button type="button" class="btn s p" data-angpitch="${d.id}">📄 Angebot aus Pitch-Daten erstellen</button> <span class="note">${esc(x.prod)} · ${x.br.join(" / ")} mm${x.prof?" · "+esc(x.prof):""} · ${num(x.m2)} m²</span></div>`:""};
+async function angebotAusPitch(d){if(!(await loadKat())||!KAT){toast("⚠ Produktdaten konnten nicht geladen werden");return}
+ const x=pitchDaten(d);const fam=famAusText(x.prod);if(!fam){toast("⚠ Produkt „"+x.prod+"“ nicht in der Preisliste gefunden – Angebot bitte von Hand anlegen");return}
+ const vs=varsFor(fam);const o=newOffer(d.kunde);o.projekt=d.projekt||0;if(d.betreuer)o.betreuer=d.betreuer;const fehlt=[];
+ const naeh=[];x.br.forEach(b=>{const cand=vs.filter(v=>!x.prof||v.profil==x.prof);let v=cand.find(v=>v.breite==b);
+  if(!v){const nah=cand.filter(v=>Math.abs(v.breite-b)<=6).sort((p,q)=>Math.abs(p.breite-b)-Math.abs(q.breite-b))[0];if(nah){v=nah;naeh.push(b+" → "+nah.breite+" mm")}}
+  if(!v){fehlt.push(b+" mm");return}
+  const haupt=!o.pos.length;o.pos.push({typ:"holz",art:haupt?"haupt":"alternative",ref:haupt?null:0,params:{familie:fam.code,seite:v.seite,profil:v.profil,breite:v.breite,staerke:v.staerke,laenge:0,modus:"brett",menge:x.m2,sichtbreite:""},t2:"",t:"wird berechnet …",m:x.m2,p:0,einheit:"m²"})});
+ if(!o.pos.length){toast("⚠ Für "+fam.name+(x.prof?" "+x.prof:"")+" in "+fehlt.join(", ")+" gibt es keinen Preis – Angebot bitte von Hand anlegen");return}
+ OFFER=o;oState="";location.hash="angebot";
+ await saveOffer("Angebot angelegt: "+fam.name+" · "+o.pos.length+" Position"+(o.pos.length>1?"en (weitere Breiten als Alternative)":"")+(naeh.length?" · laut Preisliste: "+naeh.join(", "):"")+(fehlt.length?" – ohne Preis: "+fehlt.join(", "):""))}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-angpitch]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();if(dlg.open)dlg.close();const d=dealById(+b.dataset.angpitch);if(d)angebotAusPitch(d)},true);
 
 /* ===================== Projektleiter & nächste Schritte ===================== */
 const schritteVon=did=>D.aufgaben.filter(a=>a.deal==did&&a.schritt&&!a.done).sort((a,b)=>(a.bis||"9999").localeCompare(b.bis||"9999")||a.id-b.id);
@@ -2963,7 +2996,8 @@ function apWire(f){rfWire(f);const box=f.querySelector("[data-posw]");if(!box)re
  box.querySelector("[data-posfrei]").oninput=e=>{f.elements.position.value=e.target.value.trim();box.querySelectorAll("[data-pos]").forEach(x=>x.classList.remove("p"))};
  telWire(f,"mobil",f.elements.kland?"kland":"land");telWire(f,"apoffice",f.elements.kland?"kland":"land")}
 /** Firma ja/nein: Felder ein-/ausblenden, Beschriftung Telefon */
-function firmaAnsicht(f,fi){f.querySelectorAll("[data-firmonly]").forEach(x=>x.style.display=fi?"":"none");f.querySelectorAll("[data-tellab]").forEach(x=>x.textContent=fi?"Office (Zentrale)":"Telefon / Festnetz");if(fi)apAuswahl(f)}
+function firmaAnsicht(f,fi){f.querySelectorAll("[data-firmonly]").forEach(x=>x.style.display=fi?"":"none");f.querySelectorAll("[data-tellab]").forEach(x=>x.textContent=fi?"Telefon (allgemein)":"Telefon / Festnetz");
+ const tl=f.elements.tel&&f.elements.tel.closest("label");if(tl)tl.style.display=fi&&!f.elements.tel.value.trim()?"none":"";if(fi)apAuswahl(f)}
 function apSetzen(f,a){const k=kunde(+(f.elements.kid?.value||0));if(k&&f.elements.rechtsform){rfSetzen(f,k.rechtsform||rfErkennen(k.firma||""));if(f.elements.uidnr)f.elements.uidnr.value=k.uidnr||""}for(const n of["anrede","titel","vorname","nachname"])if(f.elements[n])f.elements[n].value=a?a[n]||"":"";
  const setTel=(n,v)=>{if(!f.elements[n])return;const vw=f.elements[n+"_vw"];const p=vw&&v&&[...vw.options].map(o=>o.value).sort((x,y)=>y.length-x.length).find(x=>v.startsWith(x));if(p){vw.value=p;f.elements[n].value=v.slice(p.length).trim()}else f.elements[n].value=v||""};
  setTel("mobil",a?a.mobil:"");setTel("apoffice",a?a.office:"");if(f.elements.mail)f.elements.mail.value=a?(a.mail||k?.mail||""):(k?.mail||"");
