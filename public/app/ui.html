@@ -1419,7 +1419,7 @@ const KALK_AUF=new Set();
 /** Status aus Kundensicht: Entwurf · versendet/ausstehend · Link geöffnet · Kunde hat gewählt · Angebot erstellt */
 function kStatus2(k){const v=pkLast(k),l=(D.klinks||[]).filter(x=>x.kalk==k.id)[0];
  if(v.status=="angebot")return {key:"angebot",html:'<span class="tag ok">📄 Angebot erstellt</span>'};
- if(l&&l.gewaehlt)return {key:"gewaehlt",html:`<span class="tag ok">🟢 Kunde hat gewählt: Variante ${esc(l.gewaehlt)}</span>`,weiter:`<button type="button" class="btn s p" data-pkangk="${k.id}">→ Angebot erstellen</button>`};
+ if(l&&l.gewaehlt)return {key:"gewaehlt",html:`<span class="tag ok">🟢 Kunde hat gewählt: Variante ${esc(l.gewaehlt)}</span>${l.konfig&&l.konfig.summe!=null?`<br><span class="note">${esc(l.konfig.name||"")} · <b>${e2c(l.konfig.summe)}</b></span>`:""}`,weiter:`<button type="button" class="btn s p" data-pkangk="${k.id}">→ Angebot erstellen</button>`};
  if(v.status=="freigabe")return {key:"freigabe",html:'<span class="tag warn">Freigabe angefragt</span>'};
  if(v.versendet||l){const a=l&&l.log.length?l.log[l.log.length-1]:null;
   return {key:"aus",html:`<span class="tag">⏳ Versendet – Antwort ausstehend</span>${l&&l.oeffnungen?`<br><span class="note">👀 Link ${l.oeffnungen}× geöffnet</span>`:""}${a&&a.art!="wahl"?`<br><span class="note">${{frage:"❓ Frage",rueckruf:"📞 Rückruf gewünscht",muster:"📦 Muster angefordert",zurueck:"↩ Auswahl zurückgenommen – wählt neu"}[a.art]||""}</span>`:""}`}}
@@ -3009,7 +3009,23 @@ function klinkKarte(){if(!SERVER)return "";const k=pkFind(PK);if(!k)return "";co
   ${!l.gesperrt&&!ab?`<button type="button" class="btn s p" data-kshow="${esc(l.token)}" data-kbis="${esc(l.gueltig_bis)}">📋 Link</button><button type="button" class="btn s" data-ksperr="${l.id}">⛔ Sperren</button>`:""}</div>
   <div class="note" style="margin-top:4px">${l.oeffnungen?`👀 ${l.oeffnungen}× geöffnet · zuerst ${dt(l.erst)} · zuletzt ${dt(l.zuletzt)}`:"Noch nicht geöffnet"}${l.gewaehlt?` · <b style="color:var(--ok)">✓ Kunde hat Variante ${esc(l.gewaehlt)} gewählt (${dt(l.gewaehlt_am)})</b>`:""}</div>
   ${l.log.length?`<ul class="list" style="margin-top:6px">${l.log.slice(-5).reverse().map(x=>`<li><span>${ART[x.art]||esc(x.art)} <span class="note">${dt(x.am)}</span>${x.text?`<div class="note">${esc(x.text)}</div>`:""}</span></li>`).join("")}</ul>`:""}</div>`}
-for(const kk of["kalk","kdoc"]){const alt=R[kk];R[kk]=function(){return klinkKarte()+alt.apply(this,arguments)}}
+const KALK_VOLL=new Set();
+/** Kunde hat gewählt: oben nur seine Auswahl + wie es weitergeht; die komplette Kalkulation bleibt gespeichert und ist aufklappbar */
+function wahlKarte(k,l){const c=l.konfig||{},v=pkLast(k),d=pkDeal(k),ang=v.status=="angebot";
+ return head(esc(k.nr),`${esc(kn(k.kunde))}${d?` · <a href="#" data-dedit="${d.id}">${esc(d.titel)}</a>`:""}`,'<span class="tools" style="margin:0"><a class="btn" href="#kalkulation">← Alle</a></span>')+
+ `<div class="card" style="border-left:6px solid var(--ok)"><h2 style="margin-top:0">🟢 Kunde hat gewählt <span class="note" style="font-weight:400">– ${fdate((l.gewaehlt_am||"").slice(0,10))} ${(l.gewaehlt_am||"").slice(11,16)} über den Kundenlink</span></h2>
+  <p style="font-size:18px;margin:4px 0"><b>Variante ${esc(l.gewaehlt)}: ${esc(c.name||"")}</b></p>
+  ${(c.zeilen||[]).length?`<ul style="margin:6px 0 6px 18px;padding:0">${c.zeilen.map(z=>`<li>${esc(z)}</li>`).join("")}</ul>`:'<p class="note" style="margin:4px 0">Ohne Änderungen – wie gerechnet.</p>'}
+  ${c.nachricht?`<div class="msg" style="background:var(--bg);padding:8px 12px;border-radius:9px;margin:6px 0">💬 „${esc(c.nachricht)}“</div>`:""}
+  ${c.summe!=null?`<p style="font-size:18px;margin:8px 0">Summe netto <b>${e2c(c.summe)}</b> <span class="note">(Preisindikation)</span></p>`:""}
+  <div class="note" style="margin:12px 0 6px"><b style="color:var(--ink)">Wie geht's weiter?</b></div>
+  <div class="tools" style="margin:0">${ang&&v.angebot&&D.auftraege.some(o=>o.id==v.angebot)?`<button type="button" class="btn p" data-pkoffer="${v.angebot}">📄 Angebot öffnen</button>`:'<button type="button" class="btn p" data-pkang>📄 Verbindliches Angebot erstellen</button>'}
+   ${d?`<button type="button" class="btn" data-sneu="${d.id}">➕ Nächster Schritt / Aufgabe</button><button type="button" class="btn" data-dedit="${d.id}">Anfrage öffnen</button>`:""}
+   <button type="button" class="btn" data-kvoll="${k.id}">▼ Komplette Kalkulation anzeigen</button></div>
+  ${d?`<div class="note" style="margin-top:10px">Offene Schritte: ${schritteVon(d.id).map(a=>`<b>${esc(a.t)}</b> (${esc(vn(a.wer))}, ${fdate(a.bis)})`).join(" · ")||"–"}</div>`:""}</div>`}
+for(const kk of["kalk","kdoc"]){const alt=R[kk];R[kk]=function(){const k=pkFind(PK),l=k&&kk=="kalk"?klinksVon(k.id).find(x=>x.gewaehlt):null;
+ if(l&&!KALK_VOLL.has(k.id))return wahlKarte(k,l);return klinkKarte()+(l?`<div class="tools"><button type="button" class="btn s" data-kvoll="${k.id}">▲ Nur die Auswahl des Kunden zeigen</button></div>`:"")+alt.apply(this,arguments)}}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kvoll]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();const id=+t.dataset.kvoll;KALK_VOLL.has(id)?KALK_VOLL.delete(id):KALK_VOLL.add(id);render()},true);
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-klink],[data-kshow],[data-ksperr]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
  if(t.dataset.klink!=null){klinkErstellen();return}
  if(t.dataset.kshow){klinkDlg(t.dataset.kshow,t.dataset.kbis,false);return}

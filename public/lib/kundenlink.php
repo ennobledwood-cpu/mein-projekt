@@ -297,6 +297,24 @@ function klink_aktion(array $link, array $x, array $p): string
                     }
                     $zeilen[] = 'Dazu: ' . trim(str_replace((string)($e['auswahl'] ?? ''), '', $e['name']), ' ·') . ($aus ? ' · ' . implode(' · ', $aus) : '') . ' (' . rtrim(rtrim(number_format((float)$e['menge'], 2, ',', '.'), '0'), ',') . ' ' . $e['einheit'] . ')';
                 }
+                // für die Übersicht im ERP: was der Kunde genau gewählt hat und was es kostet
+                $summe = (float)$va['summe'];
+                foreach ($konfig['profile'] as $hid => $pr) {
+                    foreach ($opt['profile'][$key][$hid] ?? [] as $a) {
+                        if ($a['profil'] === $pr) {
+                            $summe += $a['delta'];
+                        }
+                    }
+                }
+                foreach ($va['opt'] as $e) {
+                    if (in_array($e['id'], $konfig['optionen'], true)) {
+                        $summe += (float)$e['summe'];
+                    }
+                }
+                $konfig['name'] = $name;
+                $konfig['summe'] = round($summe, 2);
+                $konfig['zeilen'] = $zeilen;
+                $konfig['nachricht'] = $txt;
                 $pdo->prepare("UPDATE kundenlinks SET gewaehlt = ?, gewaehlt_am = datetime('now','localtime'), konfig = ? WHERE id = ?")
                     ->execute([$key, json_encode($konfig, JSON_UNESCAPED_UNICODE), (int)$link['id']]);
                 $notiz = "Kalkulation {$k['nr']}/V{$x['v']['nr']} · Variante {$key}: {$name}" . ($zeilen ? "\n" . implode("\n", $zeilen) : '') . ($txt !== '' ? "\nNachricht: $txt" : '')
