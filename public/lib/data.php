@@ -51,6 +51,7 @@ function schema(): array
             // v27: wie aufmerksam geworden, zusätzliche Rollen (z. B. Architekt, der auch vermittelt), „Reicht so“ trotz fehlender Angaben
             'quelle' => ['quelle', 's', false, 200], 'zusatz' => ['zusatzrollen', 's', false, 100],
             'vollst_ok' => ['vollst_ok', 'b', false, null],
+            'rechtsform' => ['rechtsform', 's', false, 40], 'uidnr' => ['uid_nr', 's', false, 40], // v29: GmbH, OG … und UID (ATU…) der Firma
             'mobil' => ['mobil', 's', false, 60], // v28: Mobil zusätzlich zu tel (Festnetz/Office bzw. Zentrale bei Firmen)
         ],
         // v28: Ansprechpartner einer Firma (mehrere je Firma)
@@ -126,6 +127,7 @@ function schema(): array
             'thema' => ['thema', 'e', false, AUFGABEN_THEMEN], 'abteilung' => ['abteilung', 's', false, 60],
             'kname' => ['kontakt_name', 's', false, 200], 'ktel' => ['kontakt_tel', 's', false, 60],
             'prio' => ['prio', 'e', false, ['', '1', '2', '3']],
+            'schritt' => ['schritt', 'b', false, null], // v29: „nächster Schritt“ einer Anfrage
         ],
         'eingang' => [ // Anfrage-Eingang: rohe Anfragen (Mail, Formular, Telefon …) – erfassen ≠ übernehmen
             'firma' => ['firma_id', 'g', true, null], 'quelle' => ['quelle', 'e', true, ['E-Mail', 'Kontaktformular', 'Telefon', 'Onlineshop', 'Persönlich', 'Sonstiges']],
@@ -262,6 +264,10 @@ function ensure_schema(): void
         migrate_v28($pdo);
         $v = 28;
     }
+    if ($v === 28) {
+        migrate_v29($pdo);
+        $v = 29;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -311,6 +317,7 @@ function ensure_schema(): void
     migrate_v26($pdo);
     migrate_v27($pdo);
     migrate_v28($pdo);
+    migrate_v29($pdo);
 }
 
 /** v28: Ansprechpartner je Firma (Position, Mobil, Office), Mobil bei Kontakten, Anfrage → Ansprechpartner */
@@ -504,6 +511,133 @@ function migrate_v25(PDO $pdo): void
     $pdo->commit();
 }
 
+/** v29: mehrere „nächste Schritte“ je Anfrage (= Aufgaben mit schritt = 1); bisherige nächste Aktion wird erster Schritt */
+function migrate_v29(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $cols = array_column($pdo->query('PRAGMA table_info(aufgaben)')->fetchAll(), 'name');
+    if (!in_array('schritt', $cols, true)) {
+        $pdo->exec('ALTER TABLE aufgaben ADD COLUMN schritt INTEGER NOT NULL DEFAULT 0');
+    }
+    $cols = array_column($pdo->query('PRAGMA table_info(kunden)')->fetchAll(), 'name');
+    foreach (['rechtsform', 'uid_nr'] as $c) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE kunden ADD COLUMN $c TEXT NOT NULL DEFAULT ''");
+        }
+    }
+    // UID-Nummer gehört zur Firma selbst (bisher je Gesellschaft gespeichert)
+    $pdo->exec("UPDATE kunden SET uid_nr = (SELECT uid FROM kundenfirma kf WHERE kf.kunde_id = kunden.id AND COALESCE(kf.uid, '') <> '' AND kf.deleted_at IS NULL ORDER BY kf.id LIMIT 1)
+        WHERE uid_nr = '' AND EXISTS (SELECT 1 FROM kundenfirma kf WHERE kf.kunde_id = kunden.id AND COALESCE(kf.uid, '') <> '' AND kf.deleted_at IS NULL)");
+    // Rechtsform aus dem Firmennamen erkennen
+    foreach (['GmbH & Co KG' => '%GmbH & Co%KG%', 'GmbH' => '%GmbH%', 'OG' => '% OG%', 'KG' => '% KG%', 'AG' => '% AG%', 'e.U.' => '%e.U.%'] as $rf => $like) {
+        $pdo->prepare("UPDATE kunden SET rechtsform = ? WHERE rechtsform = '' AND ist_firma = 1 AND firma LIKE ?")->execute([$rf, $like]);
+    }
+    $offen = implode(',', array_map(fn($x) => $pdo->quote($x), PHASEN_OFFEN));
+    $pdo->exec("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, von, typ, kat, kunde_id, projekt_id, notiz, thema, abteilung, schritt, created_by)
+        SELECT next_action, COALESCE(betreuer, ''), next_date, 0, firma_id, id, COALESCE(betreuer, ''), '', 'job', kunde_id, projekt_id, '', '', '', 1, created_by FROM deals
+        WHERE deleted_at IS NULL AND stage IN ($offen) AND COALESCE(next_action, '') <> ''
+        AND id NOT IN (SELECT deal_id FROM aufgaben WHERE schritt = 1 AND deal_id IS NOT NULL)");
+    $pdo->exec('PRAGMA user_version = 29');
+    $pdo->commit();
+}
+
+/** Name des Benutzers im Team (über die Login-E-Mail unter Team & Rollen), sonst der Login-Name */
+function team_name(PDO $pdo, int $uid): string
+{
+    $st = $pdo->prepare('SELECT email, name FROM users WHERE id = ?');
+    $st->execute([$uid]);
+    $u = $st->fetch();
+    if (!$u) {
+        return '';
+    }
+    foreach ((load_settings()['team'] ?? []) as $n => $t) {
+        if (is_string($n) && strcasecmp(trim((string)($t['login'] ?? '')), (string)$u['email']) === 0) {
+            return $n;
+        }
+    }
+    $team = array_filter(array_keys(load_settings()['team'] ?? []), 'is_string');
+    if (in_array((string)$u['name'], $team, true)) {
+        return (string)$u['name'];
+    }
+    // wie in der Oberfläche: eindeutiger Vorname
+    $vn = explode(' ', trim((string)$u['name']))[0];
+    $gleich = array_values(array_filter($team, fn($n) => $n === $vn || explode(' ', $n)[0] === $vn));
+    return count($gleich) === 1 ? $gleich[0] : (string)$u['name'];
+}
+
+/** Projektleiter (Betreuer der Anfrage) oder Geschäftsführung? */
+function ist_pl_oder_gf(PDO $pdo, int $uid, string $projektleiter): bool
+{
+    if ($projektleiter !== '' && strcasecmp(team_name($pdo, $uid), $projektleiter) === 0) {
+        return true;
+    }
+    return hat_rolle($uid, ['Geschäftsführung']);
+}
+
+/** Erster offener Schritt wird zur „nächsten Aktion“ der Anfrage (für Board, Fokus, Rückrufe) */
+function schritte_sync(PDO $pdo, int $did): void
+{
+    if ($did <= 0) {
+        return;
+    }
+    $st = $pdo->prepare("SELECT titel, bis FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL ORDER BY COALESCE(bis, '9999'), id LIMIT 1");
+    $st->execute([$did]);
+    $r = $st->fetch();
+    $pdo->prepare('UPDATE deals SET next_action = ?, next_date = ? WHERE id = ?')->execute([$r ? $r['titel'] : '', $r ? $r['bis'] : null, $did]);
+}
+
+function schritt_anlegen(PDO $pdo, array $d, int $did, string $titel, string $wer, ?string $bis, string $von, int $uid, string $notiz = ''): void
+{
+    $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, von, typ, kat, kunde_id, projekt_id, notiz, thema, abteilung, schritt, created_by)
+        VALUES (?, ?, ?, 0, ?, ?, ?, '', 'job', ?, ?, ?, '', '', 1, ?)")
+        ->execute([mb_substr($titel, 0, 500), mb_substr($wer, 0, 120), $bis, $d['firma_id'], $did, $von, $d['kunde_id'], $d['projekt_id'] ?? null, $notiz, $uid]);
+}
+
+/** Regeln beim Ändern eines Schritts: letzter offener Schritt nur mit Nachfolger, fremde Schritte verschieben nur Projektleiter/GF */
+function schritt_regeln(PDO $pdo, array $alt, array $row, array $in, int $uid): void
+{
+    $st = $pdo->prepare('SELECT * FROM deals WHERE id = ? AND deleted_at IS NULL');
+    $st->execute([(int)$alt['deal_id']]);
+    $d = $st->fetch();
+    if (!$d || !in_array($d['stage'], PHASEN_OFFEN, true)) {
+        return;
+    }
+    $ich = team_name($pdo, $uid);
+    $fremd = strcasecmp($ich, (string)$alt['wer']) !== 0;
+    if ($fremd && ((string)$row['wer'] !== (string)$alt['wer'] || (string)$row['bis'] !== (string)$alt['bis']) && !ist_pl_oder_gf($pdo, $uid, (string)$d['betreuer'])) {
+        throw new InputError('Schritte anderer Mitarbeiter kann nur der Projektleiter (' . ($d['betreuer'] ?: '–') . ') oder die Geschäftsführung verschieben.');
+    }
+    if ((int)$row['erledigt'] === 1 && (int)$alt['erledigt'] === 0) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL AND id <> ?');
+        $st->execute([(int)$alt['deal_id'], (int)$alt['id']]);
+        if ((int)$st->fetchColumn() === 0) {
+            if (empty($in['_zurueck'])) {
+                throw new InputError('Das ist der letzte offene Schritt dieser Anfrage – bitte zuerst den nächsten Schritt festlegen oder an den Projektleiter zurückgeben.');
+            }
+            schritt_anlegen($pdo, $d, (int)$d['id'], 'Nächsten Schritt festlegen', (string)$d['betreuer'], date('Y-m-d'), $ich, $uid,
+                'Zurückgegeben von ' . $ich . ' nach „' . $alt['titel'] . '“' . (trim((string)($row['ergebnis'] ?? '')) !== '' ? ': ' . $row['ergebnis'] : ''));
+        }
+    }
+}
+
+/** Anfrage geschlossen: offene Schritte anderer automatisch erledigen und die Betroffenen informieren */
+function schritte_schliessen(PDO $pdo, array $d, int $did, int $uid): void
+{
+    $ich = team_name($pdo, $uid);
+    $st = $pdo->prepare('SELECT * FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL');
+    $st->execute([$did]);
+    foreach ($st->fetchAll() as $a) {
+        $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = ? WHERE id = ?")
+            ->execute(['Automatisch erledigt – Anfrage geschlossen (' . $d['stage'] . ')', $a['id']]);
+        if ($a['wer'] !== '' && strcasecmp($a['wer'], $ich) !== 0) {
+            $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, von, typ, kat, kunde_id, projekt_id, notiz, thema, abteilung, created_by)
+                VALUES (?, ?, date('now','localtime'), 0, ?, ?, ?, 'Info', 'job', ?, ?, ?, '', '', ?)")
+                ->execute(['ℹ️ Anfrage geschlossen: ' . $d['titel'], $a['wer'], $d['firma_id'], $did, $ich, $d['kunde_id'], $d['projekt_id'] ?? null,
+                    'Dein Schritt „' . $a['titel'] . '“ ist damit erledigt. Neuer Stand: ' . $d['stage'] . '.', $uid]);
+        }
+    }
+}
+
 /** Hat der Benutzer eine der Rollen? Solange „jeder hat jede Rolle“ gilt (Einstellungen), immer ja; Admin immer ja */
 function hat_rolle(int $uid, array $rollen): bool
 {
@@ -689,6 +823,8 @@ function andere_anfragen_schliessen(PDO $pdo, array $d, int $id, int $uid): void
         $stage = $beteiligt ? 'Über andere Anfrage' : 'Verloren';
         $pdo->prepare("UPDATE deals SET stage = ?, verlust_grund = ?, verlust_notiz = ?, geschlossen_am = date('now'), updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?")
             ->execute([$stage, $beteiligt ? '' : 'Anderer Handwerker', 'Auftrag ging über: ' . $gewinner, $uid, (int)$x['id']]);
+        schritte_schliessen($pdo, ['stage' => $stage] + $x, (int)$x['id'], $uid);
+        schritte_sync($pdo, (int)$x['id']);
         $pdo->prepare("INSERT INTO verlauf (firma_id, deal_id, kunde_id, art, ergebnis, notiz, wer, datum, created_by) VALUES (?, ?, ?, 'Notiz', ?, ?, ?, date('now','localtime'), ?)")
             ->execute([$x['firma_id'], $x['id'], $x['kunde_id'], $beteiligt ? 'Über andere Anfrage' : 'Verloren – anderer Handwerker',
                 'Automatisch geschlossen: Der Auftrag zu diesem Bauvorhaben ging über ' . $gewinner . '.', $wer, $uid]);
@@ -1182,6 +1318,7 @@ function load_all(bool $gf = false, int $uid = 0): array
         'interessen' => $r['interessen'] ?? '',
         'quelle' => $r['quelle'] ?? '', 'zusatz' => $r['zusatzrollen'] ?? '', 'vollst_ok' => (bool)($r['vollst_ok'] ?? 0),
         'created' => $r['created_at'], 'mine' => $uid > 0 && (int)$r['created_by'] === $uid, 'mobil' => $r['mobil'] ?? '',
+        'rechtsform' => $r['rechtsform'] ?? '', 'uidnr' => $r['uid_nr'] ?? '',
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
     $out['ansprechpartner'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'anrede' => $r['anrede'], 'titel' => $r['titel'], 'vorname' => $r['vorname'], 'nachname' => $r['nachname'],
@@ -1250,6 +1387,7 @@ function load_all(bool $gf = false, int $uid = 0): array
         'thema' => $r['thema'] ?? '', 'abteilung' => $r['abteilung'] ?? '',
         'kname' => $r['kontakt_name'] ?? '', 'ktel' => $r['kontakt_tel'] ?? '',
         'prio' => (int)(($r['prio'] ?? '') ?: 2), 'am' => $r['created_at'] ?? null, 'erledigt_am' => $r['erledigt_am'] ?? null,
+        'schritt' => (bool)($r['schritt'] ?? 0),
     ], array_values(array_filter($q('SELECT * FROM aufgaben WHERE deleted_at IS NULL ORDER BY id'),
         fn($r) => ($r['kat'] ?? '') !== 'privat' || (int)$r['created_by'] === $uid))); // „Mein To-do“ sieht niemand sonst, auch nicht die GF
     $out['verlauf'] = array_map(fn($r) => [
@@ -1470,7 +1608,7 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
         $row['zusatzrollen'] = implode(',', array_values(array_intersect(['Vermittler', 'Lieferant'], array_map('trim', explode(',', (string)$row['zusatzrollen'])))));
         // Formulare, die diese Felder nicht kennen (z. B. Pitch), überschreiben sie nicht
         if ((int)($in['id'] ?? 0) > 0) {
-            foreach (['quelle' => 'quelle', 'zusatz' => 'zusatzrollen', 'vollst_ok' => 'vollst_ok'] as $k => $c) {
+            foreach (['quelle' => 'quelle', 'zusatz' => 'zusatzrollen', 'vollst_ok' => 'vollst_ok', 'rechtsform' => 'rechtsform', 'uidnr' => 'uid_nr'] as $k => $c) {
                 if (!array_key_exists($k, $in)) {
                     unset($row[$c]);
                 }
@@ -1479,7 +1617,7 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
     }
     if ($table === 'deals') {
         $aktiv = in_array($row['stage'], PHASEN_OFFEN, true);
-        if ($aktiv && ($row['next_action'] === '' || $row['next_date'] === null) && regel_sperrt('next_action')) {
+        if ($aktiv && (int)($in['id'] ?? 0) === 0 && ($row['next_action'] === '' || $row['next_date'] === null) && regel_sperrt('next_action')) {
             throw new InputError('Jede aktive Verkaufschance braucht eine nächste Aktion mit Datum.');
         }
         if ($row['stage'] === 'Verloren' && ($row['verlust_grund'] ?? '') === '' && regel_sperrt('verlust_grund')) {
@@ -1508,8 +1646,24 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             }
             if ($table === 'aufgaben') {
                 privat_pruefen($id, $uid);
+                $q = $pdo->prepare('SELECT * FROM aufgaben WHERE id = ?');
+                $q->execute([$id]);
+                $altA = $q->fetch();
+                if ($altA && (int)$altA['schritt'] === 1 && (int)$altA['deal_id'] > 0) {
+                    $row['schritt'] = 1;
+                    $row['deal_id'] = $altA['deal_id'];
+                    schritt_regeln($pdo, $altA, $row, $in, $uid);
+                }
             }
             if ($table === 'deals') {
+                // Projektleiter: nur er selbst oder die GF dürfen ihn ändern bzw. die Anfrage schließen
+                $pl = (string)($alt['betreuer'] ?? '');
+                if ($pl !== '' && (string)$row['betreuer'] !== $pl && !ist_pl_oder_gf($pdo, $uid, $pl)) {
+                    throw new InputError('Den Projektleiter kann nur ' . $pl . ' selbst oder die Geschäftsführung ändern.');
+                }
+                if (in_array($alt['stage'], PHASEN_OFFEN, true) && !in_array($row['stage'], PHASEN_OFFEN, true) && !ist_pl_oder_gf($pdo, $uid, $pl)) {
+                    throw new InputError('Schließen kann diese Anfrage nur der Projektleiter (' . ($pl ?: '–') . ') oder die Geschäftsführung.');
+                }
                 // Geld-Felder, die ein Formular nicht mitschickt, bleiben erhalten
                 foreach (['anzahlung_pct' => 'anzahlung_pct', 'tr_nr' => 'tr_nr', 'tr_betrag' => 'tr_betrag', 'tr_datum' => 'tr_datum', 'zahlung_datum' => 'zahlung_datum',
                           'zahlung_betrag' => 'zahlung_betrag', 'freigabe' => 'gf_freigabe', 'sr_nr' => 'sr_nr', 'sr_betrag' => 'sr_betrag', 'sr_datum' => 'sr_datum', 'sz_datum' => 'sz_datum'] as $k => $c) {
@@ -1535,6 +1689,23 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
                         break;
                     }
                 }
+            }
+            if ($table === 'deals' && $alt && is_array($in['_aktion'] ?? null) && in_array($row['stage'], PHASEN_OFFEN, true)) {
+                // alte „erledigt / nicht erledigt“-Wege: erster offener Schritt wird erledigt, die neue Aktion wird ein Schritt
+                $st = $pdo->prepare("SELECT id FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL ORDER BY COALESCE(bis, '9999'), id LIMIT 1");
+                $st->execute([$id]);
+                $sid = (int)$st->fetchColumn();
+                if ($sid) {
+                    $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = ? WHERE id = ?")
+                        ->execute([mb_substr((string)($in['_aktion']['ergebnis'] ?? 'erledigt'), 0, 200), $sid]);
+                }
+                $wer = trim((string)($in['_aktion']['wer'] ?? '')) ?: (string)$row['betreuer'];
+                schritt_anlegen($pdo, $row + ['projekt_id' => $alt['projekt_id']], $id, (string)$row['next_action'], $wer, $row['next_date'], team_name($pdo, $uid), $uid);
+                schritte_sync($pdo, $id);
+            }
+            if ($table === 'deals' && $alt && in_array($alt['stage'], PHASEN_OFFEN, true) && !in_array($row['stage'], PHASEN_OFFEN, true)) {
+                schritte_schliessen($pdo, $row + ['projekt_id' => $alt['projekt_id']], $id, $uid);
+                schritte_sync($pdo, $id);
             }
             if ($table === 'aufgaben') {
                 $pdo->prepare("UPDATE aufgaben SET erledigt_am = CASE WHEN erledigt = 1 THEN COALESCE(erledigt_am, datetime('now')) ELSE NULL END WHERE id = ?")->execute([$id]);
@@ -1584,6 +1755,27 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             $qs = implode(', ', array_fill(0, count($row), '?'));
             $pdo->prepare("INSERT INTO $table ($cols, created_by) VALUES ($qs, ?)")->execute([...array_values($row), $uid]);
             $id = (int)$pdo->lastInsertId();
+            if ($table === 'deals' && in_array($row['stage'], PHASEN_OFFEN, true)) {
+                // neue Anfrage: Schritte aus dem Pitch, sonst die nächste Aktion als erster Schritt (für den Projektleiter)
+                $von = team_name($pdo, $uid);
+                $liste = is_array($in['_schritte'] ?? null) ? array_slice($in['_schritte'], 0, 10) : [];
+                $n = 0;
+                foreach ($liste as $sx) {
+                    $t = trim((string)($sx['t'] ?? ''));
+                    $b = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($sx['bis'] ?? '')) ? $sx['bis'] : null;
+                    if ($t !== '' && $b) {
+                        schritt_anlegen($pdo, $row, $id, $t, trim((string)($sx['wer'] ?? '')) ?: (string)$row['betreuer'], $b, $von, $uid, trim(mb_substr((string)($sx['notiz'] ?? ''), 0, 2000)));
+                        $n++;
+                    }
+                }
+                if (!$n && $row['next_action'] !== '') {
+                    schritt_anlegen($pdo, $row, $id, (string)$row['next_action'], (string)$row['betreuer'], $row['next_date'], $von, $uid);
+                }
+                schritte_sync($pdo, $id);
+            }
+        }
+        if ($table === 'aufgaben' && !empty($row['schritt']) && (int)($row['deal_id'] ?? 0) > 0) {
+            schritte_sync($pdo, (int)$row['deal_id']);
         }
         if ($table === 'kundenfirma') {
             // Zeitpunkt der Newsletter-Einwilligung dokumentieren
@@ -1620,8 +1812,25 @@ function delete_record(string $table, int $id, int $uid): void
     if (!isset(schema()[$table]) && $table !== 'dateien') {
         throw new InputError('Unbekannte Tabelle.');
     }
+    $schrittDeal = 0;
     if ($table === 'aufgaben') {
         privat_pruefen($id, $uid);
+        $st = db()->prepare('SELECT a.deal_id, a.erledigt, a.schritt, d.stage, d.betreuer FROM aufgaben a LEFT JOIN deals d ON d.id = a.deal_id WHERE a.id = ?');
+        $st->execute([$id]);
+        $r = $st->fetch();
+        if ($r && (int)$r['schritt'] === 1 && (int)$r['deal_id'] > 0) {
+            $schrittDeal = (int)$r['deal_id'];
+            if ((int)$r['erledigt'] === 0 && in_array($r['stage'], PHASEN_OFFEN, true)) {
+                if (!ist_pl_oder_gf(db(), $uid, (string)$r['betreuer'])) {
+                    throw new InputError('Schritte löschen kann nur der Projektleiter oder die Geschäftsführung.');
+                }
+                $st = db()->prepare('SELECT COUNT(*) FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL AND id <> ?');
+                $st->execute([$schrittDeal, $id]);
+                if ((int)$st->fetchColumn() === 0) {
+                    throw new InputError('Das ist der letzte offene Schritt – eine Anfrage braucht immer einen nächsten Schritt.');
+                }
+            }
+        }
     }
     if ($table === 'kunden') {
         $st = db()->prepare('SELECT COUNT(*) FROM kundenfirma WHERE kunde_id = ? AND deleted_at IS NULL');
@@ -1646,6 +1855,9 @@ function delete_record(string $table, int $id, int $uid): void
     }
     db()->prepare("UPDATE $table SET deleted_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ? AND deleted_at IS NULL")->execute([$uid, $id]);
     audit($uid, 'delete_' . $table, (string)$id);
+    if ($schrittDeal) {
+        schritte_sync(db(), $schrittDeal);
+    }
 }
 
 /* ---------- Dateien / Fotos ---------- */
