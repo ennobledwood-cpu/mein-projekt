@@ -464,10 +464,22 @@ function eingang_pruefen(): void
         $pdo->prepare("UPDATE eingang SET eskaliert_am = datetime('now') WHERE id = ?")->execute([(int)$e['id']]);
         $t = '⏰ Anfrage wartet seit über 2 Std.: ' . ($e['name'] ?: $e['betreff'] ?: 'Eingang #' . $e['id']) . ' – bitte zuweisen';
         $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, von, kat, prio, typ, notiz) VALUES (?, 'Innendienst', date('now'), 0, ?, 'Anfrage-Eingang', 'job', '1', 'Info', ?)")
-            ->execute([$t, (int)$e['firma_id'], 'Im Eingang (Laufende Projekte → Eingang) einem Fachberater zuweisen.']);
+            ->execute([$t, (int)$e['firma_id'], 'Unter „Neue Anfragen“ einem Fachberater zuweisen.']);
         mail_rolle('Geschäftsführung', $t, $t . "
 
-Bitte im BRM-ERP unter „Laufende Projekte → Eingang“ zuweisen.");
+Bitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
+    }
+    // im Pitch angelegt, aber Projektleiter „noch zuordnen“: gleiche Regel – nach 2 Arbeitsstunden Hinweis an Innendienst und GF (einmal)
+    $offen = implode(',', array_map(fn($x) => $pdo->quote($x), PHASEN_OFFEN));
+    foreach ($pdo->query("SELECT d.* FROM deals d WHERE d.deleted_at IS NULL AND COALESCE(d.betreuer, '') = '' AND d.stage IN ($offen)
+        AND NOT EXISTS (SELECT 1 FROM aufgaben a WHERE a.deal_id = d.id AND a.titel LIKE '⏰ Anfrage ohne Projektleiter%')")->fetchAll() as $d) {
+        if (arbeitsminuten(strtotime($d['created_at'] . ' UTC'), $jetzt) < 120) {
+            continue;
+        }
+        $t = '⏰ Anfrage ohne Projektleiter seit über 2 Std.: ' . $d['titel'] . ' – bitte zuweisen';
+        $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, prio, typ, notiz) VALUES (?, 'Innendienst', date('now'), 0, ?, ?, ?, ?, 'Anfrage-Eingang', 'job', '1', 'Info', ?)")
+            ->execute([$t, (int)$d['firma_id'], (int)$d['id'], (int)$d['kunde_id'], $d['projekt_id'] ?: null, 'Unter „Neue Anfragen“ einem Fachberater zuweisen.']);
+        mail_rolle('Geschäftsführung', $t, $t . "\n\nBitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
     }
     foreach ($pdo->query("SELECT e.*, a.erledigt AS a_fertig FROM eingang e LEFT JOIN aufgaben a ON a.id = e.aufgabe_id WHERE e.deleted_at IS NULL AND e.status = 'uebernommen'")->fetchAll() as $e) {
         if ((int)$e['a_fertig'] === 1 || arbeitsminuten(strtotime($e['uebernommen_am'] . ' UTC'), $jetzt) < 24 * 60) {
