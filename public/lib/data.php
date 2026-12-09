@@ -2350,8 +2350,9 @@ function privat_pruefen(int $id, int $uid): void
 
 /* ===================== Testdaten löschen (nur Testseite, nur Admin) ===================== */
 /** Tabellen mit Eingaben aus dem Testbetrieb – Stammdaten (Benutzer, Team, Produkte, Preise, Einstellungen) bleiben */
-const TESTDATEN_TABELLEN = ['ansprechpartner', 'chat_mitglieder', 'chat_gruppen', 'chat_gelesen', 'chat', 'pinfos', 'eingang', 'aenderungen', 'verlauf', 'aufgaben', 'muster',
-    'auftrag_positionen', 'auftraege', 'kundenlink_log', 'kundenlinks', 'kalk_versionen', 'kalkulationen', 'deals', 'projekte', 'kundenfirma', 'kunden', 'dateien', 'shop_bestellungen'];
+const TESTDATEN_TABELLEN = ['ansprechpartner', 'pinfos', 'eingang', 'aenderungen', 'verlauf', 'aufgaben', 'muster',
+    'auftrag_positionen', 'auftraege', 'kundenlink_log', 'kundenlinks', 'kalk_versionen', 'kalkulationen', 'deals', 'projekte', 'kundenfirma', 'kunden', 'dateien'];
+// Teamchat (Direktnachrichten, Gruppen) und Onlineshop-Bestellungen bleiben – nur Projekt-Chats und Verweise auf gelöschte Daten gehen weg
 
 /** Nur auf der Testseite (/erp-test) bzw. lokal erlaubt – nie im Echtbetrieb (/erp) */
 function ist_testseite(): bool
@@ -2368,6 +2369,9 @@ function testdaten_info(): array
         if (in_array($t, $da, true)) {
             $n[$t] = (int)$pdo->query("SELECT COUNT(*) FROM $t")->fetchColumn();
         }
+    }
+    if (in_array('chat', $da, true)) {
+        $n['projektchat'] = (int)$pdo->query("SELECT COUNT(*) FROM chat WHERE kanal LIKE 'p:%'")->fetchColumn();
     }
     return ['erlaubt' => ist_testseite(), 'anzahl' => $n];
 }
@@ -2409,8 +2413,16 @@ function testdaten_loeschen(string $bestaetigung, int $uid): array
         $in = implode(',', array_map(fn($t) => $pdo->quote($t), TESTDATEN_TABELLEN));
         $pdo->exec("DELETE FROM sqlite_sequence WHERE name IN ($in)"); // Nummern starten wieder bei 1
     }
-    if (in_array('geheim', $da, true)) {
-        $pdo->exec("UPDATE geheim SET v = '' WHERE k = 'shop_letzte_sync'"); // Shop-Bestellungen beim nächsten Abgleich neu holen
+    foreach (['chat', 'chat_gelesen', 'chat_mitglieder', 'chat_gruppen'] as $t) { // Projekt-Chats hängen an gelöschten Bauvorhaben
+        if (in_array($t, $da, true)) {
+            $pdo->exec("DELETE FROM $t WHERE kanal LIKE 'p:%'");
+        }
+    }
+    if (in_array('chat', $da, true)) { // verlinkte Kontakte/Projekte/Angebote und Anhänge gibt es nicht mehr
+        $pdo->exec('UPDATE chat SET link_ent = NULL, link_id = NULL, datei_id = NULL WHERE link_ent IS NOT NULL OR datei_id IS NOT NULL');
+    }
+    if (in_array('shop_bestellungen', $da, true)) { // Bestellungen bleiben, Verknüpfung zu Kontakt/Aufgabe wird gelöst
+        $pdo->exec('UPDATE shop_bestellungen SET kunde_id = NULL, aufgabe_id = NULL');
     }
     $pdo->commit();
     $weg = 0;
