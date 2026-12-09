@@ -275,6 +275,91 @@ function preislisten(): array
     return array_map(fn($l) => liste_info($l) + ['preise' => (int)$l['n'], 'aktuell' => $g && (int)$g['id'] === (int)$l['id']], $rows);
 }
 
+/** Preise einer Liste, Schlüssel = Holz|Profil|Seiten|Ausführung|Breite|Stärke */
+function liste_map(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM preise WHERE liste_id = ? AND deleted_at IS NULL');
+    $st->execute([$id]);
+    $m = [];
+    foreach ($st->fetchAll() as $r) {
+        $m[implode('|', [$r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke']])] = $r;
+    }
+    return $m;
+}
+
+function liste_preis_setzen(int $listeId, string $ab, array $r): void
+{
+    db()->prepare('DELETE FROM preise WHERE liste_id = ? AND holz = ? AND profil = ? AND seite = ? AND ausfuehrung = ? AND breite = ? AND staerke = ?')
+        ->execute([$listeId, $r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke']]);
+    db()->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, gueltig_ab, lieferant, quelle, created_by, liste_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke'], $r['ek_lfm'], $ab,
+            $r['lieferant'], $r['quelle'], $r['created_by'], $listeId]);
+}
+
+/**
+ * Jede Preisliste ist ein vollständiger Stand. Der Entwurf wurde von der neuesten Liste kopiert.
+ * Gilt er ab einem Datum VOR dieser neuesten Liste (z. B. heute, während eine Erhöhung ab 1. März schon geplant ist),
+ * dann: Entwurf = Stand an diesem Datum + nur die eingetragenen Änderungen, und die Änderungen auch in spätere Listen übernehmen,
+ * soweit diese den Preis nicht selbst geändert haben. So gilt bis zum Vortag immer der alte Preis und nichts springt zu früh.
+ */
+function liste_zeitlich_einordnen(int $entwurfId, string $ab): void
+{
+    $pdo = db();
+    $srcId = (int)$pdo->query("SELECT id FROM preislisten WHERE status = 'frei' ORDER BY gueltig_ab DESC, nr DESC LIMIT 1")->fetchColumn();
+    if (!$srcId) {
+        return;
+    }
+    $st = $pdo->prepare("SELECT id FROM preislisten WHERE status = 'frei' AND gueltig_ab <= ? ORDER BY gueltig_ab DESC, nr DESC LIMIT 1");
+    $st->execute([$ab]);
+    $basisId = (int)$st->fetchColumn();
+    if ($basisId === $srcId) {
+        return;                                    // normaler Fall: neuer Stand kommt nach allen bisherigen
+    }
+    $draft = liste_map($entwurfId);
+    $src = liste_map($srcId);
+    $set = [];
+    $weg = [];
+    foreach ($draft as $k => $r) {
+        if (!isset($src[$k]) || abs((float)$src[$k]['ek_lfm'] - (float)$r['ek_lfm']) > 0.000001) {
+            $set[$k] = $r;
+        }
+    }
+    foreach ($src as $k => $r) {
+        if (!isset($draft[$k])) {
+            $weg[$k] = true;
+        }
+    }
+    $basis = $basisId ? liste_map($basisId) : [];
+    // Entwurf neu aufbauen: Stand am Stichtag + Änderungen
+    $pdo->prepare('DELETE FROM preise WHERE liste_id = ?')->execute([$entwurfId]);
+    foreach ($basis as $k => $r) {
+        if (!isset($weg[$k]) && !isset($set[$k])) {
+            liste_preis_setzen($entwurfId, $ab, $r);
+        }
+    }
+    foreach ($set as $r) {
+        liste_preis_setzen($entwurfId, $ab, $r);
+    }
+    // spätere Listen: Änderung übernehmen, wo sie den Preis nicht selbst geändert haben
+    $st = $pdo->prepare("SELECT id, gueltig_ab FROM preislisten WHERE status = 'frei' AND gueltig_ab > ? ORDER BY gueltig_ab, nr");
+    $st->execute([$ab]);
+    foreach ($st->fetchAll() as $l) {
+        $m = liste_map((int)$l['id']);
+        $gleich = fn($k) => isset($basis[$k]) ? isset($m[$k]) && abs((float)$m[$k]['ek_lfm'] - (float)$basis[$k]['ek_lfm']) < 0.000001 : !isset($m[$k]);
+        foreach ($set as $k => $r) {
+            if ($gleich($k)) {
+                liste_preis_setzen((int)$l['id'], (string)$l['gueltig_ab'], $r);
+            }
+        }
+        foreach ($weg as $k => $_) {
+            if (isset($m[$k]) && $gleich($k)) {
+                $pdo->prepare('DELETE FROM preise WHERE id = ?')->execute([(int)$m[$k]['id']]);
+            }
+        }
+    }
+}
+
 function liste_freigeben(array $in, int $uid): array
 {
     $e = liste_entwurf();
@@ -290,6 +375,7 @@ function liste_freigeben(array $in, int $uid): array
     }
     $pdo = db();
     $pdo->beginTransaction();
+    liste_zeitlich_einordnen((int)$e['id'], $ab);
     $pdo->prepare("UPDATE preislisten SET status = 'frei', gueltig_ab = ?, notiz = ?, freigegeben_by = ?, freigegeben_at = CURRENT_TIMESTAMP WHERE id = ?")
         ->execute([$ab, mb_substr(trim((string)($in['notiz'] ?? '')), 0, 500), $uid, (int)$e['id']]);
     $pdo->prepare('UPDATE preise SET gueltig_ab = ? WHERE liste_id = ?')->execute([$ab, (int)$e['id']]);
