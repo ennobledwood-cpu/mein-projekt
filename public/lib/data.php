@@ -2351,7 +2351,7 @@ function privat_pruefen(int $id, int $uid): void
 /* ===================== Testdaten löschen (nur Testseite, nur Admin) ===================== */
 /** Tabellen mit Eingaben aus dem Testbetrieb – Stammdaten (Benutzer, Team, Produkte, Preise, Einstellungen) bleiben */
 const TESTDATEN_TABELLEN = ['ansprechpartner', 'chat_mitglieder', 'chat_gruppen', 'chat_gelesen', 'chat', 'pinfos', 'eingang', 'aenderungen', 'verlauf', 'aufgaben', 'muster',
-    'auftrag_positionen', 'auftraege', 'kalk_versionen', 'kalkulationen', 'deals', 'projekte', 'kundenfirma', 'kunden', 'dateien', 'shop_bestellungen'];
+    'auftrag_positionen', 'auftraege', 'kundenlink_log', 'kundenlinks', 'kalk_versionen', 'kalkulationen', 'deals', 'projekte', 'kundenfirma', 'kunden', 'dateien', 'shop_bestellungen'];
 
 /** Nur auf der Testseite (/erp-test) bzw. lokal erlaubt – nie im Echtbetrieb (/erp) */
 function ist_testseite(): bool
