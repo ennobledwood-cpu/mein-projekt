@@ -659,6 +659,9 @@ function erledigt_info(PDO $pdo, array $alt, array $row, int $uid): void
     if ($von === '' || ($alt['typ'] ?? '') === 'Info' || ($alt['kat'] ?? '') === 'privat' || preg_match('/^(ERP|Anfrage-Eingang)/u', $von)) {
         return;
     }
+    if (strcasecmp(trim((string)$alt['wer']), $von) === 0) {
+        return; // sich selbst gegeben – keine Mitteilung
+    }
     $ich = team_name($pdo, $uid) ?: user_name($pdo, $uid);
     if (strcasecmp($ich, $von) === 0) {
         return; // selbst erledigt – keine Mitteilung an sich selbst
