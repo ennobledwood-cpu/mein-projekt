@@ -21,6 +21,12 @@ nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;hei
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
 nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
+.kwb{width:100%;justify-content:flex-start;font-weight:400;text-align:left}.kwpop{position:fixed;z-index:99;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0003;padding:10px;width:318px;max-width:calc(100vw - 16px)}
+.kwk{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.kwk button{border:0;background:none;font-size:22px;cursor:pointer;color:var(--ink);padding:0 10px}
+.kwt{border-collapse:collapse;width:100%}.kwt th{font-size:11px;color:var(--mut);font-weight:600;padding:2px}.kwt td{padding:1px;text-align:center}
+.kwt button{width:100%;min-width:30px;height:32px;border:0;border-radius:7px;background:none;cursor:pointer;color:var(--ink);font:inherit;font-size:14px}.kwt button:hover{background:var(--sky)}
+.kwt button.aus{color:var(--mut);opacity:.6}.kwt button.heute{outline:1px solid var(--sea)}.kwt button.on{background:var(--sea);color:#fff}
+.kwt .kwn{background:light-dark(#eef3f7,#16314a);font-weight:700;font-size:12px;color:var(--sea);width:36px}.kwt .kwn.on{background:var(--pink);color:#fff}.kwf{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
 .nsuche{flex:none;margin:0 0 12px;padding:10px 12px;border-radius:9px;border:1px solid #ffffff33;background:#ffffff12;color:#cfe3f3;text-align:left;font:inherit;font-size:14px;cursor:text}.nsuche:hover{background:#ffffff22}
 .deal[data-proj]{cursor:pointer}
 .karte{position:relative;height:420px;overflow:hidden;background:#dfe7ec;touch-action:none;user-select:none;cursor:grab}.karte:active{cursor:grabbing}.k-tiles img{position:absolute;width:256px;height:256px;max-width:none}
@@ -347,7 +353,8 @@ const dlg=document.getElementById("dlg");
 const SCOPED=["deals","auftraege","muster","aufgaben","kf","projekte","pinfos","eingang","kalks"];
 let FIRMA=1;try{FIRMA=+localStorage.getItem("brm-firma")||1}catch(e){} /* Start: ENNOBLED GmbH (PLAN-04) */
 let V=D;
-function scope(){V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.firma||1)==FIRMA)}
+async function destroyRec(t,id){if(SERVER)await api("delete&t="+t+"&id="+id,{});else D[t]=(D[t]||[]).filter(x=>x.id!=id)}
+function scope(){for(const t of["ansprechpartner","pinfos","eingang"])if(!D[t])D[t]=[];V={...D};for(const t of SCOPED)V[t]=(D[t]||[]).filter(x=>(x.firma||1)==FIRMA)}
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
@@ -657,6 +664,7 @@ function pitchMitKontakt(id,modus,notiz){if(dlg.open)dlg.close();pitch();const f
  const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();
  for(const n of["anrede","titel","vorname","nachname","mail"])if(f.elements[n])f.elements[n].value=k[n]||"";f.elements.firma.value=k.firma;f.elements.tel.value=k.tel||"";
  f.elements.kadresse.value=k.adresse||"";f.elements.kplz.value=k.plz||"";f.elements.kort.value=k.ort||"";f.elements.kland.value=k.land||"AT";f.elements.ksprache.value=k.sprache||"DE";
+ if(k.ist_firma){const h=apVon(k.id).find(a=>a.haupt)||apVon(k.id)[0];apSetzen(f,h||null)}
  f.elements.rolle.value=k.rolle||"";f.elements.rolle.dispatchEvent(new Event("change"));if(k.interessen&&modus=="projekt")f.elements.produkt.value=k.interessen;if(notiz)f.elements.notiz.value=notiz;
  dlg.querySelector("#dups").innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt <b>${esc(k.firma)}</b> – Muster, Verlauf und Interessen bleiben erhalten.${modus=="projekt"?" Jetzt Bauvorhaben ergänzen.":""}</div>`}
 const EMPF_GRENZE=2;
@@ -764,7 +772,7 @@ R.mappe=function(){const p=MAPPE&&projekt(MAPPE);if(!p)return head("Projektmappe
  (ms.length?`<div class="card">${musterHint(p.id,0)}</div>`:"")+
  `<div class="grid2"><div class="card"><h2>Eckdaten</h2>${row("Stand",BVS[pStatus(p)][1])}${pStatus(p)=="aus"?row("Referenzfoto",fotoFahne(p)+` <button type="button" class="btn s" data-foto="${p.id}" data-an="${p.foto_status=="fotografiert"?0:1}">${p.foto_status=="fotografiert"?"zurücksetzen":"✅ fotografiert"}</button>`):""}${row("Foto-Erlaubnis",esc((FOTO_ERL.find(x=>x[0]==(p.foto_erlaubnis||""))||[])[1]))}${row("Bauherr","<b>"+esc(p.bauherr||"–")+"</b>")}${row("Architekt","<b>"+esc(p.architekt||"–")+"</b>")}${row("Anwendung",esc(p.anwendung||""))}
   ${row("Gewähltes Produkt",esc(p.produkt||""))}${row("Profil",esc(p.profil||""))}${row("Breite × Stärke",p.masse?esc(p.masse)+" mm":"")}${row("Fläche",p.flaeche?num(p.flaeche)+" m²":"")}${schaetzHtml(p)}
-  ${row("Entscheidung erwartet",p.entscheidung?fdate(p.entscheidung):"")}${row("Lieferwunsch",p.lieferwunsch?fdate(p.lieferwunsch):"")}${row("Fachberater",esc(p.fachberater||""))}
+  ${row("Entscheidung erwartet",p.entscheidung?fdate(p.entscheidung)+" · "+kwText(p.entscheidung):"")}${row("Lieferwunsch",p.lieferwunsch?fdate(p.lieferwunsch)+" · "+kwText(p.lieferwunsch):"")}${row("Fachberater",esc(p.fachberater||""))}
   ${p.notiz?`<p style="white-space:pre-wrap;margin-top:10px">${esc(p.notiz)}</p>`:""}
   ${holz.length?`<div class="note" style="margin:12px 0 4px">Aus den Angeboten</div>${holz.map(({o,x})=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0">${x.params?bildTag(x.params.familie,36,36):""}<span>${esc(x.t)}<div class="note">${num(x.m)} m² · ${esc(o.nr)} an ${esc(kn(o.kunde))}</div></span></div>`).join("")}`:""}</div>
  <div class="card"><h2>Pläne & Dateien</h2><div id="mfiles"></div></div></div>
@@ -822,10 +830,10 @@ function mappeBeteiligte(p){const ds=V.deals.filter(d=>d.projekt==p.id),ms=V.mus
  const istHw=r=>HANDWERK.includes(r.k?.rolle)||/Zimmer|Tischler|Holzbau|Handwerk|Montage/i.test(r.rolle);
  const andere=sieger?rows.filter(r=>!r.sieg&&nrm(r.x.name)!=nrm(sieger.name)&&r.d&&(AKTIV.includes(r.d.stage)||r.d.stage=="Verschoben")&&istHw(r)):[];
  const ohne=rows.filter(r=>!r.d).length,mitM=rows.filter(r=>r.mm.length).length,mitA=rows.filter(r=>r.oo.length).length;
- const tel=r=>(r.k?.tel||r.x.tel)?`<a class="btn s" href="tel:${esc(r.k?.tel||r.x.tel)}" title="${esc(r.k?.tel||r.x.tel)}">📞</a>`:"";
+ const tel=r=>{const ap=r.d&&r.d.ap?apById(r.d.ap):null;const n=ap?.mobil||r.k?.mobil||r.k?.tel||r.x.tel;return n?`<a class="btn s" href="tel:${esc(n)}" title="${esc(n)}">📞</a>`:""};const tel_alt=r=>(r.k?.tel||r.x.tel)?`<a class="btn s" href="tel:${esc(r.k?.tel||r.x.tel)}" title="${esc(r.k?.tel||r.x.tel)}">📞</a>`:"";
  const infoTags=r=>r.x.infos.map(i=>`<div style="margin-top:3px">${i.art=="zuschlag"?'<span class="tag ok">🏆 Zuschlag</span>':'<span class="tag">📋 soll anfragen</span>'} <span class="note">${i.quelle?"laut "+esc(i.quelle):""}${i.datum?" · "+fdate(i.datum):""}${i.notiz?" · "+esc(i.notiz):""}</span> <button type="button" class="btn s" data-pidel="${i.id}" title="Info löschen" style="min-height:0;padding:0 6px">✕</button></div>`).join("")+(sieger&&!r.sieg&&nrm(r.x.name)!=nrm(sieger.name)&&istHw(r)&&r.d?'<div style="margin-top:3px"><span class="tag pink">kein Zuschlag</span></div>':"");
  const rkey=r=>"n"+nrm(r.x.name);
- const zeile=r=>`<tr${r.sieg?' style="background:light-dark(#fff6d6,#3a3212)"':""}><td><b><a href="#" data-mf="${esc(rkey(r))}" title="Nur ${esc(r.x.name)} anzeigen" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a></b>${r.x.kid?` <a href="#" data-kontakt="${r.x.kid}" title="Kontakt öffnen" style="text-decoration:none">👤</a>`:""}${r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}${infoTags(r)}</td>
+ const zeile=r=>`<tr${r.sieg?' style="background:light-dark(#fff6d6,#3a3212)"':""}><td><b><a href="#" data-mf="${esc(rkey(r))}" title="Nur ${esc(r.x.name)} anzeigen" style="color:inherit;text-decoration:none">${esc(r.x.name)}</a></b>${r.x.kid?` <a href="#" data-kontakt="${r.x.kid}" title="Kontakt öffnen" style="text-decoration:none">👤</a>`:""}${(()=>{const ap=r.d&&r.d.ap?apById(r.d.ap):null;return ap?`<div class="note">👤 ${esc(apName(ap))}${ap.position?" · "+esc(ap.position):""}${ap.mobil?` · <a href="tel:${esc(ap.mobil)}">📱 ${esc(ap.mobil)}</a>`:""}</div>`:r.k?.kontakt?`<div class="note">${esc(r.k.kontakt)}</div>`:""})()}${!r.x.kid?'<div class="note">noch kein Kontakt angelegt</div>':""}${infoTags(r)}</td>
   <td>${esc(r.rolle||"–")}</td>
   <td>${r.d?`<span class="tag ${WON.includes(r.d.stage)?"ok":ZU.includes(r.d.stage)?"":"pink"}">${esc(r.d.stage)}</span><div class="note">${fdate((r.d.created||"").slice(0,10))}${r.d.betreuer?" · "+esc(r.d.betreuer.split(" ")[0]):""}</div>`:`<span class="tag">noch keine Anfrage</span><div><button type="button" class="btn s" data-panfr="${p.id}" ${r.x.kid?`data-pkid="${r.x.kid}"`:`data-pname="${esc(r.x.name)}" data-ptel="${esc(r.x.tel)}"`} style="margin-top:4px">➕ Anfrage anlegen</button></div>`}</td>
   <td>${r.mm.length?r.mm.map(m=>`✓ <span class="note">${esc(m.artikel.replace(/^Musterset:\s*/,""))} · ${fdate(m.datum)}</span>`).join("<br>"):'<span class="note">–</span>'}</td>
@@ -973,6 +981,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
    if(r.verbunden){try{const x=await api("shop_sync",{});toast(`✓ Verbunden – ${x.bestellungen} Bestellungen, ${x.produkte} Produkte geholt`);SHOP=null}catch(e){toast("⚠ "+e.message)}SHOPCFG=await api("shop_config");render()}else toast("Gespeichert")}).catch(e=>toast("⚠ "+e.message));return}
  const pa=e.target.closest("[data-panfr]");if(pa){pitchProjekt(+pa.dataset.panfr,+pa.dataset.pkid||0,pa.dataset.pname||"",pa.dataset.ptel||"");return}
  const mf=e.target.closest("[data-mf]");if(mf){e.preventDefault();MFILT=mf.dataset.mf;render();return}
+ const ape=e.target.closest("[data-apedit]");if(ape){const kid=+ape.dataset.apk,a=ape.dataset.apedit=="neu"?null:apById(+ape.dataset.apedit);setTimeout(()=>apDlg(kid,a),0);if(dlg.open)dlg.close();return}
  const pi=e.target.closest("[data-pinfo]");if(pi){pinfoDlg(+pi.dataset.pinfo);return}
  const pz=e.target.closest("[data-pzu]");if(pz){andereSchliessen(+pz.dataset.pzu);return}
  const pd=e.target.closest("[data-pidel]");if(pd){const i=(D.pinfos||[]).find(x=>x.id==+pd.dataset.pidel);openDlg(`<h2>Info löschen?</h2><p>${esc(i?i.name:"")}: ${i&&i.art=="zuschlag"?"Zuschlag":"soll anfragen"}</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Löschen</button></div>`,()=>destroy("pinfos",+pd.dataset.pidel,"Info gelöscht"));return}
@@ -2405,10 +2414,10 @@ const PROJ_LOCK=["name","adresse","plz","ort","anwendung","flaeche","produkt","p
 const FORMS={
 kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ:"Interessent",betreuer:ME?ME.name:TEAM[1][0],newsletter:false})};
  const others=rel&&canSeeAll()?D.kf.filter(r=>r.kunde==rel.kunde&&r.firma!=FIRMA).map(r=>S.gesellschaften.find(g=>g.id==r.firma)?.name).filter(Boolean):[];
- openDlg(`<h2>${rel?"Kontakt bearbeiten":"Neuer Kontakt"}</h2>${rel?`<p class="note" style="margin-top:-8px">Status: <span class="tag ${KSTAT[kStatus(rel.kunde,rel)][1]}">${KSTAT[kStatus(rel.kunde,rel)][0]}</span>${k0&&k0.created?" · angelegt "+angelegt(k0.created):""}</p>`:""}<input type="hidden" name="kid" value="${rel?rel.kunde:""}">
+ openDlg(`<h2>${rel?"Kontakt bearbeiten":"Neuer Kontakt"}</h2>${rel?`<p class="note" style="margin-top:-8px">Status: <span class="tag ${KSTAT[kStatus(rel.kunde,rel)][1]}">${KSTAT[kStatus(rel.kunde,rel)][0]}</span>${k0&&k0.created?" · angelegt "+angelegt(k0.created):""}</p>`:""}<input type="hidden" name="kid" value="${rel?rel.kunde:""}"><input type="hidden" name="apid" value="${rel?(apVon(rel.kunde).find(a=>a.haupt)||{}).id||"":""}">
  ${rel&&!hatProjekt(rel.kunde)?`<div class="kpsel" style="margin:-4px 0 12px"><span class="note">Noch kein Bauprojekt bei diesem Kontakt.</span><button type="button" class="btn s p" data-zuprojekt="${rel.kunde}">🏠 Wird ein Bauprojekt</button></div>`:""}
  <div class="note" style="margin:-6px 0 10px">Kontaktdaten – gelten für alle Firmen</div><div class="f">
- ${kontaktFelder(x)}</div>
+ ${kontaktFelder(x)}</div>${rel&&k0&&k0.ist_firma?apListeHtml(k0):""}
  <div class="note" style="margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line)">Nur für ${esc(firmaObj()?.name||"")}</div><div class="f">
  <input type="hidden" name="typ" value="${esc(x.typ||"Interessent")}"><label>Zuständig<select name="betreuer">${teamOpts(x.betreuer)}</select></label>
  <label>Kunden-Nr.<input name="kundennr" value="${esc(x.kundennr)}" placeholder="wird automatisch vergeben"></label><label>UID-Nummer<input name="uid" value="${esc(x.uid)}" placeholder="ATU…"></label>
@@ -2423,7 +2432,7 @@ kunde(rel){const k0=rel?kunde(rel.kunde):null;const x={...(k0||{}),...(rel||{typ
   const r={typ:f.elements.typ.value,betreuer:f.elements.betreuer.value,kundennr:val(f,"kundennr"),uid:val(f,"uid"),rechnung:val(f,"rechnung"),liefer:val(f,"liefer"),newsletter:f.elements.newsletter.checked,notiz:val(f,"notiz")};
   const kid=+f.elements.kid.value||0;
   if(!kid&&!rel&&D.kunden.some(k=>k.firma.trim().toLowerCase()==m.firma.toLowerCase()))toast("Hinweis: Es gibt bereits einen Kontakt mit diesem Namen");
-  try{const id=await saveRec("kunden",kid?{...m,id:kid}:m);
+  try{const id=await saveRec("kunden",kid?{...m,id:kid}:m);if(m.ist_firma)await apSpeichern(f,id,true);
    if(!rel&&V.kf.some(z=>z.kunde==id)){toast("⚠ Dieser Kontakt ist hier bereits Kunde");await reload();render();return}
    await saveRec("kf",rel?{...rel,...r,kunde:id}:{...r,kunde:id,firma:FIRMA});
    if(!SERVER)save();await reload();render();toast(rel?"Kontakt gespeichert":"Kontakt angelegt – steht oben unter „Zuletzt angelegt“")}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}});
@@ -2477,7 +2486,7 @@ projekt(p){const x=p||{land:"AT",fachberater:ME?ME.name:"",phase:""};const ds=p?
  <label class="w">Gewähltes Produkt<input name="produkt" list="prodlist3" value="${esc(x.produkt||"")}" placeholder="z. B. Karbonisierte Lärche 3S"><datalist id="prodlist3">${PRODUKTE.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
  <label>Profil<input name="profil" value="${esc(x.profil||"")}" placeholder="z. B. UTS – Stülpschalung"></label><label>Breite × Stärke (mm)<input name="masse" value="${esc(x.masse||"")}" placeholder="z. B. 140 × 21"></label>
  <label>Fläche ca. (m²)<input name="flaeche" type="number" min="0" step="any" value="${esc(x.flaeche)}"></label><label>Fachberater<select name="fachberater">${teamOpts(x.fachberater)}</select></label>
- <label>Entscheidung erwartet<input name="entscheidung" type="date" value="${esc(x.entscheidung)}"></label><label>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date" value="${esc(x.lieferwunsch)}"></label>
+ <label>Entscheidung erwartet${kwFeld("entscheidung",x.entscheidung)}</label><label>Lieferwunsch <span class="note">(geplante Umsetzung)</span>${kwFeld("lieferwunsch",x.lieferwunsch)}</label>
  <label>Foto-Erlaubnis Bauherr <span class="note">(für Referenzfotos)</span><select name="foto_erlaubnis">${FOTO_ERL.map(([v,l])=>`<option value="${v}" ${v==(x.foto_erlaubnis||"")?"selected":""}>${l}</option>`).join("")}</select></label>
  <label class="w">Notiz<textarea name="notiz" rows="2">${esc(x.notiz)}</textarea></label></div>
  ${p?`<div class="note" style="margin:14px 0 6px">Anfragen / Verkaufschancen (${ds.length})</div>${ds.map(d=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(kn(d.kunde))}</b> · ${esc(d.titel)}</span><span class="note">${esc(d.stage)} · ${esc((d.betreuer||"").split(" ")[0])}</span></div>`).join("")||'<p class="note">Noch keine.</p>'}
@@ -2594,7 +2603,7 @@ const kontaktFelder=x=>`<label class="w" style="display:flex;gap:8px;align-items
  <div class="w note" data-ap ${x.ist_firma?"":'style="display:none"'}>Ansprechperson</div>
  ${personHtml(x.vorname||x.nachname||x.titel||x.anrede?x:{nachname:x.ist_firma?(x.kontakt||""):(x.firma||"")})}<div class="w" id="dups"></div>
  <label>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}" ${t==(x.rolle||"")?"selected":""}>${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
- ${telHtml("tel",x.tel||"",x.land||"AT")}<label>E-Mail<input name="mail" type="email" value="${esc(x.mail||"")}"></label>
+ ${telHtml("tel",x.tel||"",x.land||"AT",`<span data-tellab>${x.ist_firma?"Office (Zentrale)":"Telefon / Festnetz"}</span>`)}${apFelderHtml({mobil:(apVon(x.id).find(a=>a.haupt)||{}).mobil||x.mobil,apoffice:(apVon(x.id).find(a=>a.haupt)||{}).office,position:(apVon(x.id).find(a=>a.haupt)||{}).position},x.land)}<label>E-Mail<input name="mail" type="email" value="${esc(x.mail||"")}"></label>
  <label class="w">Straße / Hausnummer<input name="adresse" value="${esc(x.adresse||"")}"></label><label>PLZ<input name="plz" value="${esc(x.plz||"")}" inputmode="numeric"></label><label>Ort<input name="ort" value="${esc(x.ort||"")}"></label>
  <label>Land<select name="land">${landOpts(x.land||"AT")}</select></label><label>Sprache<select name="sprache">${sprOpts(x.sprache||"DE")}</select></label>
  <label class="w">Produktinteressen <span class="note">(mit Komma getrennt)</span><input name="interessen" value="${esc(x.interessen||"")}" placeholder="z. B. Karbonisierte Lärche, Kebony"></label>
@@ -2610,9 +2619,9 @@ function vollWire(f,k,r){const box=f.querySelector("[data-vollst]");if(!box)retu
    :`<div class="msg" style="background:light-dark(#fff6e0,#3a2f12);padding:8px 12px;border-radius:9px"><b>${v.n} von ${v.total}</b> – es fehlt: ${esc(v.fehlt.join(", "))}
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:6px"><input type="checkbox" name="vollst_ok" style="width:22px;min-height:22px" ${ok?"checked":""}> Reicht so – fehlende Angaben werden nicht gebraucht</label></div>`};
  f.addEventListener("input",upd);f.addEventListener("change",e=>{if(e.target.name!="vollst_ok")upd()});upd()}
-function kontaktWire(f){const cb=f.elements.ist_firma;const tg=()=>{const fi=cb.checked;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none"};
+function kontaktWire(f){const cb=f.elements.ist_firma;const tg=()=>{const fi=cb.checked;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none";firmaAnsicht(f,fi)};apWire(f);
  cb.addEventListener("change",()=>{tg();sync()});const sync=personWire(f,()=>cb.checked);tg();telWire(f,"tel","land");plzWire(f,"plz","ort","land")}
-const kontaktLesen=f=>({...personLesen(f),firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked,interessen:f.elements.interessen?val(f,"interessen"):"",
+const kontaktLesen=f=>({...personLesen(f),mobil:f.elements.mobil&&f.elements.mobil.value.trim()?telVal(f,"mobil"):"",firma:f.elements.ist_firma.checked?val(f,"firma"):personName(personLesen(f)),kontakt:f.elements.ist_firma.checked?personName(personLesen(f)):"",rolle:f.elements.rolle.value,tel:telVal(f,"tel"),mail:val(f,"mail"),adresse:val(f,"adresse"),plz:val(f,"plz"),ort:val(f,"ort"),land:f.elements.land.value,sprache:f.elements.sprache.value,ist_firma:f.elements.ist_firma.checked,interessen:f.elements.interessen?val(f,"interessen"):"",
  ...(f.elements.kquelle?{quelle:f.elements.kquelle.value,zusatz:[...f.querySelectorAll("[name=kzusatz]:checked")].map(x=>x.value).join(","),vollst_ok:!!(f.elements.vollst_ok&&f.elements.vollst_ok.checked)}:{})});
 /* Lieferadresse für Muster aus dem Pitch */
 const adrFehlt=f=>[["kadresse","Straße"],["kplz","PLZ"],["kort","Ort"]].filter(([n])=>!val(f,n)).map(([,l])=>l);
@@ -2644,10 +2653,11 @@ function pitchWire(f,run){
   if(["kauf","anbieter","sonstiges"].includes(m)){if(!val(f,"anliegen"))return stop("Bitte kurz eintragen, was er möchte",f.elements.anliegen);
    if(!personName(personLesen(f))&&!val(f,"firma")&&!telVal(f,"tel"))return stop("Bitte zumindest Name oder Telefon eintragen",f.elements.vorname||f.elements.firma)}},true);
  // Privatperson / Firma
+ apWire(f);
  const pa=f.querySelector("[data-part]");pa.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>{f.elements.ist_firma.value=b.dataset.pa;pa.querySelectorAll("[data-pa]").forEach(x=>x.classList.toggle("p",x==b));
   const fi=!!b.dataset.pa;f.querySelector("[data-fn]").style.display=fi?"":"none";f.querySelector("[data-ap]").style.display=fi?"":"none";
   [...f.querySelectorAll('[data-qwrap] option')].forEach(o=>{if(o.textContent=="QR-Code"){o.hidden=fi;o.disabled=fi}});if(fi&&f.elements.quelle.value=="QR-Code")setQuelle(f,"")
-  if(fi&&f.elements.firma.value==personName(personLesen(f)))f.elements.firma.value="";psync()});
+  if(fi&&f.elements.firma.value==personName(personLesen(f)))f.elements.firma.value="";firmaAnsicht(f,fi);psync()});
  const psync=personWire(f,()=>!!f.elements.ist_firma.value);plzWire(f,"kplz","kort","kland");plzWire(f,"pplz","port","pland");
  // Land → Vorwahl, Sprache, Land der Baustelle (solange nicht von Hand geändert)
  telWire(f,"tel","kland");let sprHand=false,plHand=false;f.elements.ksprache.addEventListener("change",()=>sprHand=true);f.elements.pland.addEventListener("change",()=>plHand=true);
@@ -2691,10 +2701,11 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="note" style="margin:6px 0">Wer fragt an?</div><input type="hidden" name="ist_firma" value="">
  <div class="tools" style="margin:0 0 8px" data-part><button type="button" class="btn s p" data-pa="">👤 Privatperson</button><button type="button" class="btn s" data-pa="1">🏢 Firma</button></div><div class="f">
  <label class="w" data-fn style="display:none">Firmenname<input name="firma" autocomplete="off" placeholder="z. B. Zimmerei Huber GmbH"></label>
- <div class="w note" data-ap style="display:none;margin-bottom:-4px">Ansprechperson</div>
+ <div class="w" data-apwahl></div><input type="hidden" name="apid">
+ <div class="w note" data-ap style="display:none;margin-bottom:-4px">Ansprechpartner</div>
  ${personHtml({})}<div class="w" id="dups"></div>
  <label data-lang>Rolle<select name="rolle">${ROLLEN.map(t=>`<option value="${esc(t)}">${t?esc(t):"– bitte wählen –"}</option>`).join("")}</select></label>
- ${telHtml("tel","","AT")}<label>E-Mail<input name="mail" type="email"></label>
+ ${telHtml("tel","","AT",'<span data-tellab>Telefon / Festnetz</span>')}${apFelderHtml({},"AT")}<label>E-Mail<input name="mail" type="email"></label>
  <label class="w" data-adr>Straße / Hausnummer <span class="note">(für Muster und Angebot)</span><input name="kadresse" autocomplete="off"></label><label data-adr>PLZ<input name="kplz" inputmode="numeric"></label><label data-adr>Ort<input name="kort"></label>
  <label>Land<select name="kland">${landOpts("AT")}</select></label><label>Sprache<select name="ksprache">${sprOpts("DE")}</select></label></div>
  <div class="f" data-kurz style="display:none;margin-top:12px"><label class="w"><b style="color:var(--ink)">Was möchte er?</b><textarea name="anliegen" rows="3"></textarea></label>
@@ -2713,18 +2724,18 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="w" data-welt></div><div class="w" data-prods></div>
  <label class="w">Produkte <span class="note">(mehrere möglich – antippen oder frei eingeben, mit Komma getrennt)</span><input name="produkt" autocomplete="off" placeholder="wird durch Auswahl gesetzt"></label>
  <div class="w" data-mbox><input type="hidden" name="mlist"><button type="button" class="btn s" data-mopen>📦 An Musterversand übergeben …</button><div data-mpanel></div></div>
- <label data-nurprojekt>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label data-nurprojekt>Lieferwunsch <span class="note">(geplante Umsetzung)</span><input name="lieferwunsch" type="date"></label><label data-nurprojekt>Entscheidung erwartet<input name="entscheidung" type="date"></label></div>
+ <label data-nurprojekt>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label data-nurprojekt>Lieferwunsch <span class="note">(geplante Umsetzung)</span>${kwFeld("lieferwunsch","")}</label><label data-nurprojekt>Entscheidung erwartet${kwFeld("entscheidung","")}</label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
  <label class="w" data-lang>Notiz<textarea name="notiz" rows="2"></textarea></label>
  <div class="w" data-quelle><div class="f">${srcHtml({})}</div></div><label><span data-ftxt>Fachberater</span><select name="betreuer">${teamOpts(TEAM[1][0])}</select></label><label data-lang style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="uebergabe" style="width:22px;min-height:22px"> Direkt an Fachberater übergeben</label>
- <label data-lang>Nächste Aktion<select name="next">${["Materialauswahl senden","Muster senden","Beratungstermin vereinbaren","Rückruf","Unterlagen senden"].map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div>
+ <label data-lang>Nächste Aktion<select name="next">${NEXT_AKT.map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Pitch speichern</button></div>`,async f=>{
   const g=n=>val(f,n);const kid=+f.elements.kid.value||0,pid=+f.elements.pid.value||0;
   try{
    const istF=!!f.elements.ist_firma.value,tel=telVal(f,"tel");
    const mlist=(f.elements.mlist.value||"").split("|").filter(Boolean);
    if(mlist.length){const fehlt=adrFehlt(f);if(fehlt.length){toast("⚠ Für den Musterversand fehlt noch: "+fehlt.join(", "));return false}}
-   const pers=personLesen(f);const kd={...pers,firma:istF?g("firma"):personName(pers),kontakt:istF?personName(pers):"",rolle:f.elements.rolle.value,tel,mail:g("mail"),adresse:g("kadresse"),plz:g("kplz"),ort:g("kort"),land:f.elements.kland.value,sprache:f.elements.ksprache.value,ist_firma:istF};
+   const pers=personLesen(f);const kd={...pers,mobil:f.elements.mobil.value.trim()?telVal(f,"mobil"):"",firma:istF?g("firma"):personName(pers),kontakt:istF?personName(pers):"",rolle:f.elements.rolle.value,tel,mail:g("mail"),adresse:g("kadresse"),plz:g("kplz"),ort:g("kort"),land:f.elements.kland.value,sprache:f.elements.ksprache.value,ist_firma:istF};
    const art=f.elements.art_anfrage.value;if(art=="anbieter"&&!kd.rolle)kd.rolle="Lieferant";
    const kontaktSpeichern=async()=>{let id;if(kid){const K=kunde(kid);const m={...K};for(const[k,v]of Object.entries(kd))if(v&&(!K[k]||k=="firma"))m[k]=v;id=await saveRec("kunden",m)}else id=await saveRec("kunden",kd);
     if(SERVER)await reload();
@@ -2758,7 +2769,8 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
    if(mlist.length)await saveRec("muster",{firma:FIRMA,kunde:id,projekt:proj||0,artikel:"Musterset: "+mlist.join(", "),datum:today(),status:"Offen",adresse:lieferAdr(f)});
    const src=await srcRead(f);
    const titel=(f.elements.anwendung.value||"Anfrage")+" – "+(g("pname")||(proj&&projekt(proj)?projekt(proj).name:"")||g("firma"));
-   const did=await saveRec("deals",{firma:FIRMA,kunde:id,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:mlist.length?"Bemusterung":"Neue Anfrage",wahrsch:mlist.length?30:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name,kanal:f.elements.kanal.value});
+   const apId=istF?await apSpeichern(f,id):0;
+   const did=await saveRec("deals",{firma:FIRMA,kunde:id,ap:apId||0,projekt:proj||0,titel,produkt:g("produkt"),m2:+f.elements.m2.value||0,wert:0,stage:mlist.length?"Bemusterung":"Neue Anfrage",wahrsch:mlist.length?30:10,next_action:f.elements.next.value,next_date:f.elements.next_date.value,betreuer:f.elements.betreuer.value,verlust:"",verlust_notiz:"",quelle:src.quelle,quelle_detail:src.quelle_detail,empfehler:src.empfehler,empfehler_name:src.empfehler_name,kanal:f.elements.kanal.value});
    if(g("rohtext")||g("notiz"))await saveRec("verlauf",{firma:FIRMA,deal:did,kunde:id,art:f.elements.kanal.value=="Telefon"?"Anruf":f.elements.kanal.value=="Persönlich"?"Termin":"E-Mail",ergebnis:"Anfrage ("+f.elements.kanal.value+")",notiz:[g("notiz"),g("rohtext")].filter(Boolean).join("\n\n— Originaltext —\n"),wer:me,datum:today()});
    const ueb=f.elements.uebergabe.checked&&f.elements.betreuer.value!=me;
    await saveRec("aufgaben",ueb?{firma:FIRMA,t:"Übergabe: "+titel+" ("+g("firma")+") – "+f.elements.next.value+(g("notiz")?" – "+g("notiz"):""),wer:f.elements.betreuer.value,von:me,bis:f.elements.next_date.value,done:false,typ:"Übergabe",ergebnis:"",deal:did}
@@ -2825,17 +2837,86 @@ function dupWatch(){const f=dlg.querySelector("form"),box=dlg.querySelector("#du
    if(f.elements.ist_firma&&f.elements.ist_firma.type=="checkbox"){f.elements.ist_firma.checked=!!k.ist_firma;f.elements.ist_firma.dispatchEvent(new Event("change"))}
    if(f.elements.land)f.elements.land.value=k.land||"AT";if(f.elements.sprache)f.elements.sprache.value=k.sprache||"DE";
    if(f.elements.kadresse){f.elements.kadresse.value=k.adresse||"";f.elements.kplz.value=k.plz||"";f.elements.kort.value=k.ort||"";f.elements.kland.value=k.land||"AT";f.elements.ksprache.value=k.sprache||"DE";
-    const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();f.elements.firma.value=k.firma;f.elements.rolle.dispatchEvent(new Event("change"));if(f._kontaktGewaehlt)f._kontaktGewaehlt(k.id)}
+    const pb=f.querySelector(`[data-pa="${k.ist_firma?1:""}"]`);if(pb)pb.click();f.elements.firma.value=k.firma;f.elements.rolle.dispatchEvent(new Event("change"));if(f._kontaktGewaehlt)f._kontaktGewaehlt(k.id);
+    if(k.ist_firma&&f.elements.apid){const h=apVon(k.id).find(a=>a.haupt)||apVon(k.id)[0];apSetzen(f,h||null)}}
    box.innerHTML=`<div class="msg ok" style="padding:10px 12px;border-radius:9px">Bestehender Kontakt übernommen – wird bei ${esc(firmaObj()?.name||"")} als Kunde hinzugefügt. Änderungen an den Kontaktdaten gelten für alle Firmen.</div>`})};
  for(const n of["firma","mail","tel",A,P])if(f.elements[n])f.elements[n].addEventListener("input",()=>{if(!+f.elements.kid.value)run()})}
+
+
+/* ===================== Datum mit Kalenderwoche (Lieferwunsch, Entscheidung erwartet) ===================== */
+function isoKW(iso){const d=new Date(iso+"T12:00:00Z");const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));const dn=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-dn+3);
+ const j=t.getUTCFullYear();const f=new Date(Date.UTC(j,0,4));return [Math.round(((t-f)/864e5-3+((f.getUTCDay()+6)%7))/7)+1,j]}
+const kwText=iso=>{if(!iso)return "";const[w,j]=isoKW(iso);return `KW ${w}${j!=new Date().getFullYear()?" · "+j:""}`};
+const kwBtnLabel=iso=>iso?`📅 ${fdate(iso)} · <b>${kwText(iso)}</b>`:"📅 Datum oder KW wählen";
+/** Feld: verstecktes Datum (ISO) + Knopf, der einen Kalender mit Kalenderwochen öffnet */
+const kwFeld=(name,v)=>`<input type="hidden" name="${name}" value="${esc(v||"")}"><button type="button" class="btn kwb" data-kwfor="${name}">${kwBtnLabel(v)}</button>`;
+function kwOpen(btn){const f=btn.closest("form");const inp=f&&f.elements[btn.dataset.kwfor];if(!inp||inp.readOnly||inp.disabled)return;
+ document.querySelectorAll(".kwpop").forEach(x=>x.remove());const pop=document.createElement("div");pop.className="kwpop";(btn.closest("dialog")||document.body).appendChild(pop);
+ let c=inp.value?new Date(inp.value+"T12:00:00"):new Date();let y=c.getFullYear(),m=c.getMonth();const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+ const setze=v=>{inp.value=v;btn.innerHTML=kwBtnLabel(v);inp.dispatchEvent(new Event("change",{bubbles:true}));pop.remove()};
+ const draw=()=>{const erst=new Date(y,m,1);const start=new Date(y,m,1-((erst.getDay()+6)%7));let h=`<div class="kwk"><button type="button" data-kwm="-1">‹</button><b>${erst.toLocaleDateString("de-AT",{month:"long",year:"numeric"})}</b><button type="button" data-kwm="1">›</button></div>
+  <table class="kwt"><tr><th>KW</th>${["Mo","Di","Mi","Do","Fr","Sa","So"].map(t=>`<th>${t}</th>`).join("")}</tr>`;
+  const heute=iso(new Date());for(let r=0;r<6;r++){const mo=new Date(start);mo.setDate(start.getDate()+r*7);if(r>3&&mo.getMonth()!=m&&mo>erst)break;const mi=iso(mo);const [w]=isoKW(mi);
+   h+=`<tr><td><button type="button" class="kwn ${inp.value&&isoKW(inp.value)[0]==w&&isoKW(inp.value)[1]==isoKW(mi)[1]?"on":""}" data-kwd="${mi}" title="ganze Woche (ab Montag)">${w}</button></td>`;
+   for(let i=0;i<7;i++){const d=new Date(mo);d.setDate(mo.getDate()+i);const v=iso(d);h+=`<td><button type="button" class="${d.getMonth()!=m?"aus":""} ${v==inp.value?"on":""} ${v==heute?"heute":""}" data-kwd="${v}">${d.getDate()}</button></td>`}h+="</tr>"}
+  pop.innerHTML=h+`</table><div class="kwf"><span class="note">KW antippen = ganze Woche</span><button type="button" class="btn s" data-kwx>Löschen</button></div>`};
+ draw();const r=btn.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(r.left,innerWidth-326))+"px";pop.style.top=(r.bottom+330>innerHeight?Math.max(8,r.top-330):r.bottom+4)+"px";
+ pop.onclick=e=>{e.preventDefault();e.stopPropagation();const a=e.target.closest("[data-kwm]");if(a){m+=+a.dataset.kwm;if(m<0){m=11;y--}if(m>11){m=0;y++}draw();return}
+  const d=e.target.closest("[data-kwd]");if(d){setze(d.dataset.kwd);return}if(e.target.closest("[data-kwx]"))setze("")};
+ setTimeout(()=>document.addEventListener("pointerdown",function zu(e){if(!pop.contains(e.target)&&e.target!=btn){pop.remove();document.removeEventListener("pointerdown",zu,true)}},true),0)}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-kwfor]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();kwOpen(b)},true);
+
+/* ===================== Firma & Ansprechpartner (mehrere je Firma) ===================== */
+const NEXT_AKT=["Materialauswahl senden","Muster senden","Beratungstermin vereinbaren","Rückruf","Unterlagen senden","Angebot erstellen","Teilrechnung erstellen"];
+const POSITIONEN=["Geschäftsführer","Inhaber / Eigentümer","Projektleiter","Bauleiter","Einkauf","Buchhaltung","Assistenz","Sonstiges"];
+const apVon=kid=>(D.ansprechpartner||[]).filter(a=>a.kunde==kid);
+const apName=a=>a?[a.titel,a.vorname,a.nachname].filter(Boolean).join(" "):"";
+const apById=id=>(D.ansprechpartner||[]).find(a=>a.id==id);
+/** Zusatzfelder für Firmen (Position, Office/Durchwahl des Ansprechpartners) + Mobil für alle */
+function apFelderHtml(x,land){x=x||{};return `${telHtml("mobil",x.mobil||"",land||"AT","Mobil")}
+ ${telHtml("apoffice",x.apoffice||"",land||"AT","Office / Durchwahl").replace("<label>",'<label data-firmonly style="display:none">')}
+ <div class="w" data-firmonly style="display:none"><div class="note" style="margin:2px 0 6px">Position <span class="note">(antippen)</span></div><input type="hidden" name="position" value="${esc(x.position||"")}">
+  <div class="tools" style="margin:0" data-posw>${POSITIONEN.map(p=>`<button type="button" class="btn s ${p==x.position?"p":""}" data-pos="${esc(p)}">${esc(p)}</button>`).join("")}<input data-posfrei placeholder="andere …" value="${esc(x.position&&!POSITIONEN.includes(x.position)?x.position:"")}" style="max-width:160px"></div></div>`}
+function apWire(f){const box=f.querySelector("[data-posw]");if(!box)return;
+ box.onclick=e=>{const b=e.target.closest("[data-pos]");if(!b)return;const on=f.elements.position.value!=b.dataset.pos;f.elements.position.value=on?b.dataset.pos:"";box.querySelectorAll("[data-pos]").forEach(x=>x.classList.toggle("p",on&&x==b));box.querySelector("[data-posfrei]").value=""};
+ box.querySelector("[data-posfrei]").oninput=e=>{f.elements.position.value=e.target.value.trim();box.querySelectorAll("[data-pos]").forEach(x=>x.classList.remove("p"))};
+ telWire(f,"mobil",f.elements.kland?"kland":"land");telWire(f,"apoffice",f.elements.kland?"kland":"land")}
+/** Firma ja/nein: Felder ein-/ausblenden, Beschriftung Telefon */
+function firmaAnsicht(f,fi){f.querySelectorAll("[data-firmonly]").forEach(x=>x.style.display=fi?"":"none");f.querySelectorAll("[data-tellab]").forEach(x=>x.textContent=fi?"Office (Zentrale)":"Telefon / Festnetz");if(fi)apAuswahl(f)}
+function apSetzen(f,a){const k=kunde(+(f.elements.kid?.value||0));for(const n of["anrede","titel","vorname","nachname"])if(f.elements[n])f.elements[n].value=a?a[n]||"":"";
+ const setTel=(n,v)=>{if(!f.elements[n])return;const vw=f.elements[n+"_vw"];const p=vw&&v&&[...vw.options].map(o=>o.value).sort((x,y)=>y.length-x.length).find(x=>v.startsWith(x));if(p){vw.value=p;f.elements[n].value=v.slice(p.length).trim()}else f.elements[n].value=v||""};
+ setTel("mobil",a?a.mobil:"");setTel("apoffice",a?a.office:"");if(f.elements.mail)f.elements.mail.value=a?(a.mail||k?.mail||""):(k?.mail||"");
+ f.elements.position.value=a?a.position||"":"";f.querySelectorAll("[data-pos]").forEach(x=>x.classList.toggle("p",!!a&&x.dataset.pos==a.position));const fr=f.querySelector("[data-posfrei]");if(fr)fr.value=a&&a.position&&!POSITIONEN.includes(a.position)?a.position:"";
+ f.elements.apid.value=a?a.id:"";apAuswahl(f)}
+/** Im Pitch: bestehende Firma gewählt → ihre Ansprechpartner zum Anklicken oder „weiterer Ansprechpartner“ */
+function apAuswahl(f){const box=f.querySelector("[data-apwahl]");if(!box)return;const kid=+(f.elements.kid?.value||0);const aps=kid?apVon(kid):[];
+ if(!aps.length){box.innerHTML="";return}const sel=+f.elements.apid.value;
+ box.innerHTML=`<div class="note" style="margin:0 0 6px">Ansprechpartner bei <b>${esc(kn(kid))}</b>:</div><div class="tools" style="margin:0 0 6px">${aps.map(a=>`<button type="button" class="btn s ${a.id==sel?"p":""}" data-apw="${a.id}">👤 ${esc(apName(a))}${a.position?` <span class="note">· ${esc(a.position)}</span>`:""}</button>`).join("")}<button type="button" class="btn s ${!sel?"p":""}" data-apw="neu">➕ weiterer Ansprechpartner</button></div>`;
+ box.onclick=e=>{const b=e.target.closest("[data-apw]");if(!b)return;apSetzen(f,b.dataset.apw=="neu"?null:apById(+b.dataset.apw))}}
+/** Ansprechpartner speichern (neu oder geändert) – liefert die ID */
+async function apSpeichern(f,kid,haupt){const pers=personLesen(f);if(!kid||(!pers.nachname&&!pers.vorname))return +(f.elements.apid?.value||0)||0;
+ const alt=apById(+(f.elements.apid?.value||0));const tv=n=>f.elements[n]&&f.elements[n].value.trim()?telVal(f,n):"";
+ const d={kunde:kid,anrede:pers.anrede,titel:pers.titel,vorname:pers.vorname,nachname:pers.nachname||pers.vorname,position:f.elements.position?.value||"",mobil:tv("mobil"),office:tv("apoffice"),mail:val(f,"mail"),notiz:alt?.notiz||"",haupt:alt?alt.haupt:(haupt||!apVon(kid).length)};
+ if(alt&&apName(alt)==apName(d)&&["position","mobil","office","mail"].every(k=>(alt[k]||"")==(d[k]||"")))return alt.id;
+ return await saveRec("ansprechpartner",alt?{...alt,...d}:d)}
+/** Weitere Ansprechpartner im Kontakt-Fenster */
+function apListeHtml(k){const aps=apVon(k.id).filter(a=>!a.haupt);
+ return `<div class="note" style="margin:14px 0 6px">Weitere Ansprechpartner</div>${aps.map(a=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(apName(a))}</b>${a.position?` · ${esc(a.position)}`:""}<div class="note">${[a.mobil?"📱 "+esc(a.mobil):"",a.office?"☎️ "+esc(a.office):"",a.mail?esc(a.mail):""].filter(Boolean).join(" · ")}</div></span><span style="display:flex;gap:4px">${a.mobil?`<a class="btn s" href="tel:${esc(a.mobil)}">📞</a>`:""}<button type="button" class="btn s" data-apedit="${a.id}" data-apk="${k.id}">✏️</button></span></div>`).join("")||'<p class="note">Noch keine weiteren.</p>'}
+ <button type="button" class="btn s" data-apedit="neu" data-apk="${k.id}" style="margin-top:8px">➕ Ansprechpartner hinzufügen</button>`}
+function apDlg(kid,a){const k=kunde(kid);openDlg(`<h2>${a?"Ansprechpartner bearbeiten":"Neuer Ansprechpartner"}</h2><p class="note" style="margin-top:-8px">bei ${esc(k?k.firma:"")}</p><input type="hidden" name="kid" value="${kid}"><input type="hidden" name="apid" value="${a?a.id:""}">
+ <div class="f">${personHtml(a||{})}${apFelderHtml({mobil:a?.mobil,apoffice:a?.office,position:a?.position},k?.land)}<label>E-Mail<input name="mail" type="email" value="${esc(a?.mail||"")}"></label><label class="w">Notiz<input name="apnotiz" value="${esc(a?.notiz||"")}"></label></div>
+ <div class="act">${a?'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Löschen</button>':""}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
+  try{if(del)await destroyRec("ansprechpartner",a.id);else{const id=await apSpeichern(f,kid,false);const x=apById(id);if(x&&val(f,"apnotiz")!=(x.notiz||""))await saveRec("ansprechpartner",{...x,notiz:val(f,"apnotiz")})}
+   if(!SERVER)save();await reload();render();toast(del?"Ansprechpartner gelöscht":"Ansprechpartner gespeichert");setTimeout(()=>{const kk=kunde(kid);if(kk)editKontakt(kk)},0)}catch(e){toast("⚠ "+e.message)}});
+ const f=dlg.querySelector("form");firmaAnsicht(f,true);apWire(f)}
 /* Kontakt aus der zentralen Liste bearbeiten */
-function editKontakt(k){const rs=D.kf.filter(r=>r.kunde==k.id);openDlg(`<h2>Kontakt</h2><div class="f">
- ${kontaktFelder(k)}</div>
+function editKontakt(k){const rs=D.kf.filter(r=>r.kunde==k.id);openDlg(`<h2>Kontakt</h2><input type="hidden" name="kid" value="${k.id}"><input type="hidden" name="apid" value="${(apVon(k.id).find(a=>a.haupt)||{}).id||""}"><div class="f">
+ ${kontaktFelder(k)}</div>${k.ist_firma?apListeHtml(k):""}
  <div class="note" style="margin:14px 0 6px">Kunde bei</div>${rs.map(r=>{const g=S.gesellschaften.find(x=>x.id==r.firma);return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g?g.name:"?")}</b> · ${esc(r.typ)} · ${esc(r.kundennr||"")}</span><span class="note">${r.newsletter?"Newsletter ✓":"kein Newsletter"} · ${esc(r.betreuer||"")}</span></div>`}).join("")||'<p class="note">Noch bei keiner Firma Kunde.</p>'}
  <div id="files"></div><div class="note" style="margin:14px 0 6px">Aufgabenverlauf</div><div id="tverl"></div>
  <div class="act">${rs.length?"":'<button class="btn" value="del" formnovalidate style="margin-right:auto;color:var(--pink)">Kontakt löschen</button>'}<button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async(f,del)=>{
  if(del){destroy("kunden",k.id,"Kontakt gelöscht");return}
- try{await saveRec("kunden",{id:k.id,...kontaktLesen(f)});if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});kontaktWire(dlg.querySelector("form"));vollWire(dlg.querySelector("form"),k,D.kf.find(r=>r.kunde==k.id&&r.firma==FIRMA));filesBlock("kunden",k.id);aufgVerlauf(dlg.querySelector("#tverl"),"k"+k.id,a=>a.kunde==k.id)}
+ try{await saveRec("kunden",{id:k.id,...kontaktLesen(f)});if(f.elements.ist_firma.checked)await apSpeichern(f,k.id,true);if(!SERVER)save();await reload();render();toast("Kontakt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});kontaktWire(dlg.querySelector("form"));vollWire(dlg.querySelector("form"),k,D.kf.find(r=>r.kunde==k.id&&r.firma==FIRMA));filesBlock("kunden",k.id);aufgVerlauf(dlg.querySelector("#tverl"),"k"+k.id,a=>a.kunde==k.id)}
 /* Fotos & Dateien zu einem Datensatz */
 /* Fotos & Dateien zu einem Datensatz – mit Art, Zeitstempel und Dateien aus verknüpften Aufgaben */
 const FB={};

@@ -51,6 +51,14 @@ function schema(): array
             // v27: wie aufmerksam geworden, zusätzliche Rollen (z. B. Architekt, der auch vermittelt), „Reicht so“ trotz fehlender Angaben
             'quelle' => ['quelle', 's', false, 200], 'zusatz' => ['zusatzrollen', 's', false, 100],
             'vollst_ok' => ['vollst_ok', 'b', false, null],
+            'mobil' => ['mobil', 's', false, 60], // v28: Mobil zusätzlich zu tel (Festnetz/Office bzw. Zentrale bei Firmen)
+        ],
+        // v28: Ansprechpartner einer Firma (mehrere je Firma)
+        'ansprechpartner' => [
+            'kunde' => ['kunde_id', 'i', true, 'kunden'], 'anrede' => ['anrede', 'e', false, ['', 'Herr', 'Frau']], 'titel' => ['titel', 's', false, 60],
+            'vorname' => ['vorname', 's', false, 100], 'nachname' => ['nachname', 's', true, 100], 'position' => ['position', 's', false, 100],
+            'mobil' => ['mobil', 's', false, 60], 'office' => ['office', 's', false, 60], 'mail' => ['mail', 's', false, 200],
+            'notiz' => ['notiz', 's', false, 1000], 'haupt' => ['haupt', 'b', false, null],
         ],
         // Kundenbeziehung je Firma: eigene Nummer, Adressen, Status, Einwilligung
         'kundenfirma' => [
@@ -71,6 +79,7 @@ function schema(): array
             'quelle_detail' => ['quelle_detail', 's', false, 200],
             'kanal' => ['kanal', 'e', false, ['', 'Telefon', 'E-Mail', 'Kontaktformular', 'Onlineshop', 'Persönlich']],
             'empfehler' => ['empfehler_id', 'o', false, 'kunden'], 'empfehler_name' => ['empfehler_name', 's', false, 200],
+            'ap' => ['ap_id', 'o', false, 'ansprechpartner'], // v28: mit welchem Ansprechpartner der Firma
             // Etappe 2 „Geld“: Anzahlung, Teilrechnung, Zahlung, GF-Freigabe, Schlussrechnung
             'anzahlung_pct' => ['anzahlung_pct', 'f', false, null], 'tr_nr' => ['tr_nr', 's', false, 60], 'tr_betrag' => ['tr_betrag', 'f', false, null],
             'tr_datum' => ['tr_datum', 'd', false, null], 'zahlung_datum' => ['zahlung_datum', 'd', false, null], 'zahlung_betrag' => ['zahlung_betrag', 'f', false, null],
@@ -249,6 +258,10 @@ function ensure_schema(): void
         migrate_v27($pdo);
         $v = 27;
     }
+    if ($v === 27) {
+        migrate_v28($pdo);
+        $v = 28;
+    }
     if ($v >= 1) {
         return; // bestehende Datenbank ist aktuell
     }
@@ -297,8 +310,35 @@ function ensure_schema(): void
     migrate_v25($pdo);
     migrate_v26($pdo);
     migrate_v27($pdo);
+    migrate_v28($pdo);
 }
 
+/** v28: Ansprechpartner je Firma (Position, Mobil, Office), Mobil bei Kontakten, Anfrage → Ansprechpartner */
+function migrate_v28(PDO $pdo): void
+{
+    $pdo->beginTransaction();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ansprechpartner (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kunde_id INTEGER NOT NULL, anrede TEXT NOT NULL DEFAULT '', titel TEXT NOT NULL DEFAULT '',
+        vorname TEXT NOT NULL DEFAULT '', nachname TEXT NOT NULL DEFAULT '', position TEXT NOT NULL DEFAULT '',
+        mobil TEXT NOT NULL DEFAULT '', office TEXT NOT NULL DEFAULT '', mail TEXT NOT NULL DEFAULT '', notiz TEXT NOT NULL DEFAULT '', haupt INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT)");
+    $pdo->exec('CREATE INDEX IF NOT EXISTS ansprechpartner_kunde ON ansprechpartner (kunde_id)');
+    $cols = array_column($pdo->query('PRAGMA table_info(kunden)')->fetchAll(), 'name');
+    if (!in_array('mobil', $cols, true)) {
+        $pdo->exec("ALTER TABLE kunden ADD COLUMN mobil TEXT NOT NULL DEFAULT ''");
+    }
+    $cols = array_column($pdo->query('PRAGMA table_info(deals)')->fetchAll(), 'name');
+    if (!in_array('ap_id', $cols, true)) {
+        $pdo->exec('ALTER TABLE deals ADD COLUMN ap_id INTEGER');
+    }
+    // bisherige Ansprechperson einer Firma wird Haupt-Ansprechpartner
+    $pdo->exec("INSERT INTO ansprechpartner (kunde_id, anrede, titel, vorname, nachname, haupt)
+        SELECT id, COALESCE(anrede, ''), COALESCE(titel, ''), COALESCE(vorname, ''), COALESCE(NULLIF(nachname, ''), kontakt), 1 FROM kunden
+        WHERE deleted_at IS NULL AND ist_firma = 1 AND (COALESCE(nachname, '') <> '' OR COALESCE(kontakt, '') <> '')
+        AND id NOT IN (SELECT kunde_id FROM ansprechpartner)");
+    $pdo->exec('PRAGMA user_version = 28');
+    $pdo->commit();
+}
 /** v27: Kontakt – Quelle, Zusatzrollen (Vermittler/Lieferant), „Reicht so“ (gilt trotz fehlender Angaben als vollständig) */
 function migrate_v27(PDO $pdo): void
 {
@@ -1141,8 +1181,12 @@ function load_all(bool $gf = false, int $uid = 0): array
         'anrede' => $r['anrede'] ?? '', 'titel' => $r['titel'] ?? '', 'vorname' => $r['vorname'] ?? '', 'nachname' => $r['nachname'] ?? '',
         'interessen' => $r['interessen'] ?? '',
         'quelle' => $r['quelle'] ?? '', 'zusatz' => $r['zusatzrollen'] ?? '', 'vollst_ok' => (bool)($r['vollst_ok'] ?? 0),
-        'created' => $r['created_at'], 'mine' => $uid > 0 && (int)$r['created_by'] === $uid,
+        'created' => $r['created_at'], 'mine' => $uid > 0 && (int)$r['created_by'] === $uid, 'mobil' => $r['mobil'] ?? '',
     ], $q('SELECT * FROM kunden WHERE deleted_at IS NULL ORDER BY firma COLLATE NOCASE'));
+    $out['ansprechpartner'] = array_map(fn($r) => [
+        'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'anrede' => $r['anrede'], 'titel' => $r['titel'], 'vorname' => $r['vorname'], 'nachname' => $r['nachname'],
+        'position' => $r['position'], 'mobil' => $r['mobil'], 'office' => $r['office'], 'mail' => $r['mail'], 'notiz' => $r['notiz'], 'haupt' => (bool)$r['haupt'],
+    ], $q('SELECT * FROM ansprechpartner WHERE deleted_at IS NULL ORDER BY haupt DESC, nachname COLLATE NOCASE'));
     $out['kf'] = array_map(fn($r) => [
         'id' => (int)$r['id'], 'kunde' => (int)$r['kunde_id'], 'firma' => (int)$r['firma_id'], 'typ' => $r['typ'], 'betreuer' => $r['betreuer'],
         'kundennr' => $r['kundennr'], 'rechnung' => $r['rechnung'], 'liefer' => $r['liefer'], 'uid' => $r['uid'],
@@ -1154,7 +1198,7 @@ function load_all(bool $gf = false, int $uid = 0): array
         'next_action' => $r['next_action'], 'next_date' => $r['next_date'], 'verlust' => $r['verlust_grund'], 'verlust_notiz' => $r['verlust_notiz'],
         'quelle' => $r['quelle'], 'betreuer' => $r['betreuer'], 'created' => $r['created_at'],
         'quelle_detail' => $r['quelle_detail'] ?? '', 'empfehler' => (int)($r['empfehler_id'] ?? 0), 'empfehler_name' => $r['empfehler_name'] ?? '', 'kanal' => $r['kanal'] ?? '',
-        'geschlossen_am' => $r['geschlossen_am'] ?? null,
+        'geschlossen_am' => $r['geschlossen_am'] ?? null, 'ap' => (int)($r['ap_id'] ?? 0),
         'anzahlung_pct' => $r['anzahlung_pct'] === null ? null : (float)$r['anzahlung_pct'], 'tr_nr' => $r['tr_nr'] ?? '', 'tr_betrag' => $r['tr_betrag'] === null ? null : (float)$r['tr_betrag'],
         'tr_datum' => $r['tr_datum'] ?? null, 'zahlung_datum' => $r['zahlung_datum'] ?? null, 'zahlung_betrag' => $r['zahlung_betrag'] === null ? null : (float)$r['zahlung_betrag'],
         'freigabe' => $r['gf_freigabe'] ?? '', 'sr_nr' => $r['sr_nr'] ?? '', 'sr_betrag' => $r['sr_betrag'] === null ? null : (float)$r['sr_betrag'],
@@ -2038,7 +2082,7 @@ function privat_pruefen(int $id, int $uid): void
 
 /* ===================== Testdaten löschen (nur Testseite, nur Admin) ===================== */
 /** Tabellen mit Eingaben aus dem Testbetrieb – Stammdaten (Benutzer, Team, Produkte, Preise, Einstellungen) bleiben */
-const TESTDATEN_TABELLEN = ['chat_mitglieder', 'chat_gruppen', 'chat_gelesen', 'chat', 'pinfos', 'eingang', 'aenderungen', 'verlauf', 'aufgaben', 'muster',
+const TESTDATEN_TABELLEN = ['ansprechpartner', 'chat_mitglieder', 'chat_gruppen', 'chat_gelesen', 'chat', 'pinfos', 'eingang', 'aenderungen', 'verlauf', 'aufgaben', 'muster',
     'auftrag_positionen', 'auftraege', 'kalk_versionen', 'kalkulationen', 'deals', 'projekte', 'kundenfirma', 'kunden', 'dateien', 'shop_bestellungen'];
 
 /** Nur auf der Testseite (/erp-test) bzw. lokal erlaubt – nie im Echtbetrieb (/erp) */
