@@ -1112,10 +1112,21 @@ function editFam(id){const f=KAT.familien.find(x=>x.id==id);if(!f)return;
   try{await api("familie_save",{id:f.id,name:val(fm,"name"),art:fm.elements.art.value,einheit:val(fm,"einheit"),mindest:fm.elements.mindest.value,lieferzeit:val(fm,"lieferzeit"),bestand:fm.elements.bestand.value,aktiv:fm.elements.aktiv.checked});
    await loadKat(true);render();toast("Produkt gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
 
-function showFam(code){const f=famBy(code);const vs=varsFor(f);const gf=KAT.gf;
+function showFam(code){const f=famBy(code);const vs=varsFor(f);const gf=KAT.gf;const c2=n=>n==null?"–":n.toFixed(2).replace(".",",");
+ const pct=gf?erfPct(f.holz):0,eigen=gf&&KAT.margen&&KAT.margen[f.holz]!=null;
+ const shEk=v=>(vs.find(x=>x.seite==v.seite&&x.profil=="SH"&&x.breite==v.breite&&x.staerke==v.staerke)||{}).ek_lfm;
+ const vkLfm=v=>{if(v.vk_lfm!=null)return v.vk_lfm;const e=shEk(v);return e==null?null:e*(1+pct/100)+(v.profil=="SH"?0:(KAT.profilaufschlag||0)*v.breite/1000)};
+ const sku=v=>f.code+"-"+v.seite+"-"+v.profil+"-"+v.breite+"-"+v.staerke+"-"+(f.laengen[1]||f.laengen[0]);
  openDlg(`${bildUrl(f.code)?`<img src="${bildUrl(f.code)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:""}<h2>${esc(f.name)}</h2><p class="note">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}${f.oberflaeche?" · "+esc(f.oberflaeche):""} · ${esc(f.status)}</p>
- ${vs.length?`<div class="scroll"><table><thead><tr><th>Seiten</th><th>Profil</th><th>B × H mm</th><th>SKU (Beispiel)</th>${gf?'<th class="num">EK €/lfm</th><th class="num">EK €/m²</th>':""}</tr></thead><tbody>${vs.map(v=>`<tr><td>${v.seite}</td><td>${v.profil}</td><td>${mm(v)}</td><td class="note">${esc(f.code+"-"+v.seite+"-"+v.profil+"-"+v.breite+"-"+v.staerke+"-"+(f.laengen[1]||f.laengen[0]))}</td>${gf?`<td class="num">${v.ek_lfm.toFixed(2).replace(".",",")}</td><td class="num">${(v.ek_lfm/(v.breite/1000)).toFixed(2).replace(".",",")}</td>`:""}</tr>`).join("")}</tbody></table></div>`:'<p>Für dieses Produkt liegt noch keine Preisliste vor – nicht kalkulierbar und nicht freigeschaltet (PRICE-06).</p>'}
- <div class="act"><button class="btn" value="x">Schließen</button>${gf?`<button class="btn" value="x" data-erfgo="${esc(f.holz+"|"+f.ausfuehrung)}">✎ Preise &amp; Verlauf</button>`:""}${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">In Schnellkalkulation öffnen</button>`:""}</div>`,()=>{})}
+ ${gf?`<div class="card" style="margin:8px 0;padding:10px 12px;background:var(--bg)"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Aufschlag ${esc(f.holz)}</b>
+  <input data-famauf inputmode="decimal" value="${esc(eigen?num(KAT.margen[f.holz]):"")}" placeholder="${num(erfStdPct())}" style="width:90px;margin:0"> % auf den Einkauf
+  <span class="note">(Faktor ${num(1+pct/100)}${eigen?"":" – Standard"})</span><button type="button" class="btn s p" data-famaufok>Speichern</button></div>
+  <p class="note" style="margin:6px 0 0">VK = Listenpreis netto (Privat, 100–199 m²). Mengenstaffel, Kundenrabatt und Mindest-DB rechnet die Kalkulation. Nicht-Glattkant-Profile: + ${num(KAT.profilaufschlag||0)} €/m² Profilaufschlag.</p></div>`:""}
+ ${vs.length?`<div class="scroll"><table><thead><tr><th>Seiten</th><th>Profil</th><th>B × H mm</th>${gf?'<th class="num">EK €/lfm</th><th class="num">EK €/m²</th><th class="num">VK €/lfm</th><th class="num">VK €/m²</th>':"<th>SKU (Beispiel)</th>"}</tr></thead><tbody>${vs.map(v=>{const vk=gf?vkLfm(v):null;
+  return `<tr title="${esc(sku(v))}"><td>${v.seite}</td><td>${v.profil}</td><td>${mm(v)}</td>${gf?`<td class="num">${c2(v.ek_lfm)}</td><td class="num">${c2(v.ek_lfm/(v.breite/1000))}</td><td class="num"><b>${c2(vk)}</b>${v.vk_lfm!=null?' <span class="note" title="eigener Verkaufspreis">✎</span>':""}</td><td class="num"><b>${c2(vk==null?null:vk/(v.breite/1000))}</b></td>`:`<td class="note">${esc(sku(v))}</td>`}</tr>`}).join("")}</tbody></table></div>`:'<p class="empty">Noch keine Preise für diese Ausführung.</p>'}
+ <div class="act"><button class="btn" value="x">Schließen</button>${gf?`<button class="btn" value="x" data-erfgo="${esc(f.holz+"|"+f.ausfuehrung)}">✎ Preise &amp; Verlauf</button>`:""}${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">In Schnellkalkulation öffnen</button>`:""}</div>`,()=>{});
+ const ok=dlg.querySelector("[data-famaufok]");if(ok)ok.onclick=async()=>{const v=dlg.querySelector("[data-famauf]").value;
+  try{const r=await api("margen_save",{[f.holz]:String(v)});KAT.margen=r.margen;await loadKat(true);toast("✓ Aufschlag "+f.holz+": "+(String(v).trim()?v+" %":"Standard")+" – gilt ab sofort");dlg.close();showFam(code)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}}
 
 let PLZ_STAND=null;
 let ptab="vk",PL={vk:null,vkKey:"",det:null,detId:0,listen:null,sel:0},vkG="Privat",vkProv=0,vkSk=false;
@@ -1269,7 +1280,7 @@ async function erfSave(){const rows=erfZeilen(),lines=[],del=[],err=[];
   await api("preisliste_freigeben",{gueltig_ab:ab,notiz:"Preisaktualisierung"});
   const n=lines.length+del.length;const gespeichert=new Set(lines.map(l=>{const x=l.split(";");return [x[0],x[3],x[2],x[1],x[4],x[5]].join("|")}));
   ERF.add=ERF.add.filter(z=>!gespeichert.has(z.key));erfAddMerken();ERF.neu={};ERF.vk={};ERF.del={};ERF.dirty=false;ERF.ab="";
-  await plAfter(`✓ ${n} Preis${n==1?"":"e"} aktualisiert – gilt ${ab<=today()?"ab sofort":"ab "+fdate(ab)}`)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
+  ptab="vk";await plAfter(`✓ Preise sind aktualisiert (${n}) – gelten ${ab<=today()?"ab sofort":"ab "+fdate(ab)}`)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 function erfWechsel(fn){if(!ERF.dirty){fn();render();return}
  openDlg(`<h2>Änderungen verwerfen?</h2><p>Du hast neue Preise eingetragen, die noch nicht gespeichert sind.</p><div class="act"><button class="btn" value="x">Zurück</button><button class="btn p" value="ok">Verwerfen</button></div>`,()=>{ERF.neu={};ERF.vk={};ERF.del={};ERF.add=[];erfAddMerken();ERF.dirty=false;fn();render()})}
 document.addEventListener("input",e=>{const t=e.target;if(t.id=="erfAb"){ERF.ab=t.value;return}if(!t.hasAttribute)return;

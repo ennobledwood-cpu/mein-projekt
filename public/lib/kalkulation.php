@@ -615,7 +615,8 @@ function katalog(bool $gf): array
         $v = ['holz' => $r['holz'], 'profil' => $r['profil'], 'seite' => $r['seite'], 'ausfuehrung' => $r['ausfuehrung'],
             'breite' => (int)$r['breite'], 'staerke' => (int)$r['staerke']];
         if ($gf) {
-            $v += ['id' => (int)$r['id'], 'ek_lfm' => (float)$r['ek_lfm'], 'gueltig_ab' => $r['gueltig_ab'], 'quelle' => $r['quelle']];
+            $v += ['id' => (int)$r['id'], 'ek_lfm' => (float)$r['ek_lfm'], 'gueltig_ab' => $r['gueltig_ab'], 'quelle' => $r['quelle'],
+                'vk_lfm' => isset($r['vk_lfm']) && $r['vk_lfm'] !== null && $r['vk_lfm'] !== '' ? (float)$r['vk_lfm'] : null];
         }
         return $v;
     }, $rows);
