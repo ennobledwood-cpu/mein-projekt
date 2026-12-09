@@ -142,6 +142,7 @@ try {
         case 'pk_angebot':
         case 'klink_neu':
         case 'klink_sperren':
+        case 'pk_loeschen':
             $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
             out(match ($a) {
                 'pk_neu' => pk_neu($in, $uid),
@@ -153,6 +154,7 @@ try {
                 'pk_angebot' => pk_angebot($in, $uid),
                 'klink_neu' => klink_neu($in, $uid),
                 'klink_sperren' => klink_sperren((int)($in['id'] ?? 0), $uid),
+                'pk_loeschen' => pk_loeschen((int)($in['id'] ?? 0), $uid),
             });
         case 'calc':
             $in = json_decode((string)file_get_contents('php://input'), true);

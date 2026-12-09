@@ -1401,11 +1401,35 @@ function pkStartMenge(){const k=pkFind(PK),d=pkDeal(k),p=k&&k.projekt&&projekt(k
 /* ---------- Liste ---------- */
 R.kalkulation=function(){
  if(!SERVER)return head("Projektkalkulation","Nur in der Online-Version mit Anmeldung – die Preise rechnet der Server.");
- const q=PKQ.trim().toLowerCase();const ks=(V.kalks||[]).filter(k=>!q||[k.nr,kn(k.kunde),(pkDeal(k)||{}).titel].join(" ").toLowerCase().includes(q));
+ const q=PKQ.trim().toLowerCase();const ks=(V.kalks||[]).filter(k=>!q||[k.nr,kn(k.kunde),(pkDeal(k)||{}).titel,(projekt(k.projekt)||{}).name].join(" ").toLowerCase().includes(q));
+ // je Anfrage (sonst Kunde + Bauvorhaben) nur die neueste Kalkulation – die anderen per Klick
+ const grp=new Map();ks.forEach(k=>{const g=k.deal?"d"+k.deal:"k"+k.kunde+"-"+(k.projekt||0);if(!grp.has(g))grp.set(g,[]);grp.get(g).push(k)});
+ const zeile=(k,mehr,g)=>{const v=pkLast(k),d=pkDeal(k),ks2=kStatus2(k);return `<li data-pkopen="${k.id}" tabindex="0" style="align-items:center"><span style="flex:1"><b>${esc(k.nr)}</b> <span class="note">V${v.nr}</span><br>${esc(kn(k.kunde))}${d?` <span class="note">· ${esc(d.titel)}</span>`:""}
+  ${mehr?`<div><button type="button" class="btn s" data-pkmehr="${g}" style="margin-top:4px">${KALK_AUF.has(g)?"▲ weniger":"▼ "+mehr+" weitere Kalkulation"+(mehr>1?"en":"")}</button></div>`:""}</span>
+  <span class="who" style="text-align:right">${ks2.html}<br><span class="note">${fdate(v.datum)}</span>${ks2.weiter?`<br>${ks2.weiter}`:""}</span>
+  <button type="button" class="btn s" data-pkdel="${k.id}" title="Kalkulation löschen" aria-label="Kalkulation löschen" style="margin-left:6px">🗑</button></li>`};
+ const offen=[...grp.values()].filter(a=>{const s2=kStatus2(a[0]);return s2.key=="gewaehlt"}).length;
  return head("Projektkalkulation","Preisindikation mit Varianten an einer Anfrage. Hat der Kunde gewählt, wird daraus mit einem Klick das Angebot.",'<button class="btn p" data-pknew>+ Neue Kalkulation</button>')+
- `<div class="tools"><input id="pkq" type="search" placeholder="Suchen: KA-Nummer, Kunde, Anfrage …" value="${esc(PKQ)}"></div>
- <div class="card">${ks.length?`<ul class="list pkl">${ks.map(k=>{const v=pkLast(k),d=pkDeal(k);return `<li data-pkopen="${k.id}" tabindex="0"><span><b>${esc(k.nr)}</b> <span class="note">V${v.nr}</span><br>${esc(kn(k.kunde))}${d?` <span class="note">· ${esc(d.titel)}</span>`:""}</span><span class="who">${pkTag(v)}<br>${fdate(v.datum)}</span></li>`}).join("")}</ul>`
-  :`<p class="empty">${q?"Nichts gefunden.":"Noch keine Kalkulation. Tipp: in der Anfrage oder hier oben „+ Neue Kalkulation“."}</p>`}</div>`};
+ `<div class="tools"><input id="pkq" type="search" placeholder="Suchen: KA-Nummer, Kunde, Anfrage, Bauvorhaben …" value="${esc(PKQ)}"></div>
+ ${offen?`<div class="card" style="border-left:6px solid var(--ok)"><b>🟢 ${offen} Kunde${offen>1?"n haben":" hat"} gewählt</b> – jetzt das verbindliche Angebot erstellen (Knopf „→ Angebot erstellen“ in der Liste).</div>`:""}
+ <div class="card">${grp.size?`<ul class="list pkl">${[...grp.entries()].map(([g,arr])=>zeile(arr[0],arr.length-1,g)+(KALK_AUF.has(g)?arr.slice(1).map(k=>`<div style="margin-left:24px;border-left:3px solid var(--line)">${zeile(k,0,g)}</div>`).join(""):"")).join("")}</ul>`
+  :`<p class="empty">${q?"Nichts gefunden.":"Noch keine Kalkulation. Tipp: in der Anfrage oder hier oben „+ Neue Kalkulation“."}</p>`}</div>
+ <p class="note">Status: <b>Entwurf</b> – noch nicht beim Kunden · <b>⏳ Versendet – Antwort ausstehend</b> · <b>👀 Link geöffnet</b> · <b>🟢 Kunde hat gewählt</b> – jetzt Angebot erstellen · <b>📄 Angebot erstellt</b>.</p>`};
+const KALK_AUF=new Set();
+/** Status aus Kundensicht: Entwurf · versendet/ausstehend · Link geöffnet · Kunde hat gewählt · Angebot erstellt */
+function kStatus2(k){const v=pkLast(k),l=(D.klinks||[]).filter(x=>x.kalk==k.id)[0];
+ if(v.status=="angebot")return {key:"angebot",html:'<span class="tag ok">📄 Angebot erstellt</span>'};
+ if(l&&l.gewaehlt)return {key:"gewaehlt",html:`<span class="tag ok">🟢 Kunde hat gewählt: Variante ${esc(l.gewaehlt)}</span>`,weiter:`<button type="button" class="btn s p" data-pkangk="${k.id}">→ Angebot erstellen</button>`};
+ if(v.status=="freigabe")return {key:"freigabe",html:'<span class="tag warn">Freigabe angefragt</span>'};
+ if(v.versendet||l){const a=l&&l.log.length?l.log[l.log.length-1]:null;
+  return {key:"aus",html:`<span class="tag">⏳ Versendet – Antwort ausstehend</span>${l&&l.oeffnungen?`<br><span class="note">👀 Link ${l.oeffnungen}× geöffnet</span>`:""}${a&&a.art!="wahl"?`<br><span class="note">${{frage:"❓ Frage",rueckruf:"📞 Rückruf gewünscht",muster:"📦 Muster angefordert"}[a.art]||""}</span>`:""}`}}
+ return {key:"entwurf",html:pkTag(v)}}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pkdel],[data-pkmehr],[data-pkangk],[data-pkdel2]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.dataset.pkmehr){const g=t.dataset.pkmehr;KALK_AUF.has(g)?KALK_AUF.delete(g):KALK_AUF.add(g);render();return}
+ if(t.dataset.pkangk){await loadKat();pkOpen(+t.dataset.pkangk);setTimeout(()=>{const b=document.querySelector("[data-pkang]");if(b&&!b.disabled)b.click()},900);return}
+ const id=+(t.dataset.pkdel||t.dataset.pkdel2);const k=pkFind(id);if(!k)return;const l=(D.klinks||[]).some(x=>x.kalk==id&&!x.gesperrt);
+ openDlg(`<h2>🗑 Kalkulation löschen?</h2><p><b>${esc(k.nr)}</b> · ${esc(kn(k.kunde))}</p><p class="note">Die Kalkulation verschwindet aus der Liste.${l?" Der Kundenlink wird gesperrt – der Kunde kann sie nicht mehr öffnen.":""} Ein bereits erstelltes Angebot bleibt erhalten.</p>
+  <div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Löschen</button></div>`,async()=>{try{await api("pk_loeschen",{id});if(PK==id){PK=0;location.hash="kalkulation"}await reload();render();toast("Kalkulation "+k.nr+" gelöscht")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})},true);
 
 function pkNeuDlg(start){const ds=V.deals.filter(d=>AKTIV.includes(d.stage)||d.stage=="Verschoben").sort((a,b)=>b.id-a.id);
  if(!ds.length){toast("⚠ Es gibt noch keine laufende Anfrage – zuerst über den 40-Sek-Pitch anlegen");return}
@@ -1471,7 +1495,7 @@ R.kalk=function(){const k=pkFind(PK),v=pkVer();if(!k||!v||!PKS)return head("Kalk
  if(["freigegeben","versendet","angebot"].includes(v.status)){acts.push(`<button class="btn ${v.status=="freigegeben"?"p":""}" data-pkdoc="pdf">📄 PDF</button>`,`<button class="btn" data-pkdoc>Kundenansicht &amp; senden</button>`);
   acts.push(v.angebot&&D.auftraege.some(o=>o.id==v.angebot)?`<button class="btn" data-pkoffer="${v.angebot}">Angebot öffnen</button>`:`<button class="btn ${v.status=="versendet"?"p":""}" data-pkang>Kunde hat gewählt → Angebot</button>`)}
  if(!offen)acts.push('<button class="btn" data-pkver>Neue Version</button>');
- return head(esc(k.nr),`${esc(kn(k.kunde))}${d?` · <a href="#" data-dedit="${d.id}">${esc(d.titel)}</a>`:""}`,`<span class="tools" style="margin:0"><a class="btn" href="#kalkulation">← Alle</a>${k.versionen.map(x=>`<button class="btn s ${x.nr==PKV?"p":""}" data-pkv="${x.nr}" title="${(PK_STAT[x.status]||[""])[0]}">V${x.nr}</button>`).join("")}</span>`)+
+ return head(esc(k.nr),`${esc(kn(k.kunde))}${d?` · <a href="#" data-dedit="${d.id}">${esc(d.titel)}</a>`:""}`,`<span class="tools" style="margin:0"><a class="btn" href="#kalkulation">← Alle</a><button type="button" class="btn" data-pkdel2="${k.id}" title="Kalkulation löschen">🗑 Löschen</button>${k.versionen.map(x=>`<button class="btn s ${x.nr==PKV?"p":""}" data-pkv="${x.nr}" title="${(PK_STAT[x.status]||[""])[0]}">V${x.nr}</button>`).join("")}</span>`)+
  `<div class="card"><div class="pkchips" style="margin:0">${pkTag(v)}<span class="note">Version ${v.nr} · ${fdate(v.datum)} · ${esc(v.von||"")}</span>${v.freigabe?`<span class="note">· Freigabe ${esc(v.freigabe.status)}${v.freigabe.durch?" von "+esc(v.freigabe.durch):""}${v.freigabe.grund?" · Grund: "+esc(v.freigabe.grund):""}${v.freigabe.kommentar?" · „"+esc(v.freigabe.kommentar)+"“":""}</span>`:""}${v.versendet?`<span class="note">· versendet ${fdate(v.versendet.am)} (Variante ${esc(v.versendet.varianten.join(", "))})</span>`:""}<span class="note" id="pkst" style="margin-left:auto">${esc(PKST)}</span>${pkEdit()?'<button type="button" class="btn s p" data-pksave>💾 Kalkulation speichern</button>':""}</div>
   ${r&&r.varianten.some(x=>!x.leer)?`<div class="pkchips"><span class="note">Varianten:</span>${r.varianten.filter(x=>!x.leer).map(x=>`<button type="button" class="chip" data-pkgo>${x.key} · ${eur(x.summe)}${x.unter_grenze||!x.db_ok||x.fehler.length?" ⚠":""}</button>`).join("")}</div>`:""}
   <div class="tools" style="margin:12px 0 0">${acts.join("")}</div>
@@ -3026,7 +3050,8 @@ async function aktionStart(a,art){const d=dealById(a.deal);
  if(art=="kalk"){if(!(await loadKat())||!KAT){toast("⚠ Produktdaten konnten nicht geladen werden");return}AKT_CTX={aid:a.id,art};
   kalkFuerDeal(d.id,kalkStart(d));return}
  if(art=="angebot"){AKT_CTX={aid:a.id,art};const ks=(D.kalks||[]).filter(k=>k.deal==d.id);
-  if(ks.length){const k=ks[ks.length-1];pkOpen(k.id);toast("Kalkulation "+k.nr+" – „Kunde hat gewählt → Angebot“ erstellt das Angebot aus der Variante");return}
+  if(ks.length){const k=ks.find(x=>(D.klinks||[]).some(l=>l.kalk==x.id&&l.gewaehlt))||ks[0];pkOpen(k.id);
+   setTimeout(()=>{const b=document.querySelector("[data-pkang]");if(b&&!b.disabled)b.click();else toast("Kalkulation "+k.nr+" – „Kunde hat gewählt → Angebot“ erstellt das Angebot aus der Variante")},900);return}
   const x=pitchDaten(d);if(x.br.length&&x.m2&&x.prod){await angebotAusPitch(d);return}
   const o=newOffer(d.kunde);o.projekt=d.projekt||0;if(d.betreuer)o.betreuer=d.betreuer;openOffer(o);toast("Neues Angebot – Positionen hinzufügen");return}
  if(art=="ab"){abAusAngebot(a,d);return}

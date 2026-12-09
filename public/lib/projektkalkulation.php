@@ -417,6 +417,18 @@ function pk_versendet(array $in, int $uid): array
     return ['ok' => true];
 }
 
+/** Kalkulation löschen (ausblenden, nicht endgültig) – der Kundenlink wird gesperrt; ein bereits erstelltes Angebot bleibt */
+function pk_loeschen(int $id, int $uid): array
+{
+    $k = pk_holen($id);
+    $pdo = db();
+    $pdo->prepare('UPDATE kalkulationen SET deleted_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')->execute([$uid, $id]);
+    $pdo->prepare('UPDATE kalk_versionen SET deleted_at = CURRENT_TIMESTAMP, updated_by = ? WHERE kalk_id = ? AND deleted_at IS NULL')->execute([$uid, $id]);
+    $pdo->prepare('UPDATE kundenlinks SET gesperrt = 1, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE kalk_id = ?')->execute([$uid, $id]);
+    audit($uid, 'kalk_geloescht', $k['nr']);
+    return ['ok' => true];
+}
+
 /** Kunde hat gewählt → Angebot (Entwurf) mit genau den Werten der Variante. Positionen als feste Preise. */
 function pk_angebot(array $in, int $uid): array
 {
