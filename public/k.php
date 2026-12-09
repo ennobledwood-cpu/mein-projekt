@@ -174,8 +174,8 @@ $adr = trim(implode("\n", array_filter([$kd['firma'] ?? '', $kd['adresse'] ?? ''
 $html .= '<div class="aktionen noprint">'
     . '<div class="card"><h2>❓ Frage stellen</h2><form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="frage"><textarea name="text" rows="3" required placeholder="Ihre Frage an uns"></textarea><button class="btn w100">Nachricht senden</button></form></div>'
     . '<div class="card"><h2>📞 Rückruf</h2><form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="rueckruf"><input type="tel" name="tel" placeholder="Telefon (falls andere Nummer)"><input type="text" name="text" placeholder="Wann passt es am besten? (optional)"><button class="btn w100">Bitte um Rückruf</button></form></div>'
-    . '<div class="card"><h2>📦 Muster anfordern</h2><form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="muster">' . $prodWahl
-    . '<textarea name="adresse" rows="3" placeholder="Lieferadresse">' . h($adr) . '</textarea><button class="btn w100">Muster kostenlos anfordern</button></form></div></div>';
+    . '<div class="card"><h2>📦 Weitere Muster anfordern</h2><p class="sm" style="margin:0 0 6px">Kostenlos – wir schicken sie an die Adresse unten.</p><form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="muster">' . $prodWahl
+    . '<textarea name="adresse" rows="3" placeholder="Lieferadresse">' . h($adr) . '</textarea><button class="btn w100">Weitere Muster anfordern</button></form></div></div>';
 $html .= '<p class="sm" style="margin-top:18px">Diese Preisindikation ist unverbindlich und kein Angebot. Bitte geben Sie bei Rückfragen die Nummer <b>' . h($k['nr']) . '</b> an.</p>';
 
 seite('Preisindikation ' . $k['nr'], $html);
