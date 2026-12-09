@@ -1399,7 +1399,12 @@ function pkNeuDlg(start){const ds=V.deals.filter(d=>AKTIV.includes(d.stage)||d.s
  if(!ds.length){toast("⚠ Es gibt noch keine laufende Anfrage – zuerst über den 40-Sek-Pitch anlegen");return}
  openDlg(`<h2>🧮 Neue Projektkalkulation</h2><div class="f"><label class="w">Für welche Anfrage?<select name="deal" required>${ds.map(d=>`<option value="${d.id}">${esc(kn(d.kunde))} · ${esc(d.titel)}</option>`).join("")}</select></label></div>
  <p class="note">Kundengruppe und Rabatt kommen automatisch aus dem Kontakt (z. B. Zimmerer 7,5 %), die m² aus der Anfrage.</p>
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Anlegen</button></div>`,f=>pkNeu(+f.elements.deal.value,start))}
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Anlegen</button></div>`,f=>setTimeout(()=>kalkFuerDeal(+f.elements.deal.value,start),0))}
+/** Gibt es zur Anfrage schon eine Kalkulation? Dann öffnen statt doppelt anlegen */
+function kalkFuerDeal(did,start){const ks=(D.kalks||[]).filter(k=>k.deal==did);if(!ks.length){pkNeu(did,start);return}
+ openDlg(`<h2>🧮 Kalkulation schon vorhanden</h2><p class="note" style="margin-top:-6px">Zu dieser Anfrage gibt es bereits ${ks.length==1?"eine Kalkulation":ks.length+" Kalkulationen"}. Am besten die bestehende öffnen und dort weiterrechnen – Varianten (z. B. andere Breite) legst du darin an.</p>
+ <div class="tools" style="flex-direction:column;align-items:stretch">${ks.map(k=>`<button type="button" class="btn ${k==ks[ks.length-1]?"p":""}" data-pkopen="${k.id}">Öffnen: ${esc(k.nr)} · V${pkLast(k).nr} · ${(PK_STAT[pkLast(k).status]||[""])[0]}</button>`).join("")}</div>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn" value="ok">Trotzdem neue Kalkulation</button></div>`,()=>pkNeu(did,start))}
 async function pkNeu(dealId,start){try{const r=await api("pk_neu",{deal:dealId,daten:start||null});await reload();scope();toast(r.nr+" angelegt");await loadKat();pkOpen(r.id,1)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
 
 /* ---------- Bearbeiten ---------- */
@@ -1455,7 +1460,7 @@ R.kalk=function(){const k=pkFind(PK),v=pkVer();if(!k||!v||!PKS)return head("Kalk
   acts.push(v.angebot&&D.auftraege.some(o=>o.id==v.angebot)?`<button class="btn" data-pkoffer="${v.angebot}">Angebot öffnen</button>`:`<button class="btn ${v.status=="versendet"?"p":""}" data-pkang>Kunde hat gewählt → Angebot</button>`)}
  if(!offen)acts.push('<button class="btn" data-pkver>Neue Version</button>');
  return head(esc(k.nr),`${esc(kn(k.kunde))}${d?` · <a href="#" data-dedit="${d.id}">${esc(d.titel)}</a>`:""}`,`<span class="tools" style="margin:0"><a class="btn" href="#kalkulation">← Alle</a>${k.versionen.map(x=>`<button class="btn s ${x.nr==PKV?"p":""}" data-pkv="${x.nr}" title="${(PK_STAT[x.status]||[""])[0]}">V${x.nr}</button>`).join("")}</span>`)+
- `<div class="card"><div class="pkchips" style="margin:0">${pkTag(v)}<span class="note">Version ${v.nr} · ${fdate(v.datum)} · ${esc(v.von||"")}</span>${v.freigabe?`<span class="note">· Freigabe ${esc(v.freigabe.status)}${v.freigabe.durch?" von "+esc(v.freigabe.durch):""}${v.freigabe.grund?" · Grund: "+esc(v.freigabe.grund):""}${v.freigabe.kommentar?" · „"+esc(v.freigabe.kommentar)+"“":""}</span>`:""}${v.versendet?`<span class="note">· versendet ${fdate(v.versendet.am)} (Variante ${esc(v.versendet.varianten.join(", "))})</span>`:""}<span class="note" id="pkst" style="margin-left:auto">${esc(PKST)}</span></div>
+ `<div class="card"><div class="pkchips" style="margin:0">${pkTag(v)}<span class="note">Version ${v.nr} · ${fdate(v.datum)} · ${esc(v.von||"")}</span>${v.freigabe?`<span class="note">· Freigabe ${esc(v.freigabe.status)}${v.freigabe.durch?" von "+esc(v.freigabe.durch):""}${v.freigabe.grund?" · Grund: "+esc(v.freigabe.grund):""}${v.freigabe.kommentar?" · „"+esc(v.freigabe.kommentar)+"“":""}</span>`:""}${v.versendet?`<span class="note">· versendet ${fdate(v.versendet.am)} (Variante ${esc(v.versendet.varianten.join(", "))})</span>`:""}<span class="note" id="pkst" style="margin-left:auto">${esc(PKST)}</span>${pkEdit()?'<button type="button" class="btn s p" data-pksave>💾 Kalkulation speichern</button>':""}</div>
   ${r&&r.varianten.some(x=>!x.leer)?`<div class="pkchips"><span class="note">Varianten:</span>${r.varianten.filter(x=>!x.leer).map(x=>`<button type="button" class="chip" data-pkgo>${x.key} · ${eur(x.summe)}${x.unter_grenze||!x.db_ok||x.fehler.length?" ⚠":""}</button>`).join("")}</div>`:""}
   <div class="tools" style="margin:12px 0 0">${acts.join("")}</div>
   ${!ed&&v.status!="freigabe"?'<p class="note" style="margin:10px 0 0">Diese Version bleibt unverändert gespeichert. Für Änderungen (z. B. 400 → 380 m²) „Neue Version“.</p>':""}</div>
@@ -1491,10 +1496,11 @@ document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[da
 document.addEventListener("keydown",e=>{const li=e.target.closest&&e.target.closest("[data-pkopen]");if(li&&e.key=="Enter")pkOpen(+li.dataset.pkopen)});
 
 /* Klicks */
-document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pknew],[data-pknewdeal],[data-pkopen],[data-pkv],[data-pkhadd],[data-pkhdel],[data-pkhv],[data-pkhnew],[data-pkeadd],[data-pkedel],[data-pkev],[data-pkvdel],[data-pkvmr],[data-pkvzu],[data-pkfrei],[data-pkok],[data-pkdoc],[data-pkang],[data-pkver],[data-pkoffer],[data-pkw],[data-pksent],[data-pkback],[data-k2pk]");if(!t)return;
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pksave],[data-pknew],[data-pknewdeal],[data-pkopen],[data-pkv],[data-pkhadd],[data-pkhdel],[data-pkhv],[data-pkhnew],[data-pkeadd],[data-pkedel],[data-pkev],[data-pkvdel],[data-pkvmr],[data-pkvzu],[data-pkfrei],[data-pkok],[data-pkdoc],[data-pkang],[data-pkver],[data-pkoffer],[data-pkw],[data-pksent],[data-pkback],[data-k2pk]");if(!t)return;
  const ds=t.dataset;
  if(ds.pknew!=null){if(!(await loadKat()))return;pkNeuDlg();return}
- if(ds.pknewdeal){if(dlg.open)dlg.close();if(!(await loadKat()))return;pkNeu(+ds.pknewdeal);return}
+ if(ds.pksave!=null){PKDIRTY=true;if(await pkSave()){PKST="✓ gespeichert "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});pkStatusZeile();toast("✓ Kalkulation gespeichert")}return}
+ if(ds.pknewdeal){if(dlg.open)dlg.close();if(!(await loadKat()))return;kalkFuerDeal(+ds.pknewdeal);return}
  if(ds.pkopen){if(dlg.open)dlg.close();await loadKat();pkOpen(+ds.pkopen);return}
  if(ds.k2pk!=null){const h={id:"h1",familie:kIn.familie,seite:kIn.seite,profil:kIn.profil,breite:kIn.breite,staerke:kIn.staerke,laenge:kIn.laenge,modus:kIn.modus,menge:+kIn.menge||0,sichtbreite:+kIn.sichtbreite||0,anwendung:"",var:["A"]};
   pkNeuDlg({holz:[h],extras:[],varianten:[{key:"A"}],gruppe:kIn.gruppe,rabatt:(PK_GRUPPEN.find(g=>g[0]==kIn.gruppe)||[0,0,0])[2]});return}
@@ -2920,14 +2926,13 @@ async function aktionStart(a,art){const d=dealById(a.deal);
  if(art=="unterlagen"){unterlagenDlg(a,d);return}
  if(!d){toast("⚠ Diese Aufgabe gehört zu keiner Anfrage");return}
  if(art=="kalk"){if(!(await loadKat())||!KAT){toast("⚠ Produktdaten konnten nicht geladen werden");return}AKT_CTX={aid:a.id,art};
-  const ks=(D.kalks||[]).filter(k=>k.deal==d.id);if(ks.length&&!confirmKalk(ks))return;await pkNeu(d.id,kalkStart(d));return}
+  kalkFuerDeal(d.id,kalkStart(d));return}
  if(art=="angebot"){AKT_CTX={aid:a.id,art};const ks=(D.kalks||[]).filter(k=>k.deal==d.id);
   if(ks.length){const k=ks[ks.length-1];pkOpen(k.id);toast("Kalkulation "+k.nr+" – „Kunde hat gewählt → Angebot“ erstellt das Angebot aus der Variante");return}
   const x=pitchDaten(d);if(x.br.length&&x.m2&&x.prod){await angebotAusPitch(d);return}
   const o=newOffer(d.kunde);o.projekt=d.projekt||0;if(d.betreuer)o.betreuer=d.betreuer;openOffer(o);toast("Neues Angebot – Positionen hinzufügen");return}
  if(art=="ab"){abAusAngebot(a,d);return}
  if(art=="tr"||art=="re"){rechnungAnBH(a,d,art);return}}
-const confirmKalk=ks=>{toast("Hinweis: zu dieser Anfrage gibt es schon "+ks.map(k=>k.nr).join(", ")+" – es wird eine weitere angelegt");return true};
 /** Kalkulation vorbefüllen: jede Breite aus dem Pitch = eine Variante */
 function kalkStart(d){const x=pitchDaten(d);const fam=famAusText(x.prod);if(!fam||!x.m2)return null;const vs=varsFor(fam).filter(v=>!x.prof||v.profil==x.prof);
  const br=x.br.length?x.br:[...new Set(vs.map(v=>v.breite))].slice(0,1);const holz=[],varianten=[];
