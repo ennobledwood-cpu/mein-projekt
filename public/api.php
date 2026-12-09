@@ -46,9 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'verkaufsliste') {
         out(verkaufsliste($gf, (string)($_GET['gruppe'] ?? 'Privat'), (float)($_GET['prov'] ?? 0), !empty($_GET['skonto'])));
     }
-    if ($a === 'preislisten' || $a === 'preisliste') {
+    if ($a === 'preislisten' || $a === 'preisliste' || $a === 'preisverlauf') {
         if (!$gf) {
             out(['error' => 'Nur für die Geschäftsführung.'], 403);
+        }
+        if ($a === 'preisverlauf') {
+            out(preisverlauf((string)($_GET['holz'] ?? ''), (string)($_GET['ausf'] ?? '')));
         }
         out($a === 'preislisten' ? preislisten() : liste_zeilen((int)($_GET['id'] ?? 0)));
     }

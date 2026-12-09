@@ -349,6 +349,48 @@ function verkaufsliste(bool $gf, string $gruppe, float $provPct, bool $skonto): 
 }
 
 /** Katalog: Familien, Profile und verfuegbare Varianten. EK nur fuer GF. */
+/**
+ * Preisverlauf einer Holzart + Ausführung über alle freigegebenen Preislisten (nur GF).
+ * Liefert je Stichtag (gültig ab) nur die Ausführungen, deren Preis sich geändert hat, die neu dazukamen oder wegfielen.
+ */
+function preisverlauf(string $holz, string $ausf): array
+{
+    $ls = db()->query("SELECT * FROM preislisten WHERE status = 'frei' ORDER BY gueltig_ab, nr")->fetchAll();
+    $q = db()->prepare('SELECT profil, seite, breite, staerke, ek_lfm FROM preise WHERE liste_id = ? AND holz = ? AND ausfuehrung = ? AND deleted_at IS NULL');
+    $prev = [];
+    $out = [];
+    $heute = date('Y-m-d');
+    foreach ($ls as $l) {
+        $q->execute([(int)$l['id'], $holz, $ausf]);
+        $cur = [];
+        foreach ($q->fetchAll() as $r) {
+            $cur[$r['seite'] . '|' . $r['profil'] . '|' . $r['breite'] . '|' . $r['staerke']] = (float)$r['ek_lfm'];
+        }
+        $ch = [];
+        foreach ($cur as $k => $v) {
+            if (!isset($prev[$k]) || abs($prev[$k] - $v) > 0.00001) {
+                $ch[] = ['key' => $k, 'vorher' => $prev[$k] ?? null, 'neu' => $v];
+            }
+        }
+        foreach ($prev as $k => $v) {
+            if (!isset($cur[$k])) {
+                $ch[] = ['key' => $k, 'vorher' => $v, 'neu' => null];
+            }
+        }
+        if ($ch) {
+            $ch = array_map(function ($c) {
+                [$s, $p, $b, $st] = explode('|', $c['key']);
+                return ['seite' => $s, 'profil' => $p, 'breite' => (int)$b, 'staerke' => (int)$st, 'vorher' => $c['vorher'], 'neu' => $c['neu']];
+            }, $ch);
+            usort($ch, fn($a, $b) => [$a['seite'], array_search($a['profil'], array_keys(PROFILE)), $a['breite'], $a['staerke']]
+                <=> [$b['seite'], array_search($b['profil'], array_keys(PROFILE)), $b['breite'], $b['staerke']]);
+            $out[] = ['gueltig_ab' => $l['gueltig_ab'], 'nr' => (int)$l['nr'], 'notiz' => $l['notiz'], 'kommt' => $l['gueltig_ab'] > $heute, 'aenderungen' => $ch];
+        }
+        $prev = $cur;
+    }
+    return array_reverse($out);
+}
+
 function katalog(bool $gf): array
 {
     $fam = db()->query('SELECT * FROM produktfamilien WHERE deleted_at IS NULL ORDER BY sort, id')->fetchAll();

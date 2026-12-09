@@ -47,6 +47,10 @@ nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
 .chat-in{display:flex;gap:6px;align-items:flex-end;padding:10px;border-top:1px solid var(--line)}.chat-in textarea{flex:1;resize:none;min-height:42px;font-size:16px}.chat-link{padding:6px 12px;border-top:1px solid var(--line);font-size:14px}
 .v-chat .fab{display:none!important}.card.chat-main{padding:0!important}
 @media(max-width:800px){.chat-wrap{grid-template-columns:1fr}.chat-in textarea::placeholder{font-size:14px}.chat-wrap.offen .chat-nav{display:none}.chat-wrap:not(.offen) .chat-main{display:none}.chat-zurueck{display:inline-flex}.chat-list{height:calc(100dvh - 330px)}.chat-m{max-width:88%}}
+.erf-sorten{display:flex;flex-wrap:wrap;gap:6px}.erf-sorten button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}.erf-sorten button.on{background:var(--sea);color:#fff;border-color:var(--sea);font-weight:600}.erf-sorten small{opacity:.7;margin-left:4px}
+.erf-row{display:grid;grid-template-columns:minmax(150px,2fr) 1fr 1fr 1.3fr minmax(120px,1.2fr) 44px;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}.erf-row label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.erf-row.neu input[data-ef=v],.erf-row.ch input[data-ef=v]{border-color:var(--pink);background:#fff3f7}
+.erf-hint{font-size:13px;color:var(--mut);padding-bottom:12px}.erf-hint b{color:var(--ink)}.erf-hint .warn{color:var(--pink);display:block}.erf-act{position:sticky;bottom:0;background:var(--card);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);margin-top:8px}
+@media(max-width:600px){.erf-row{grid-template-columns:1fr 1fr 44px;grid-template-areas:"p p x" "b s s" "v v v" "h h h"}.erf-row>:nth-child(1){grid-area:p}.erf-row>:nth-child(2){grid-area:b}.erf-row>:nth-child(3){grid-area:s}.erf-row>:nth-child(4){grid-area:v}.erf-row>:nth-child(5){grid-area:h;padding-bottom:0}.erf-row>:nth-child(6){grid-area:x;align-self:end}.v-preise .fab{display:none!important}.erf-act{bottom:0;margin:8px -16px 0;padding-inline:16px}}
 .subnav{display:flex;gap:6px;margin:0 0 16px;overflow-x:auto;padding-bottom:2px;position:static;height:auto;background:none;flex-direction:row}.subnav a{flex:none;padding:8px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--card);font-size:14px;min-height:0}.subnav a.on{background:var(--sea);color:#fff;border-color:var(--sea);font-weight:600}.subnav a:hover{background:var(--sky)}.subnav a.on:hover{background:var(--sea)}nav a.on{background:var(--sky);color:var(--sea);font-weight:600}
 nav .n{font-size:13px;background:#ffffff22;border-radius:20px;padding:1px 8px}nav a.on .n{background:#0a254022}
 nav .foot{margin-top:auto;font-size:13px;color:#8aa6bf;padding:10px}
@@ -108,7 +112,7 @@ dialog form{padding:22px}dialog h2{margin:0 0 14px}.f{display:grid;grid-template
 .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .av{width:42px;height:42px;border-radius:50%;background:var(--sky);color:var(--sea);display:grid;place-items:center;font-weight:700;flex:none}
 .person{display:flex;gap:12px;align-items:center}
-@media(max-width:860px){.fco{flex:none;margin:0 8px 0 0;padding:6px 10px}.fco span{display:none}.app{grid-template-columns:1fr}nav{position:sticky;height:auto;flex-direction:row;overflow-x:auto;padding:10px;z-index:5}.brand{padding:8px 10px;font-size:20px}nav a{flex:none}nav .n,nav .foot{display:none}.grid2{grid-template-columns:1fr}}
+@media(max-width:860px){.fco{flex:none;margin:0 8px 0 0;padding:6px 10px}.fco span{display:none}.app{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-content:start}nav{position:sticky;height:auto;flex-direction:row;align-items:center;overflow-x:auto;padding:10px;z-index:5}nav>a,nav>.nsuche{white-space:nowrap}.brand{padding:8px 10px;font-size:20px}nav a{flex:none}nav .n,nav .foot{display:none}.grid2{grid-template-columns:1fr}}
 .fab{display:none}
 @media(max-width:860px){.brand{flex:none;white-space:nowrap;align-self:center}.fco{white-space:nowrap}.fco b{font-size:14px}nav>[data-pitch]{display:none}
  .fab{display:flex;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;align-items:center;gap:6px;padding:16px 20px;border-radius:999px;border:0;background:var(--pink);color:#fff;font-weight:600;font-size:17px;line-height:1;box-shadow:0 8px 24px #0a254055}
@@ -1020,8 +1024,8 @@ function kSchedule(){clearTimeout(kTimer);kTimer=setTimeout(kCalc,250)}
 R.kalkulator=function(){
  if(!SERVER)return head("Schnellkalkulation","Nur in der Online-Version mit Anmeldung – die Einkaufspreise liegen geschützt auf dem Server.");
  if(!KAT){loadKat().then(()=>{if(KAT){kIn=kIn||kDefaults();kCalc()}});return head("Schnellkalkulation","Lade Produktdaten …")}
- if(!KAT.varianten.length)return head("Schnellkalkulation","Noch keine Preise vorhanden")+`<div class="card"><p>Die EN-Wood-Preisliste ist noch nicht importiert.${isGF()?' <a href="#preise">Jetzt importieren →</a>':" Bitte bei der Geschäftsführung melden."}</p></div>`;
- kIn=kIn||kDefaults();kFix();const f=famBy(kIn.familie);const vs=varsFor(f).filter(v=>v.seite==kIn.seite);const r=kRes;const gf=KAT.gf;
+ if(!KAT.varianten.length)return head("Schnellkalkulation","Noch keine Preise vorhanden")+`<div class="card"><p>Für die Kalkulation braucht es die Einkaufspreise von EN Wood.${isGF()?'</p><p><a class="btn p" href="#preise" data-perf>✎ Preise jetzt eintragen</a>':" Bitte bei der Geschäftsführung melden."}</p></div>`;
+ if(!kIn||!famBy(kIn.familie))kIn=kDefaults();kFix();const f=famBy(kIn.familie);if(!f)return head("Schnellkalkulation","Noch keine Preise vorhanden");const vs=varsFor(f).filter(v=>v.seite==kIn.seite);const r=kRes;const gf=KAT.gf;
  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${esc(v)}" ${String(v)==String(cur)?"selected":""}>${esc(l)}</option>`).join("");
  const fams=KAT.familien.filter(x=>x.aktiv).map(x=>[x.code,x.name+(varsFor(x).length?"":" – noch kein Preis")]);
  const profs=[...new Set(vs.map(v=>v.profil))].map(p=>[p,p+" – "+KAT.profile[p][0]]);
@@ -1088,13 +1092,16 @@ function editFam(id){const f=KAT.familien.find(x=>x.id==id);if(!f)return;
 function showFam(code){const f=famBy(code);const vs=varsFor(f);const gf=KAT.gf;
  openDlg(`${bildUrl(f.code)?`<img src="${bildUrl(f.code)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:""}<h2>${esc(f.name)}</h2><p class="note">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}${f.oberflaeche?" · "+esc(f.oberflaeche):""} · ${esc(f.status)}</p>
  ${vs.length?`<div class="scroll"><table><thead><tr><th>Seiten</th><th>Profil</th><th>B × H mm</th><th>SKU (Beispiel)</th>${gf?'<th class="num">EK €/lfm</th><th class="num">EK €/m²</th>':""}</tr></thead><tbody>${vs.map(v=>`<tr><td>${v.seite}</td><td>${v.profil}</td><td>${mm(v)}</td><td class="note">${esc(f.code+"-"+v.seite+"-"+v.profil+"-"+v.breite+"-"+v.staerke+"-"+(f.laengen[1]||f.laengen[0]))}</td>${gf?`<td class="num">${v.ek_lfm.toFixed(2).replace(".",",")}</td><td class="num">${(v.ek_lfm/(v.breite/1000)).toFixed(2).replace(".",",")}</td>`:""}</tr>`).join("")}</tbody></table></div>`:'<p>Für dieses Produkt liegt noch keine Preisliste vor – nicht kalkulierbar und nicht freigeschaltet (PRICE-06).</p>'}
- <div class="act"><button class="btn" value="x">Schließen</button>${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">In Schnellkalkulation öffnen</button>`:""}</div>`,()=>{})}
+ <div class="act"><button class="btn" value="x">Schließen</button>${gf?`<button class="btn" value="x" data-erfgo="${esc(f.holz+"|"+f.ausfuehrung)}">✎ Preise &amp; Verlauf</button>`:""}${vs.length?`<button class="btn p" value="x" data-kfam="${esc(f.code)}">In Schnellkalkulation öffnen</button>`:""}</div>`,()=>{})}
 
 let PLZ_STAND=null;
 let ptab="vk",PL={vk:null,vkKey:"",det:null,detId:0,listen:null,sel:0},vkG="Privat",vkProv=0,vkSk=false;
 const e2=n=>n==null?"–":n.toFixed(2).replace(".",",");
 async function plLoad(force){if(!SERVER)return;try{
  if(ptab=="vk"){const k=[vkG,vkProv,vkSk].join("|");if(force||!PL.vk||PL.vkKey!=k){PL.vk=await api("verkaufsliste&gruppe="+encodeURIComponent(vkG)+"&prov="+vkProv+"&skonto="+(vkSk?1:""));PL.vkKey=k}}
+ else if(ptab=="erf"){PL.listen=await api("preislisten");const nf=PL.listen.filter(l=>l.status=="frei").sort((a,b)=>b.gueltig_ab.localeCompare(a.gueltig_ab)||b.nr-a.nr)[0];
+  PL.erfBasis=KAT.entwurf?{id:KAT.entwurf.id,nr:KAT.entwurf.nr,status:"entwurf"}:nf||null;const id=PL.erfBasis?PL.erfBasis.id:0;
+  if(id&&(force||PL.detId!=id||!PL.det)){PL.det=await api("preisliste&id="+id);PL.detId=id}if(!id)PL.det=null}
  else if(ptab=="ek"){const id=KAT.entwurf?KAT.entwurf.id:KAT.preisliste?KAT.preisliste.id:0;if(id&&(force||PL.detId!=id||!PL.det)){PL.det=await api("preisliste&id="+id);PL.detId=id}if(!id)PL.det=null}
  else{if(force||!PL.listen)PL.listen=await api("preislisten");if(PL.sel&&(force||!PL.det||PL.detId!=PL.sel)){PL.det=await api("preisliste&id="+PL.sel);PL.detId=PL.sel}}
 }catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
@@ -1104,9 +1111,10 @@ R.preise=function(){
  if(!SERVER)return head("Preisliste","Nur in der Online-Version mit Anmeldung.");
  if(!KAT){loadKat().then(render);return head("Preisliste","Lade …")}
  const gf=isGF()&&KAT.gf;if(!gf)ptab="vk";
- const need=ptab=="vk"?!PL.vk||PL.vkKey!=[vkG,vkProv,vkSk].join("|"):ptab=="ek"?(KAT.entwurf||KAT.preisliste)&&(!PL.det||PL.detId!=(KAT.entwurf?KAT.entwurf.id:KAT.preisliste.id)):!PL.listen;
+ if(gf&&!KAT.preisliste&&!KAT.entwurf&&!PL.erfStart){PL.erfStart=1;ptab="erf"}
+ const need=ptab=="erf"?!PL.erfBasis&&(KAT.entwurf||KAT.preisliste)||PL.erfBasis&&(!PL.det||PL.detId!=PL.erfBasis.id):ptab=="vk"?!PL.vk||PL.vkKey!=[vkG,vkProv,vkSk].join("|"):ptab=="ek"?(KAT.entwurf||KAT.preisliste)&&(!PL.det||PL.detId!=(KAT.entwurf?KAT.entwurf.id:KAT.preisliste.id)):!PL.listen;
  if(need){plLoad().then(render)}
- const pl=KAT.preisliste;const tabs=`<div class="tools"><button class="btn ${ptab=="vk"?"p":""}" data-ptab="vk">Verkaufspreise</button>${gf?`<button class="btn ${ptab=="ek"?"p":""}" data-ptab="ek">Einkauf EN Wood${KAT.entwurf?' · Entwurf':""}</button><button class="btn ${ptab=="ver"?"p":""}" data-ptab="ver">Versionen</button>`:""}</div>`;
+ const pl=KAT.preisliste;const tabs=`<div class="tools"><button class="btn ${ptab=="vk"?"p":""}" data-ptab="vk">Verkaufspreise</button>${gf?`<button class="btn ${ptab=="erf"?"p":""}" data-ptab="erf">✎ Preise eintragen</button><button class="btn ${ptab=="ek"?"p":""}" data-ptab="ek">Einkauf EN Wood${KAT.entwurf?' · Entwurf':""}</button><button class="btn ${ptab=="ver"?"p":""}" data-ptab="ver">Versionen</button>`:""}</div>`;
  const banner=gf&&KAT.entwurf?`<div class="card" style="border-left:6px solid var(--pink)"><b>Entwurf Preisliste Nr. ${KAT.entwurf.nr} in Arbeit</b> – ${PL.det&&PL.detId==KAT.entwurf.id?`${PL.det.aenderungen} Änderung${PL.det.aenderungen==1?"":"en"} gegenüber Nr. ${PL.det.vorher?PL.det.vorher.nr:"–"}`:"…"}. <span class="note">Gilt erst nach der Freigabe.</span>
   <div class="act" style="justify-content:flex-start;margin-top:8px"><button class="btn p s" data-plfrei>Freigeben …</button><button class="btn s" data-ptab="ek">Ansehen / bearbeiten</button><button class="btn s" data-plweg>Entwurf verwerfen</button></div></div>`:"";
  const sub=pl?`Gültig: Preisliste Nr. ${pl.nr} ab ${fdate(pl.gueltig_ab)}`:"Noch keine freigegebene Preisliste";
@@ -1130,16 +1138,117 @@ R.preise=function(){
   <div class="card"><h2>Preisliste importieren</h2><p class="note">CSV mit Semikolon: holz;profil;seite;ausfuehrung;breite;staerke;ek_lfm;(gueltig_ab);quelle – geht in den Entwurf. Leere Preise bedeuten „nicht verfügbar“ und werden nie als 0 € übernommen.</p>
   <label class="btn" style="cursor:pointer;display:inline-flex">CSV-Datei wählen<input type="file" id="pFile" accept=".csv,text/csv,text/plain" hidden></label>
   <details style="margin-top:10px"><summary>… oder Text einfügen</summary><textarea id="pCsv" rows="6" style="margin-top:8px" placeholder="holz;profil;seite;ausfuehrung;breite;staerke;ek_lfm;gueltig_ab;quelle"></textarea><button class="btn s" id="pImp" style="margin-top:8px">Importieren</button></details></div>`}
+ else if(ptab=="erf")body=erfBody();
  else{const ls=PL.listen||[];const d=PL.sel&&PL.det&&PL.detId==PL.sel?PL.det:null;
   body=`<div class="card"><table class="stack"><thead><tr><th>Nr.</th><th>Status</th><th>gültig ab</th><th class="num">Preise</th><th>Notiz</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr ${l.id==PL.sel?'style="background:var(--bg)"':""}><td><b>Nr. ${l.nr}</b></td><td>${l.status=="entwurf"?'<span class="tag pink">Entwurf</span>':l.aktuell?'<span class="tag ok">gültig</span>':l.gueltig_ab>today()?'<span class="tag">kommt</span>':'<span class="tag">abgelöst</span>'}</td><td>${l.status=="frei"?fdate(l.gueltig_ab):"–"}</td><td class="num">${l.preise}</td><td class="note">${esc(l.notiz||"")}</td><td><button class="btn s" data-plsel="${l.id}">Änderungen</button></td></tr>`).join("")||'<tr><td colspan="6" class="empty">Noch keine Preislisten.</td></tr>'}</tbody></table></div>
   ${d?`<div class="card"><h2>Nr. ${d.liste.nr} gegenüber ${d.vorher?"Nr. "+d.vorher.nr:"–"}: ${d.aenderungen} Änderung${d.aenderungen==1?"":"en"}</h2>${d.aenderungen?`<table class="stack"><thead><tr><th>Ausführung</th><th class="num">vorher €/lfm</th><th class="num">neu €/lfm</th><th class="num">Änderung</th></tr></thead><tbody>
   ${d.zeilen.filter(z=>z.neu||(z.alt!=null&&Math.abs(z.alt-z.ek_lfm)>1e-5)).map(z=>`<tr><td>${esc(plKey(z))}</td><td class="num">${z.neu?"–":e2(z.alt)}</td><td class="num"><b>${e2(z.ek_lfm)}</b></td><td class="num">${z.neu?'<span class="tag pink">neu</span>':`${z.ek_lfm>z.alt?"+":""}${num((z.ek_lfm/z.alt-1)*100)} %`}</td></tr>`).join("")}
   ${d.entfernt.map(z=>`<tr><td>${esc(plKey(z))}</td><td class="num">${e2(z.ek_lfm)}</td><td class="num">–</td><td class="num"><span class="tag">entfernt</span></td></tr>`).join("")}</tbody></table>`:'<p class="empty">Keine Preisänderungen.</p>'}</div>`:""}`}
  return head("Preisliste",sub)+tabs+banner+body};
+/* ===== Preise selbst eintragen (GF): je Holz + Ausführung + Seiten eine Tabelle, Preis je lfm oder je m² =====
+   Gespeichert wird in den Entwurf der nächsten Preisliste (preise_import), mit „Speichern & freigeben“ gilt sie sofort für die Kalkulation. */
+let ERF={sel:"",seite:"3S",einheit:"lfm",rows:null,del:[],dirty:false,ab:""},VERLAUF={};
+const erfNum=v=>{v=String(v??"").trim().replace(/\s/g,"");if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v))v=v.replace(/\./g,"");v=v.replace(",",".");return v===""?NaN:+v};
+const erfFmt=n=>n==null||isNaN(n)?"":n.toFixed(2).replace(".",",");
+const erfSorten=()=>[...new Map(KAT.familien.filter(f=>(f.art||"projekt")=="projekt").map(f=>[f.holz+"|"+f.ausfuehrung,{key:f.holz+"|"+f.ausfuehrung,holz:f.holz,ausf:f.ausfuehrung}])).values()];
+const erfProfIdx=p=>Object.keys(KAT.profile).indexOf(p);
+function erfLaden(){const [holz,ausf]=ERF.sel.split("|");const zs=PL.det?PL.det.zeilen.filter(z=>z.holz==holz&&z.ausfuehrung==ausf):[];
+ const sort=(a,b)=>erfProfIdx(a.profil)-erfProfIdx(b.profil)||a.breite-b.breite||a.staerke-b.staerke;
+ const mine=zs.filter(z=>z.seite==ERF.seite).sort(sort);
+ ERF.rows=mine.map(z=>({id:z.id,okey:[z.profil,z.breite,z.staerke].join("|"),profil:z.profil,breite:String(z.breite),staerke:String(z.staerke),orig:z.ek_lfm,
+  v:erfFmt(ERF.einheit=="m2"?z.ek_lfm/(z.breite/1000):z.ek_lfm)}));
+ if(!ERF.rows.length){const other=zs.filter(z=>z.seite!=ERF.seite).sort(sort);   // Zeilen der anderen Seitenzahl als Vorlage (ohne Preis)
+  ERF.rows=other.length?other.map(z=>({profil:z.profil,breite:String(z.breite),staerke:String(z.staerke),v:""})):[{profil:"SH",breite:"",staerke:"21",v:""}]}
+ ERF.del=[];ERF.dirty=false}
+function erfLfm(r){const p=erfNum(r.v),b=parseInt(r.breite);if(!(p>0))return null;if(ERF.einheit=="m2")return b>0?p*b/1000:null;return p}
+function erfHint(r){const lfm=erfLfm(r),b=parseInt(r.breite),s=parseInt(r.staerke);let h="";
+ if(lfm!=null&&b>0)h=ERF.einheit=="m2"?`= <b>${erfFmt(lfm)} €/lfm</b>`:`= <b>${erfFmt(lfm/(b/1000))} €/m²</b>`;
+ else if(!String(r.v).trim())h=r.orig!=null?"leer = bleibt wie bisher":"ohne Preis = nicht lieferbar";
+ if(r.orig!=null&&lfm!=null&&Math.abs(lfm-r.orig)>0.00005)h+=` <span class="note">bisher ${erfFmt(r.orig)} €/lfm</span>`;
+ if(r.profil!="SH"&&b>0&&s>0&&!ERF.rows.some(x=>x.profil=="SH"&&parseInt(x.breite)==b&&parseInt(x.staerke)==s&&erfLfm(x)!=null))h+=`<span class="warn">Glattkant (SH) ${b}×${s} fehlt – ohne ihn kein Verkaufspreis</span>`;
+ return h}
+function erfRowCls(r){const lfm=erfLfm(r);return r.orig==null?(lfm!=null?"neu":""):(lfm!=null&&Math.abs(lfm-r.orig)>0.00005?"ch":"")}
+function erfBody(){const sorten=erfSorten();if(!sorten.length)return '<div class="card"><p class="empty">Keine Produkte vorhanden.</p></div>';
+ if(!ERF.sel||!sorten.some(x=>x.key==ERF.sel))ERF.sel=sorten[0].key;
+ const det=PL.erfBasis&&PL.det&&PL.detId==PL.erfBasis.id?PL.det:null;
+ if((KAT.entwurf||KAT.preisliste||PL.erfBasis)&&!det)return '<div class="card"><p class="note">Lade Preise …</p></div>';
+ if(!ERF.rows)erfLaden();
+ const cnt=k=>det?det.zeilen.filter(z=>z.holz+"|"+z.ausfuehrung==k).length:0;
+ const [holz,ausf]=ERF.sel.split("|");const fams=KAT.familien.filter(f=>f.holz==holz&&f.ausfuehrung==ausf).map(f=>f.oberflaeche||f.name);
+ const unit=ERF.einheit=="m2"?"€ / m²":"€ / lfm";
+ return `${!KAT.preisliste?`<div class="card" style="border-left:6px solid var(--pink)"><b>So geht's:</b> Holzart wählen, für jede Breite den Einkaufspreis von EN Wood eintragen und unten <b>„Speichern &amp; freigeben“</b> tippen. Ab dann rechnen Schnell- und Projektkalkulation damit.</div>`:""}
+ <div class="card"><h2 style="margin-top:0">1. Holzart</h2><div class="erf-sorten">${sorten.map(x=>`<button type="button" class="${x.key==ERF.sel?"on":""}" data-erfsel="${esc(x.key)}">${esc(x.holz)} · ${esc(x.ausf)}${cnt(x.key)?`<small>${cnt(x.key)}</small>`:""}</button>`).join("")}</div>
+  ${fams.length>1?`<p class="note" style="margin-bottom:0">Gilt für alle ${fams.length} Farben: ${fams.map(esc).join(", ")}</p>`:""}</div>
+ <div class="card"><h2 style="margin-top:0">2. Preise ${esc(holz)} · ${esc(ausf)}</h2>
+  <div class="tools" style="margin-bottom:6px"><span class="erf-sorten">${[["3S","3 Seiten"],["4S","4 Seiten"]].map(([k,l])=>`<button type="button" class="${k==ERF.seite?"on":""}" data-erfseite="${k}">${l}</button>`).join("")}</span>
+  <span class="erf-sorten" style="margin-left:auto">${[["lfm","je lfm"],["m2","je m²"]].map(([k,l])=>`<button type="button" class="${k==ERF.einheit?"on":""}" data-erfeinheit="${k}">${l}</button>`).join("")}</span></div>
+  <p class="note">Einkaufspreis netto von EN Wood. Nur die Geschäftsführung sieht diese Zahlen. Verkaufspreise rechnet das System daraus (Basis ist immer der Glattkant-Preis SH derselben Breite).</p>
+  <div id="erfRows">${ERF.rows.map((r,i)=>`<div class="erf-row ${erfRowCls(r)}" data-i="${i}">
+   <label>Profil<select data-ef="profil">${Object.entries(KAT.profile).map(([k,[de]])=>`<option value="${k}" ${k==r.profil?"selected":""}>${k} – ${esc(de)}</option>`).join("")}</select></label>
+   <label>Breite mm<input data-ef="breite" type="number" inputmode="numeric" min="1" value="${esc(r.breite)}" placeholder="z. B. 140"></label>
+   <label>Stärke mm<input data-ef="staerke" type="number" inputmode="numeric" min="1" value="${esc(r.staerke)}"></label>
+   <label>${unit}<input data-ef="v" inputmode="decimal" value="${esc(r.v)}" placeholder="0,00" autocomplete="off"></label>
+   <div class="erf-hint">${erfHint(r)}</div>
+   <button type="button" class="btn s" data-erfdel="${i}" aria-label="Zeile entfernen" title="Zeile entfernen">✕</button></div>`).join("")}</div>
+  <div class="tools" style="margin:12px 0 0"><button type="button" class="btn" data-erfadd>+ Zeile</button><button type="button" class="btn" data-erfadd="profile">+ alle Profile für eine Breite</button></div>
+  <div class="erf-act"><span class="note" id="erfInfo" style="flex:1 1 100%">${erfInfo()}</span><label class="note" style="display:flex;gap:8px;align-items:center">Neuer Preis gilt ab<input type="date" id="erfAb" value="${esc(ERF.ab||today())}" style="width:auto"></label><button type="button" class="btn" data-erfsave title="Nur vormerken, gilt noch nicht">Als Entwurf</button><button type="button" class="btn p" data-erfsave="frei">Speichern &amp; gültig machen</button></div></div>
+ ${erfVerlauf(holz,ausf)}`}
+function erfVerlauf(holz,ausf){const k=holz+"|"+ausf,v=VERLAUF[k];
+ if(v===undefined){VERLAUF[k]=null;api("preisverlauf&holz="+encodeURIComponent(holz)+"&ausf="+encodeURIComponent(ausf)).then(r=>{VERLAUF[k]=r;if(view()=="preise"&&ptab=="erf"&&!ERF.dirty)render()}).catch(e=>{delete VERLAUF[k];if(e.message!="login")toast("⚠ "+e.message)})}
+ const pr=n=>n==null?"–":erfFmt(n);
+ return `<div class="card"><h2 style="margin-top:0">3. Preisverlauf ${esc(holz)} · ${esc(ausf)}</h2><p class="note" style="margin-top:-6px">Jede Preisänderung mit dem Datum, ab dem sie gilt – neueste oben. Preise in € je lfm.</p>
+ ${!v?'<p class="note">Lade …</p>':!v.length?'<p class="empty">Noch keine Preise freigegeben.</p>':v.map((x,i)=>`<div style="padding:10px 0;${i?"border-top:1px solid var(--line)":""}"><b>ab ${fdate(x.gueltig_ab)}</b> ${x.kommt?'<span class="tag pink">kommt</span>':i==0||v.slice(0,i).every(y=>y.kommt)?'<span class="tag ok">aktuell</span>':""} <span class="note">Preisliste Nr. ${x.nr}${x.notiz?" · "+esc(x.notiz):""}</span>
+  <table style="margin-top:6px;table-layout:fixed"><colgroup><col style="width:44%"><col style="width:20%"><col style="width:16%"><col style="width:20%"></colgroup><tbody>${x.aenderungen.map(c=>{const pct=c.vorher&&c.neu?(c.neu/c.vorher-1)*100:null;return `<tr><td>${c.seite} · ${c.profil} · ${c.breite}×${c.staerke}</td><td class="num">${c.vorher==null?'<span class="tag">neu</span>':`<s class="note">${pr(c.vorher)}</s> →`}</td><td class="num"><b>${c.neu==null?"nicht mehr lieferbar":pr(c.neu)}</b></td><td class="num note" style="color:${pct>0?"var(--pink)":"var(--ok)"}">${pct==null?"":(pct>0?"▲ +":"▼ ")+num(pct)+" %"}</td></tr>`}).join("")}</tbody></table></div>`).join("")}</div>`}
+function erfInfo(){const n=ERF.rows.filter(r=>erfRowCls(r)).length+ERF.del.length;
+ const b=PL.erfBasis;return n?`${n} Änderung${n==1?"":"en"} – noch nicht gespeichert`:KAT.entwurf?`Entwurf Nr. ${KAT.entwurf.nr} wartet – gilt erst nach „gültig machen“`:b&&b.gueltig_ab>today()?`Angezeigt: Preise ab ${fdate(b.gueltig_ab)} (bis dahin gelten die vorigen)`:b?`Angezeigt: gültige Preise seit ${fdate(b.gueltig_ab)}`:"Noch keine Preise gültig"}
+function erfRefreshRow(i){const el=document.querySelector(`.erf-row[data-i="${i}"]`);if(!el)return;const r=ERF.rows[i];el.className="erf-row "+erfRowCls(r);
+ document.querySelectorAll(".erf-row").forEach(row=>{const x=ERF.rows[+row.dataset.i];if(x)row.querySelector(".erf-hint").innerHTML=erfHint(x)});
+ const inf=document.getElementById("erfInfo");if(inf)inf.textContent=erfInfo()}
+function erfWechsel(fn){if(!ERF.dirty){fn();ERF.rows=null;render();return}
+ openDlg(`<h2>Änderungen verwerfen?</h2><p>Du hast Preise eingetragen, die noch nicht gespeichert sind.</p><div class="act"><button class="btn" value="x">Zurück</button><button class="btn p" value="ok">Verwerfen</button></div>`,()=>{fn();ERF.rows=null;render()})}
+async function erfSave(frei){const [holz,ausf]=ERF.sel.split("|");const lines=[],err=[],seen=new Set(),del=[...ERF.del];
+ ERF.rows.forEach((r,i)=>{const b=parseInt(r.breite),s=parseInt(r.staerke),hasV=String(r.v).trim()!=="";
+  if(!hasV&&!String(r.breite).trim())return;
+  if(!(b>0)||!(s>0)){err.push(`Zeile ${i+1}: Breite und Stärke eintragen`);return}
+  const k=[r.profil,b,s].join("|");if(seen.has(k)){err.push(`Zeile ${i+1}: ${r.profil} ${b}×${s} steht doppelt da`);return}seen.add(k);
+  if(r.id&&r.okey!=k)del.push(r.id);                       // Profil/Maß geändert: alte Ausführung raus
+  if(!hasV)return;
+  const lfm=erfLfm(r);if(!(lfm>0)){err.push(`Zeile ${i+1}: Preis „${r.v}“ ist keine gültige Zahl`);return}
+  if(r.orig!=null&&r.okey==k&&Math.abs(lfm-r.orig)<0.00005)return;
+  lines.push([holz,r.profil,ERF.seite,ausf,b,s,lfm.toFixed(4),"","manuell"].join(";"))});
+ if(err.length){toast("⚠ "+err[0]);return}
+ if(!lines.length&&!del.length&&!(frei&&KAT.entwurf)){toast(frei&&!KAT.entwurf?"Keine Änderungen – die Preisliste ist schon gültig":"Keine Änderungen");return}
+ try{for(const id of del)await api("preis_delete&id="+id,{});
+  let n=0;if(lines.length){const r=await api("preise_import",lines.join("\n"));n=r.importiert;if(r.uebersprungen.length)toast("⚠ "+r.uebersprungen[0])}
+  let msg=`${n} Preis${n==1?"":"e"} gespeichert`+(del.length?`, ${del.length} entfernt`:"");
+  if(frei){const ab=ERF.ab||today();const l=await api("preisliste_freigeben",{gueltig_ab:ab,notiz:"Preise "+holz+" "+ausf});msg+=` · gilt ab ${ab==today()?"heute":fdate(ab)} (Preisliste Nr. ${l.nr})`}
+  else msg+=" (Entwurf – gilt nach Freigabe)";
+  ERF.rows=null;ERF.dirty=false;VERLAUF={};await plAfter(msg)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
+document.addEventListener("input",e=>{const t=e.target;if(t.id=="erfAb"){ERF.ab=t.value;return}if(!t.dataset||!t.dataset.ef)return;const row=t.closest(".erf-row");if(!row||!ERF.rows)return;
+ ERF.rows[+row.dataset.i][t.dataset.ef]=t.value;ERF.dirty=true;erfRefreshRow(+row.dataset.i)});
+document.addEventListener("click",e=>{const t=e.target;
+ if(t.closest("[data-perf]")){ptab="erf";return}
+ const eg=t.closest("[data-erfgo]");if(eg){ptab="erf";ERF.sel=eg.dataset.erfgo;ERF.rows=null;ERF.dirty=false;location.hash="preise";render();return}
+ const sel=t.closest("[data-erfsel]");if(sel){if(sel.dataset.erfsel!=ERF.sel)erfWechsel(()=>{ERF.sel=sel.dataset.erfsel});return}
+ const se=t.closest("[data-erfseite]");if(se){if(se.dataset.erfseite!=ERF.seite)erfWechsel(()=>{ERF.seite=se.dataset.erfseite});return}
+ const ei=t.closest("[data-erfeinheit]");if(ei){const neu=ei.dataset.erfeinheit;if(neu==ERF.einheit)return;
+  ERF.rows.forEach(r=>{const p=erfNum(r.v),b=parseInt(r.breite);if(p>0&&b>0)r.v=erfFmt(neu=="m2"?p/(b/1000):p*b/1000)});ERF.einheit=neu;render();return}
+ const dl=t.closest("[data-erfdel]");if(dl){const i=+dl.dataset.erfdel,r=ERF.rows[i];if(r.id)ERF.del.push(r.id);ERF.rows.splice(i,1);
+  if(!ERF.rows.length)ERF.rows.push({profil:"SH",breite:"",staerke:"21",v:""});ERF.dirty=true;render();return}
+ const ad=t.closest("[data-erfadd]");if(ad){const last=ERF.rows[ERF.rows.length-1]||{profil:"SH",staerke:"21"};
+  if(ad.dataset.erfadd=="profile"){openDlg(`<h2>Alle Profile für eine Breite</h2><p class="note" style="margin-top:-6px">Legt je Profil eine Zeile an – Preise trägst du danach ein. Leer gelassene Profile gelten als „nicht lieferbar“.</p><div class="f"><label>Breite mm<input name="b" type="number" required min="1" placeholder="z. B. 140" autofocus></label><label>Stärke mm<input name="s" type="number" required min="1" value="${esc(last.staerke||21)}"></label></div>
+   <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Zeilen anlegen</button></div>`,f=>{const b=f.elements.b.value,s=f.elements.s.value;
+   for(const p of Object.keys(KAT.profile).filter(p=>p!="SP"))if(!ERF.rows.some(r=>r.profil==p&&r.breite==b&&r.staerke==s))ERF.rows.push({profil:p,breite:b,staerke:s,v:""});
+   ERF.rows=ERF.rows.filter(r=>String(r.breite).trim()||String(r.v).trim()||r.id);ERF.dirty=true;render()});return}
+  ERF.rows.push({profil:last.profil||"SH",breite:"",staerke:last.staerke||"21",v:""});ERF.dirty=true;render();
+  setTimeout(()=>{const ins=document.querySelectorAll('.erf-row:last-child [data-ef=breite]');if(ins[0])ins[0].focus()},30);return}
+ const sv=t.closest("[data-erfsave]");if(sv){sv.disabled=true;erfSave(sv.dataset.erfsave=="frei").finally(()=>{sv.disabled=false});return}});
+window.addEventListener("beforeunload",e=>{if(ERF.dirty&&view()=="preise"){e.preventDefault();e.returnValue=""}});
+
 function plCsv(){const d=PL.det;if(!d)return;const rows=[["wood","profile","sides","finish","width_mm","thickness_mm","price_eur_per_lfm"]].concat(d.zeilen.map(z=>[z.holz,(KAT.profile[z.profil]||[z.profil,z.profil])[1],z.seite,z.ausfuehrung=="karbonisiert"?"charred":"brushed + oiled",z.breite,z.staerke,z.ek_lfm.toFixed(2)]));
  const csv="﻿"+rows.map(r=>r.map(x=>{x=String(x);return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(";")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`ENNOBLED-Preisliste-Nr-${d.liste.nr}${d.liste.status=="entwurf"?"-Entwurf":""}.csv`;document.body.appendChild(a);a.click();a.remove()}
-async function plAfter(msg){await loadKat(true);PL.det=null;PL.vk=null;PL.listen=null;await plLoad(true);render();if(msg)toast(msg)}
+async function plAfter(msg){VERLAUF={};PL.erfBasis=null;await loadKat(true);PL.det=null;PL.vk=null;PL.listen=null;await plLoad(true);render();if(msg)toast(msg)}
 function plFrei(){const e=KAT.entwurf;if(!e)return;
  openDlg(`<h2>Preisliste Nr. ${e.nr} freigeben</h2><p class="note" style="margin-top:-6px">Ab dem Datum gilt diese Liste für neue Kalkulationen, Verkaufspreise und Bestellungen bei EN Wood. Die bisherige Liste bleibt als Version erhalten. Bereits gespeicherte Angebote ändern sich nicht.</p><div class="f">
  <label>Gültig ab<input type="date" name="ab" required value="${today()}"></label><label class="w">Notiz (z. B. „Preiserhöhung EN Wood Jänner“)<input name="notiz" maxlength="500"></label></div>
@@ -1172,7 +1281,7 @@ document.addEventListener("click",e=>{const t=e.target;
  if(t.closest("[data-pnew]")){newPrice();return}
  const pd=t.closest("[data-pdel]");if(pd){api("preis_delete&id="+pd.dataset.pdel,{}).then(r=>plAfter("Aus Entwurf Nr. "+r.entwurf+" genommen")).catch(err=>{if(err.message!="login")toast("⚠ "+err.message)});return}
  const pe=t.closest("[data-plpe]");if(pe&&PL.det){newPrice(PL.det.zeilen.find(z=>z.id==pe.dataset.plpe));return}
- const ptb=t.closest("[data-ptab]");if(ptb){ptab=ptb.dataset.ptab;render();return}
+ const ptb=t.closest("[data-ptab]");if(ptb){const nt=ptb.dataset.ptab;if(ptab=="erf"&&nt!="erf"&&ERF.dirty){erfWechsel(()=>{ptab=nt});return}ptab=nt;if(nt=="erf")ERF.rows=null;render();return}
  if(t.closest("[data-plfrei]")){plFrei();return}
  if(t.closest("[data-plcsv]")){plCsv();return}
  if(t.closest("[data-plweg]")){openDlg(`<h2>Entwurf verwerfen?</h2><p>Alle Änderungen im Entwurf Nr. ${KAT.entwurf.nr} gehen verloren. Die gültige Preisliste bleibt unverändert.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Verwerfen</button></div>`,async()=>{try{await api("preisliste_verwerfen",{});ptab="ek";await plAfter("Entwurf verworfen")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});return}
@@ -1605,7 +1714,7 @@ function toOffer(){const drafts=V.auftraege.filter(a=>a.status=="Entwurf");
 
 function render(){let v=view();if(FIRMA&&!firmaObj())FIRMA=null;if(!FIRMA&&!["firmen","kontakte","einstellungen"].includes(v))v="firmen";scope();
  const ae=document.activeElement,key=ae&&ae.closest&&ae.closest("main")?(ae.dataset.k?`[data-k="${ae.dataset.k}"]`:ae.id?"#"+ae.id:null):null;let pos=null;try{pos=ae.selectionStart}catch(e){}
- document.body.classList.toggle("nofirma",!FIRMA);document.body.classList.toggle("v-chat",v=="chat");document.getElementById("main").innerHTML=subnav(v)+R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
+ document.body.classList.toggle("nofirma",!FIRMA);document.body.classList.toggle("v-chat",v=="chat");document.body.classList.toggle("v-preise",v=="preise"&&ptab=="erf");document.getElementById("main").innerHTML=subnav(v)+R[v]();nav();document.title=VIEWS[v]+" · BRM-ERP";
  if(v=="angebot"&&OFFER){const ok=document.getElementById("okp");const ed=oEditable(OFFER);
   if(ok)kpWire(ok,{name:"okunde",label:"Kunde",fix:!ed,proj:'[data-o="projekt"]',onPick:id=>{if(OFFER.kunde==id)return;OFFER.kunde=id;if(!OFFER.id){const n=newOffer(id);OFFER.gruppe=n.gruppe}oAuto();render()}})}
  if(v=="aufgaben"){const q=document.getElementById("aq");if(q){q.oninput=()=>{AT.q=q.value;const pos=q.selectionStart;render();const n=document.getElementById("aq");n.focus();n.setSelectionRange(pos,pos)}}
