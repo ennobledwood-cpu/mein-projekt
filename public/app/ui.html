@@ -1099,6 +1099,7 @@ R.produkte=function(){
  tbl("Projektgeschäft – karbonisiert (Deep Charring)",byHolz(karb),"Getrennt nach Holzart.")+
  (onl.length?tbl("Onlineprodukte",byHolz(onl),"Feste Einheiten, Lagerstand – später automatisch über die Lager-Schnittstelle."):`<div class="card"><h2>Onlineprodukte</h2><p class="note">Noch keine. Ein Produkt wird über „Bearbeiten“ → Verkaufsart „Onlineprodukt“ zum Onlineprodukt (feste Einheit, Lagerstand). Die Lager-Schnittstelle kommt später.</p></div>`)+
  `<p class="note">Alle Holzprodukte entstehen aus denselben Rohmaterial-Dimensionen (z. B. 24 × 146 → 20 × 140) – aus Rohmaterial Fichte oder Lärche kann jedes Produkt dieser Holzart produziert werden. SKU-Aufbau: Kürzel-Seiten-Profil-Breite-Stärke-Länge.</p>
+ ${zbKarte(gf)}${texteKarte(gf)}
  <div class="card"><h2>Profile</h2><table class="stack"><thead><tr><th>Kürzel</th><th>Deutsch (für Kunden)</th><th>Englisch (für EN Wood)</th></tr></thead><tbody>${Object.entries(KAT.profile).map(([k,[de,en]])=>`<tr><td><b>${k}</b></td><td>${esc(de)}</td><td>${esc(en)}</td></tr>`).join("")}</tbody></table></div>`};
 function editFam(id){const f=KAT.familien.find(x=>x.id==id);if(!f)return;
  openDlg(`<h2>${esc(f.name)}</h2><p class="note" style="margin-top:-8px">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}</p><div class="f">
@@ -1477,7 +1478,7 @@ R.kalk=function(){const k=pkFind(PK),v=pkVer();if(!k||!v||!PKS)return head("Kalk
   ${!ed&&v.status!="freigabe"?'<p class="note" style="margin:10px 0 0">Diese Version bleibt unverändert gespeichert. Für Änderungen (z. B. 400 → 380 m²) „Neue Version“.</p>':""}</div>
  <div class="grid2"><div>
   <div class="card"><h2>1 · Produkte</h2>${ed?'<p class="note" style="margin-top:-6px">Jedes neue Produkt wird eine eigene Variante. Mit den Buchstaben legst du fest, in welchen Varianten es vorkommt – z. B. Fassade Lärche + Terrasse Kebony in einer Variante.</p>':""}${holz||'<p class="empty">Noch kein Produkt.</p>'}${ed?'<button type="button" class="btn" data-pkhadd>+ Produkt</button>':""}</div>
-  <div class="card"><h2>2 · Zusatzleistungen</h2><p class="note" style="margin-top:-6px">Je Variante antippen: <b>–</b> nicht dabei → <b>inkl.</b> in der Summe → <b>optional</b> (Kunde kann zuwählen).</p>${extras}${ed?'<button type="button" class="btn" data-pkeadd>+ Zusatzleistung</button>':""}</div>
+  <div class="card"><h2>2 · Zusatzleistungen</h2><p class="note" style="margin-top:-6px">Je Variante antippen: <b>–</b> nicht dabei → <b>inkl.</b> in der Summe → <b>optional</b> (Kunde kann zuwählen).</p>${extras}${ed?'<button type="button" class="btn" data-pkeadd>+ Zusatzleistung</button> <button type="button" class="btn" data-pkzadd>+ Zubehör (z. B. Schrauben)</button>':""}</div>
   <div class="card"><h2>3 · Konditionen</h2><div class="pkg">
    <label>Kundengruppe<select id="pk-gruppe" data-pkk="gruppe" ${dis}>${opt(PK_GRUPPEN.map(g=>[g[0],g[1]+" (bis "+num(g[2])+" %)"]),PKS.gruppe)}</select></label>
    <label>Rabatt %<input id="pk-rabatt" data-pkk="rabatt" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${esc(PKS.rabatt)}" ${dis}></label>
@@ -1543,12 +1544,13 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
  if(ds.pkdoc!=null){if(!(await pkSave()))return;const v=pkVer();PKDOC={wahl:v.versendet?v.versendet.varianten.slice():(PKR?PKR.varianten.filter(x=>!x.leer).map(x=>x.key):[])};location.hash="kdoc";render();
   if(ds.pkdoc=="pdf"){toast("✓ Kalkulation gespeichert – im Druckfenster „Als PDF speichern“ wählen");setTimeout(()=>window.print(),700)}
   if(ds.pkdoc=="link")setTimeout(klinkErstellen,300);return}
- if(ds.pkang!=null){if(!(await pkSave()))return;if(!PKR){toast("Rechne noch …");return}const vs=PKR.varianten.filter(x=>!x.leer);
-  openDlg(`<h2>Kunde hat gewählt → Angebot</h2><p class="note" style="margin-top:-8px">Welche Variante? Optionen, die der Kunde dazu möchte, anhaken.</p>${vs.map((x,i)=>`<div class="pkpos"><label class="pkradio"><input type="radio" name="va" value="${x.key}" ${i?"":"checked"}><b>${x.key} · ${esc(x.name)}</b><span class="num" style="margin-left:auto">${e2c(x.summe)}</span></label>
-   ${x.opt.map(o=>`<label class="pkradio" style="margin-left:30px"><input type="checkbox" name="o_${x.key}" value="${esc(o.id)}">${esc(o.name)}<span class="num" style="margin-left:auto">+ ${e2c(o.summe)}</span></label>`).join("")}</div>`).join("")}
+ if(ds.pkang!=null){if(!(await pkSave()))return;if(!PKR){toast("Rechne noch …");return}await pkReload();const vs=PKR.varianten.filter(x=>!x.leer);
+  const kl=klinksVon(PK).find(l=>l.konfig),kf=kl?kl.konfig:null;const hn=id=>{const h=PKS.holz.find(z=>z.id==id);return h?(famBy(h.familie)||{}).name||h.familie:id};
+  openDlg(`<h2>Kunde hat gewählt → Angebot</h2>${kf?`<div class="msg" style="background:light-dark(#e7f6ec,#12301e);padding:10px 12px;border-radius:9px;margin-bottom:10px">🟢 <b>Wahl des Kunden über den Link</b> (${fdate((kl.gewaehlt_am||"").slice(0,10))}): Variante ${esc(kf.variante)}${Object.entries(kf.profile||{}).map(([h,p])=>` · ${esc(hn(h))}: Profil ${esc(KAT.profile[p]?KAT.profile[p][0]:p)}`).join("")}${Object.entries(kf.auswahl||{}).map(([e,a])=>` · ${esc(a)}`).join("")} – ist unten vorausgewählt.</div>`:""}<p class="note" style="margin-top:-8px">Welche Variante? Optionen, die der Kunde dazu möchte, anhaken.</p>${vs.map((x,i)=>`<div class="pkpos"><label class="pkradio"><input type="radio" name="va" value="${x.key}" ${(kf?kf.variante==x.key:!i)?"checked":""}><b>${x.key} · ${esc(x.name)}</b><span class="num" style="margin-left:auto">${e2c(x.summe)}</span></label>
+   ${x.opt.map(o=>`<label class="pkradio" style="margin-left:30px"><input type="checkbox" name="o_${x.key}" value="${esc(o.id)}" ${kf&&kf.variante==x.key&&(kf.optionen||[]).includes(o.id)?"checked":""}>${esc(o.name)}${kf&&kf.variante==x.key&&kf.auswahl&&kf.auswahl[o.id]?` <span class="note">→ ${esc(kf.auswahl[o.id])}</span>`:""}<span class="num" style="margin-left:auto">+ ${e2c(o.summe)}</span></label>`).join("")}</div>`).join("")}
    <p class="note">Das Angebot übernimmt genau diese Preise und landet als Entwurf unter „Angebote &amp; Aufträge“.</p>
    <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Angebot erstellen</button></div>`,async f=>{const key=f.elements.va.value;const opts=[...f.querySelectorAll(`[name="o_${key}"]`)].filter(c=>c.checked).map(c=>c.value);
-   try{const r=await api("pk_angebot",{id:PK,v:PKV,variante:key,optionen:opts});await pkReload();toast(r.nr+" erstellt");const o=D.auftraege.find(x=>x.id==r.id);if(o)openOffer(o)}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});return}});
+   try{const ku=kf&&kf.variante==key;const r=await api("pk_angebot",{id:PK,v:PKV,variante:key,optionen:opts,profile:ku?kf.profile||{}:{},auswahl:ku?kf.auswahl||{}:{}});await pkReload();toast(r.nr+" erstellt");const o=D.auftraege.find(x=>x.id==r.id);if(o)openOffer(o)}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});return}});
 
 /* ---------- Kundenansicht (druckbar / PDF) ---------- */
 R.kdoc=function(){const k=pkFind(PK),v=pkVer(),r=PKR;if(!k||!v||!PKDOC)return head("Kalkulation","Keine Kalkulation geöffnet")+'<a class="btn" href="#kalkulation">← Alle Kalkulationen</a>';
@@ -1557,7 +1559,7 @@ R.kdoc=function(){const k=pkFind(PK),v=pkVer(),r=PKR;if(!k||!v||!PKDOC)return he
  const alle=r.varianten.filter(x=>!x.leer),sel=alle.filter(x=>PKDOC.wahl.includes(x.key));
  const darf=v.status!="freigabe"&&r.sendbar&&!(v.status=="entwurf"&&r.freigabe_noetig);
  const row=(t,m,p,s)=>`<tr><td>${t}</td><td class="r">${m}</td><td class="r">${p}</td><td class="r">${s}</td></tr>`;
- const block=(x,i)=>{const bild=(x.holz.find(h=>bildUrl(h.familie))||{}).familie;return `<div style="break-inside:avoid"><h3>${sel.length>1?`Variante ${i+1}: `:""}${esc(x.name)}</h3>${bild?`<img src="${bildUrl(bild)}" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:6px;margin:2px 0 10px">`:""}<table class="pt"><thead><tr><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead><tbody>
+ const block=(x,i)=>{const bild=(x.holz.find(h=>bildUrl(h.familie))||{}).familie;return `<div style="break-inside:avoid"><h3>${sel.length>1?`Variante ${i+1}: `:""}${esc(x.name)}</h3>${bild?`<img src="${bildUrl(bild)}" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:6px;margin:2px 0 10px">`:""}${(t=>t?`<p class="sm" style="margin:0 0 10px">${esc(t).replace(/\n/g,"<br>")}</p>`:"")(prodText((x.holz[0]||{}).familie,(kd.sprache||"DE")))}<table class="pt"><thead><tr><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead><tbody>
   ${(()=>{const mr=(x.rabatt_summe||0)>0.004;return x.holz.map(h=>row(`${bildUrl(h.familie)?`<img src="${bildUrl(h.familie)}" alt="" style="float:left;width:56px;height:56px;object-fit:cover;border-radius:4px;margin:2px 10px 4px 0">`:""}<b>${esc(h.produkt)}</b><div class="sm">${h.anwendung?esc(h.anwendung)+" · ":""}${esc(h.profil_de||h.profil)} · ca. ${h.staerke}×${h.breite} mm${h.laenge?" · Länge "+pkM(h.laenge):""}${h.sicht_m2?" · entspricht ca. "+num(h.sicht_m2)+" m² Sichtfläche":""}</div>`,num(h.brett_m2)+" m²",e2c(mr?h.preis_vor??h.preis_m2:h.preis_m2),e2c(mr?h.summe_vor??h.summe:h.summe))).join("")+(mr?row(`<b>Ihr Rabatt${x.rabatt_pct?" ("+num(x.rabatt_pct)+" %)":""}</b>`,"","",`<b>−${e2c(x.rabatt_summe)}</b>`):"")})()}
   ${x.mengenrabatt?row("Mengenrabatt","","","−"+e2c(x.mengenrabatt)):""}${x.zuschlag_erlassen?row(`Mindermengenzuschlag <s>${e2c(x.zuschlag_erlassen)}</s> – entfällt für Sie`,"","","–"):""}
   ${x.inkl.map(e=>row(esc(e.name),num(e.menge)+" "+esc(e.einheit),e2c(e.preis),e2c(e.summe))).join("")}
@@ -2907,6 +2909,61 @@ async function angebotAusPitch(d){if(!(await loadKat())||!KAT){toast("⚠ Produk
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-angpitch]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();if(dlg.open)dlg.close();const d=dealById(+b.dataset.angpitch);if(d)angebotAusPitch(d)},true);
 
 
+
+
+/* ===================== Zubehör & Produktbeschreibungen ===================== */
+const zbBild=z=>z&&z.bild?"api.php?a=zb_bild&id="+z.id:"";
+const SPR=[["DE","Deutsch"],["EN","Englisch"],["IT","Italienisch"]];
+/** Beschreibung einer Produktfamilie in der Sprache des Kunden (Rückfall: Vorlage der Ausführung, dann Deutsch) */
+function prodText(code,sp){const f=famBy(code);if(!f)return "";const T=D.texte||{};sp=(sp||"DE").toUpperCase();
+ for(const key of[f.holz+"|"+f.ausfuehrung,"*|"+f.ausfuehrung])for(const s of[sp,"DE"]){const t=T[key]&&T[key][s];if(t&&t.trim())return t}return ""}
+function zbAddDlg(){const zs=(D.zubehoer||[]).filter(z=>z.aktiv);if(!zs.length){toast("⚠ Noch kein Zubehör angelegt – unter Produkte → Zubehör");return}
+ openDlg(`<h2>+ Zubehör</h2><div class="f"><label class="w">Produkt<select name="z">${zs.map(z=>`<option value="${z.id}">${esc(z.name)} · ${e2c(z.vk)} / ${esc(z.einheit)}</option>`).join("")}</select></label>
+  <label data-zf>Farbe<select name="farbe"></select></label><label data-zg>Länge / Größe<select name="groesse"></select></label>
+  <label>Menge (${'<span data-zein></span>'})<input name="m" type="number" min="1" step="1" value="1" required></label>
+  <label>Für den Kunden<select name="modus"><option value="opt">optional – Kunde kann dazunehmen</option><option value="inkl">inklusive – in der Summe</option></select></label></div>
+  <p class="note">Bei „optional“ kann der Kunde im Link Farbe und Länge selbst wählen. Preis = fester Verkaufspreis, ohne Holz-Aufschlag.</p>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Hinzufügen</button></div>`,f=>{
+   const z=zs.find(x=>x.id==+f.elements.z.value);const aus=[f.elements.farbe.value,f.elements.groesse.value].filter(Boolean).join(" · ");const v={};PKS.varianten.forEach(x=>v[x.key]=f.elements.modus.value);
+   PKS.extras.push({id:"e"+Date.now().toString(36),name:z.name+(aus?" · "+aus:""),einheit:z.einheit,menge:+f.elements.m.value||1,preis:z.vk,var:v,zb:z.id,auswahl:aus});pkChanged();render()});
+ const f=dlg.querySelector("form");const upd=()=>{const z=zs.find(x=>x.id==+f.elements.z.value);const o=a=>a.map(x=>`<option>${esc(x)}</option>`).join("");
+  f.elements.farbe.innerHTML=o(z.farben);f.elements.groesse.innerHTML=o(z.groessen);f.querySelector("[data-zf]").style.display=z.farben.length?"":"none";f.querySelector("[data-zg]").style.display=z.groessen.length?"":"none";f.querySelector("[data-zein]").textContent=z.einheit};
+ f.elements.z.onchange=upd;upd()}
+function zbEditDlg(z){z=z||{name:"",einheit:"Stk",vk:"",ek:null,farben:[],groessen:[],aktiv:true};const T=(D.texte||{})["zb:"+z.id]||{};
+ openDlg(`<h2>${z.id?"Zubehör bearbeiten":"Neues Zubehör"}</h2><div class="f"><label class="w">Name<input name="name" required value="${esc(z.name)}"></label>
+  <label>Einheit<input name="einheit" value="${esc(z.einheit)}" placeholder="z. B. Pkg. à 20 Stk"></label><label>Verkauf netto €<input name="vk" inputmode="decimal" required value="${z.vk!==""?esc(String(z.vk).replace(".",",")):""}"></label>
+  <label>Einkauf netto € <span class="note">(nur GF)</span><input name="ek" inputmode="decimal" value="${z.ek!=null?esc(String(z.ek).replace(".",",")):""}"></label><label data-zdb class="note" style="align-self:end"></label>
+  <label class="w">Farben <span class="note">(mit Komma)</span><input name="farben" value="${esc(z.farben.join(", "))}"></label><label class="w">Längen / Größen <span class="note">(mit Komma)</span><input name="groessen" value="${esc(z.groessen.join(", "))}"></label>
+  ${SPR.map(([k,l])=>`<label class="w">Beschreibung ${l}<textarea name="t_${k}" rows="${k=="DE"?4:2}">${esc(T[k]||"")}</textarea></label>`).join("")}
+  ${z.id?`<label class="w">Foto<input type="file" name="bild" accept="image/jpeg,image/png,image/webp"></label>${z.bild?`<img src="${zbBild(z)}" alt="" style="max-height:110px;border-radius:8px">`:""}`:""}
+  <label class="w" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="aktiv" style="width:22px;min-height:22px" ${z.aktiv?"checked":""}> aktiv (in der Kalkulation wählbar)</label></div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{
+  try{const r=await api("zubehoer_save",{id:z.id||0,name:val(f,"name"),einheit:val(f,"einheit"),vk:val(f,"vk"),ek:val(f,"ek"),farben:val(f,"farben"),groessen:val(f,"groessen"),aktiv:f.elements.aktiv.checked});
+   const texte={};SPR.forEach(([k])=>texte[k]=f.elements["t_"+k].value);await api("texte_save",{schluessel:"zb:"+r.id,texte});
+   const file=f.elements.bild&&f.elements.bild.files[0];if(file){const fd=new FormData();fd.append("id",r.id);fd.append("file",file);await api("zubehoer_bild",fd,true)}
+   await reload();render();toast("✓ Zubehör gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}});
+ const f=dlg.querySelector("form");const db=()=>{const n=v=>parseFloat(String(v).replace(",","."));const vk=n(f.elements.vk.value),ek=n(f.elements.ek.value);f.querySelector("[data-zdb]").textContent=vk>0&&ek>0?`DB ${e2c(vk-ek)} je Einheit (${num((vk-ek)/vk*100)} % vom VK)`:""};f.oninput=db;db()}
+function textDlg(key,titel,hinweis){const T=(D.texte||{})[key]||{};
+ openDlg(`<h2>Beschreibung – ${esc(titel)}</h2><p class="note" style="margin-top:-6px">${hinweis||""}</p><div class="f">${SPR.map(([k,l])=>`<label class="w">${l}<textarea name="t_${k}" rows="${k=="DE"?5:3}" placeholder="${k=="DE"?"":"leer = Deutsch wird verwendet"}">${esc(T[k]||"")}</textarea></label>`).join("")}</div>
+  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{const texte={};SPR.forEach(([k])=>texte[k]=f.elements["t_"+k].value);
+  try{const r=await api("texte_save",{schluessel:key,texte});D.texte=r.texte;render();toast("✓ Beschreibung gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
+function zbKarte(gf){const zs=D.zubehoer||[];
+ return `<div class="card"><h2>Zubehör <span class="note" style="font-weight:400">– fester Verkaufspreis, ohne Holz-Aufschlag</span></h2>${zs.length?`<table class="stack"><thead><tr><th>Produkt</th><th>Ausführungen</th><th class="num">VK netto</th>${gf?'<th class="num">EK</th><th class="num">DB</th>':""}<th></th></tr></thead><tbody>
+  ${zs.map(z=>`<tr ${z.aktiv?"":'style="opacity:.5"'}><td><span style="display:flex;gap:10px;align-items:center">${z.bild?`<img src="${zbBild(z)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff">`:""}<span><b>${esc(z.name)}</b><div class="note">${esc(z.einheit)}</div></span></span></td>
+   <td class="note">${esc([z.farben.join(", "),z.groessen.join(", ")].filter(Boolean).join(" · "))}</td><td class="num"><b>${e2c(z.vk)}</b></td>${gf?`<td class="num">${z.ek!=null?e2c(z.ek):'<span class="tag pink">fehlt</span>'}</td><td class="num">${z.ek!=null?num((z.vk-z.ek)/z.vk*100)+" %":""}</td>`:""}
+   <td>${gf?`<button class="btn s" data-zbedit="${z.id}">Bearbeiten</button>`:""}</td></tr>`).join("")}</tbody></table>`:'<p class="empty">Noch kein Zubehör.</p>'}${gf?'<button class="btn s" data-zbedit="0" style="margin-top:8px">+ Zubehör anlegen</button>':""}</div>`}
+function texteKarte(gf){const T=D.texte||{};const fs=(KAT&&KAT.familien||[]).filter(f=>(f.art||"projekt")=="projekt"||f.art=="online");
+ const linien=[...new Map(fs.map(f=>[f.holz+"|"+f.ausfuehrung,f])).values()].map(f=>[f.holz+"|"+f.ausfuehrung,(f.ausfuehrung=="karbonisiert"?"Karbonisiert":"Veredelt")+" · "+f.holz]);
+ const vorlagen=[...new Set(fs.map(f=>f.ausfuehrung))].map(a=>["*|"+a,"Vorlage für alle "+(a=="karbonisiert"?"karbonisierten":"veredelten")+" Linien"]);
+ const st=key=>SPR.map(([k])=>T[key]&&T[key][k]?`<span class="tag ok">${k}</span>`:`<span class="tag">${k}</span>`).join(" ");
+ const zeile=([key,l],vorlage)=>{const own=T[key]&&T[key].DE;const fb=!own&&!vorlage?T["*|"+key.split("|")[1]]&&T["*|"+key.split("|")[1]].DE:"";
+  return `<tr><td><b>${esc(l)}</b><div class="note">${own?esc(own.slice(0,110))+(own.length>110?" …":""):fb?"<i>übernimmt die Vorlage</i>":"– noch kein Text –"}</div></td><td>${st(key)}</td><td>${gf?`<button class="btn s" data-txedit="${esc(key)}" data-txl="${esc(l)}">Bearbeiten</button>`:""}</td></tr>`};
+ return `<div class="card"><h2>Produktbeschreibungen <span class="note" style="font-weight:400">– Deutsch, Englisch, Italienisch</span></h2><p class="note" style="margin-top:-6px">Erscheinen in Kalkulation (PDF und Kundenlink) und Angebot unter dem Produktfoto – in der Sprache des Kunden. Bei veredelt gilt ein Text für alle Farben; Farbe und Profil stehen im Produktnamen.</p>
+  <table class="stack"><tbody>${vorlagen.map(x=>zeile(x,true)).join("")}${linien.map(x=>zeile(x,false)).join("")}</tbody></table></div>`}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-zbedit],[data-txedit],[data-pkzadd]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.dataset.pkzadd!=null){zbAddDlg();return}
+ if(t.dataset.zbedit!=null){zbEditDlg(+t.dataset.zbedit?(D.zubehoer||[]).find(z=>z.id==t.dataset.zbedit):null);return}
+ if(t.dataset.txedit){const k=t.dataset.txedit;textDlg(k,t.dataset.txl,k.startsWith("*|")?"Gilt für jede Linie dieser Ausführung ohne eigenen Text.":"Leer lassen = die Vorlage der Ausführung wird verwendet.")}},true);
 
 /* ===================== Kundenlink zur Kalkulation ===================== */
 const klinkUrl=t=>location.origin+location.pathname.replace(/[^/]*$/,"")+"k.php?t="+encodeURIComponent(t);

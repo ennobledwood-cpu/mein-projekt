@@ -9,9 +9,10 @@ require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/kalkulation.php';
 require __DIR__ . '/lib/projektkalkulation.php';
 require __DIR__ . '/lib/kundenlink.php';
+require __DIR__ . '/lib/zubehoer.php';
 
 force_https();
-header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
@@ -22,6 +23,7 @@ header('Content-Type: text/html; charset=utf-8');
 ensure_schema();
 ensure_pk_schema();
 ensure_klink_schema();
+ensure_zubehoer_schema();
 
 function h($s): string
 {
@@ -68,6 +70,9 @@ $link = klink_holen($token);
 if (!$link) {
     seite('Link nicht mehr gültig', '<div class="card"><h1>Dieser Link ist nicht mehr gültig</h1><p>Der Link ist abgelaufen oder wurde ersetzt. Bitte melden Sie sich kurz bei Ihrem Ansprechpartner – wir schicken Ihnen gerne einen neuen.</p></div>', 404);
 }
+if (isset($_GET['zb'])) {
+    zubehoer_bild_senden((int)$_GET['zb']); // Produktbild (nicht vertraulich), nur mit gültigem Link
+}
 $x = klink_daten($link);
 if (!$x) {
     seite('In Bearbeitung', '<div class="card"><h1>Die Preisindikation wird gerade überarbeitet</h1><p>Bitte schauen Sie in Kürze wieder vorbei oder melden Sie sich bei uns.</p></div>');
@@ -102,6 +107,10 @@ $danke = ['wahl' => 'Vielen Dank für Ihre Wahl! Wir erstellen Ihnen jetzt das v
 
 $k = $x['k'];
 $v = $x['v'];
+$opt = klink_optionen($x);
+$texte = texte_liste();
+$sprache = (string)($x['kunde']['sprache'] ?? 'DE');
+$konfig = $link['konfig'] ? (json_decode((string)$link['konfig'], true) ?: []) : [];
 $kd = $x['kunde'];
 $f = $x['firma'];
 $bild = fn(string $code) => preg_match('/^[A-Z0-9-]+$/', $code) && is_file(__DIR__ . '/bilder/' . $code . '.jpg') ? 'bilder/' . $code . '.jpg' : '';
@@ -133,6 +142,7 @@ foreach ($x['varianten'] as $i => $va) {
     $gew = (string)$link['gewaehlt'] === (string)$va['key'];
     $html .= '<div class="card var"' . ($gew ? ' style="border:2px solid var(--ok)"' : '') . '><h2>' . (count($x['varianten']) > 1 ? 'Variante ' . ($i + 1) . ': ' : '') . h($va['name'])
         . ($gew ? '<span class="tag">✓ Ihre Wahl</span>' : '') . '</h2>' . ($erste ? '<img class="hero" src="' . h($erste) . '" alt="">' : '')
+        . (($t = produkt_text((string)($va['holz'][0]['familie'] ?? ''), $sprache, $texte)) !== '' ? '<p style="margin:0 0 10px">' . nl2br(h($t)) . '</p>' : '')
         . '<table><thead><tr><th>Beschreibung</th><th class="r">Menge</th><th class="r">Preis/m²</th><th class="r">Gesamt</th></tr></thead><tbody>';
     $mitRabatt = ($va['rabatt_summe'] ?? 0) > 0.004;
     foreach ($va['holz'] as $hz) {
@@ -157,11 +167,51 @@ foreach ($x['varianten'] as $i => $va) {
         $html .= '<tr><td>Sonderrabatt</td><td></td><td></td><td class="r">− ' . eur($va['sonderrabatt']) . '</td></tr>';
     }
     $html .= '<tr><td>' . ($va['liefer_art'] === 'lieferung' ? 'Lieferung (Schätzwert)' : 'Abholung ab Lager') . '</td><td></td><td></td><td class="r">' . ($va['liefer_art'] === 'lieferung' ? eur($va['lieferung']) : '–') . '</td></tr>';
-    $html .= '</tbody></table><div class="tot">Summe netto <b>' . eur($va['summe']) . '</b></div>';
-    if ($va['opt']) {
-        $html .= '<p class="sm"><b>Optional zuwählbar:</b> ' . implode(' · ', array_map(fn($e) => h($e['name']) . ' + ' . eur($e['summe']), $va['opt'])) . '</p>';
+    $html .= '</tbody></table>';
+    $kf = ($konfig['variante'] ?? '') === $va['key'] ? $konfig : [];
+    $form = '';
+    foreach ($va['holz'] as $hz) {
+        $alts = $opt['profile'][$va['key']][$hz['id']] ?? [];
+        if (!$alts) {
+            continue;
+        }
+        $form .= '<label style="display:block;margin:10px 0 4px;font-weight:600">Profil – ' . h($hz['produkt'] ?? '') . '</label><select name="prof[' . h($va['key']) . '][' . h($hz['id']) . ']" data-delta style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px">'
+            . '<option value="" data-d="0">' . h($hz['profil_de'] ?? '') . ' (wie gerechnet)</option>';
+        foreach ($alts as $a) {
+            $form .= '<option value="' . h($a['profil']) . '" data-d="' . $a['delta'] . '"' . (($kf['profile'][$hz['id']] ?? '') === $a['profil'] ? ' selected' : '') . '>' . h($a['name']) . ' (' . ($a['delta'] >= 0 ? '+ ' : '− ') . eur(abs($a['delta'])) . ')</option>';
+        }
+        $form .= '</select>';
     }
-    $html .= '<form method="post" action="' . h($self) . '" class="noprint">' . $hp . '<input type="hidden" name="art" value="wahl"><input type="hidden" name="variante" value="' . h($va['key']) . '">'
+    foreach ($va['opt'] as $e) {
+        $z = $opt['zubehoer'][(int)($e['zb'] ?? 0)] ?? null;
+        $an = in_array($e['id'], $kf['optionen'] ?? [], true);
+        $basisName = trim(str_replace((string)($e['auswahl'] ?? ''), '', $e['name']), ' ·');
+        $form .= '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;display:flex;gap:12px;align-items:flex-start">'
+            . ($z && $z['bild'] ? '<img src="' . h($self) . '&amp;zb=' . (int)$z['id'] . '" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:6px;background:#fff;flex:none">' : '')
+            . '<div style="flex:1"><label class="chk" style="font-weight:600"><input type="checkbox" name="opt[' . h($va['key']) . '][]" value="' . h($e['id']) . '" data-sum="' . $e['summe'] . '"' . ($an ? ' checked' : '') . '> Dazunehmen: ' . h($basisName) . '</label>'
+            . '<div class="sm">' . zahl($e['menge']) . ' ' . h($e['einheit']) . ' × ' . eur($e['preis']) . ' = <b>' . eur($e['summe']) . '</b></div>';
+        if ($z) {
+            $zt = trim((string)($texte['zb:' . $z['id']][strtoupper($sprache)] ?? $texte['zb:' . $z['id']]['DE'] ?? ''));
+            if ($zt !== '') {
+                $form .= '<div class="sm" style="margin-top:4px">' . nl2br(h($zt)) . '</div>';
+            }
+            $vorher = array_map('trim', explode('·', (string)($kf['auswahl'][$e['id']] ?? $e['auswahl'] ?? '')));
+            foreach (['farbe' => ['farben', 'Farbe'], 'groesse' => ['groessen', 'Länge']] as $f => [$liste, $lab]) {
+                if (!$z[$liste]) {
+                    continue;
+                }
+                $form .= '<label class="sm" style="display:inline-flex;gap:6px;align-items:center;margin:6px 12px 0 0">' . $lab . ' <select name="' . $f . '[' . h($va['key']) . '][' . h($e['id']) . ']" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px">';
+                foreach ($z[$liste] as $w) {
+                    $form .= '<option' . (in_array($w, $vorher, true) ? ' selected' : '') . '>' . h($w) . '</option>';
+                }
+                $form .= '</select></label>';
+            }
+        }
+        $form .= '</div></div>';
+    }
+    $html .= '<div class="tot">Summe netto <b data-total="' . $va['summe'] . '">' . eur($va['summe']) . '</b></div>';
+    $html .= '<form method="post" action="' . h($self) . '" class="noprint" data-var>' . $hp . '<input type="hidden" name="art" value="wahl"><input type="hidden" name="variante" value="' . h($va['key']) . '">'
+        . ($form !== '' ? '<div style="margin:6px 0 4px"><b>Ihre Zusammenstellung</b> <span class="sm">– Profil und Zubehör können Sie hier anpassen, die Summe rechnet mit.</span></div>' . $form : '')
         . '<details' . ($gew ? '' : '') . '><summary>' . ($gew ? 'Nochmals wählen / Nachricht dazu' : 'Anmerkung hinzufügen (optional)') . '</summary><textarea name="text" rows="2" placeholder="z. B. gewünschter Liefertermin, Fragen zur Montage …"></textarea></details>'
         . '<button class="btn p w100" style="margin-top:10px">✓ Diese Variante wählen &amp; verbindliches Angebot anfordern</button></form></div>';
 }
@@ -178,4 +228,7 @@ $html .= '<div class="aktionen noprint">'
     . '<textarea name="adresse" rows="3" placeholder="Lieferadresse">' . h($adr) . '</textarea><button class="btn w100">Weitere Muster anfordern</button></form></div></div>';
 $html .= '<p class="sm" style="margin-top:18px">Diese Preisindikation ist unverbindlich und kein Angebot. Bitte geben Sie bei Rückfragen die Nummer <b>' . h($k['nr']) . '</b> an.</p>';
 
+$html .= '<script>document.querySelectorAll(".var").forEach(function(c){var f=c.querySelector("form[data-var]"),t=c.querySelector("[data-total]");if(!f||!t)return;var b=parseFloat(t.dataset.total);
+ function r(){var s=b;f.querySelectorAll("select[data-delta]").forEach(function(x){var o=x.options[x.selectedIndex];s+=parseFloat(o.dataset.d||0)});f.querySelectorAll("input[data-sum]").forEach(function(x){if(x.checked)s+=parseFloat(x.dataset.sum)});
+ var p=s.toFixed(2).split(".");t.textContent="€ "+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+p[1]}f.addEventListener("change",r);r()});</script>';
 seite('Preisindikation ' . $k['nr'], $html);

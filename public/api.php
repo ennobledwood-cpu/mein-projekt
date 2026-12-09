@@ -8,6 +8,7 @@ require __DIR__ . '/lib/kalkulation.php';
 require __DIR__ . '/lib/shop.php';
 require __DIR__ . '/lib/projektkalkulation.php';
 require __DIR__ . '/lib/kundenlink.php';
+require __DIR__ . '/lib/zubehoer.php';
 
 boot();
 
@@ -31,6 +32,7 @@ ensure_kalk_schema();
 ensure_schema();
 ensure_pk_schema();
 ensure_klink_schema();
+ensure_zubehoer_schema();
 daily_backup();
 
 $a = (string)($_GET['a'] ?? '');
@@ -40,7 +42,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         eingang_pruefen();
-        out(load_all($gf, $uid) + ['kalks' => pk_liste(), 'klinks' => klink_liste()]);
+        out(load_all($gf, $uid) + ['kalks' => pk_liste(), 'klinks' => klink_liste(), 'zubehoer' => zubehoer_liste($gf), 'texte' => texte_liste()]);
     }
     if ($a === 'katalog') {
         out(katalog($gf));
@@ -65,6 +67,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     if ($a === 'plz_stand') {
         out(plz_stand());
+    }
+    if ($a === 'zb_bild') {
+        zubehoer_bild_senden((int)($_GET['id'] ?? 0));
     }
     if ($a === 'file') {
         send_file((int)($_GET['id'] ?? 0));
@@ -219,6 +224,18 @@ try {
                 out(['error' => 'Nur die Geschäftsführung darf das PLZ-Verzeichnis ändern.'], 403);
             }
             out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
+        case 'zubehoer_save':
+        case 'texte_save':
+            if (!$gf) {
+                out(['error' => 'Nur für die Geschäftsführung.'], 403);
+            }
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out($a === 'zubehoer_save' ? zubehoer_speichern($in, $uid) : texte_speichern($in, $uid));
+        case 'zubehoer_bild':
+            if (!$gf) {
+                out(['error' => 'Nur für die Geschäftsführung.'], 403);
+            }
+            out(zubehoer_bild_upload((int)($_POST['id'] ?? 0), $_FILES['file'] ?? [], $uid));
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid, (string)($_POST['art'] ?? '')));
         case 'testdaten_loeschen':

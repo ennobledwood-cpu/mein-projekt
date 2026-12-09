@@ -89,8 +89,9 @@ function pk_input(array $in): array
             }
         }
         $extras[] = ['id' => preg_replace('/[^a-z0-9]/i', '', (string)($e['id'] ?? '')) ?: 'e' . $i, 'name' => mb_substr($name, 0, 150),
-            'einheit' => mb_substr(trim((string)($e['einheit'] ?? 'Stk')), 0, 12) ?: 'Stk', 'menge' => max(0.0, min(1e7, (float)($e['menge'] ?? 0))),
-            'preis' => round(max(0.0, min(1e6, (float)($e['preis'] ?? 0))), 2), 'var' => $vv ?: new stdClass()];
+            'einheit' => mb_substr(trim((string)($e['einheit'] ?? 'Stk')), 0, 24) ?: 'Stk', 'menge' => max(0.0, min(1e7, (float)($e['menge'] ?? 0))),
+            'preis' => round(max(0.0, min(1e6, (float)($e['preis'] ?? 0))), 2), 'var' => $vv ?: new stdClass(),
+            'zb' => max(0, (int)($e['zb'] ?? 0)), 'auswahl' => mb_substr(trim((string)($e['auswahl'] ?? '')), 0, 60)];
     }
     $gruppe = isset(KUNDENGRUPPEN[$in['gruppe'] ?? '']) ? (string)$in['gruppe'] : 'Privat';
     $rabatt = (float)($in['rabatt'] ?? KUNDENGRUPPEN[$gruppe] * 100);
@@ -421,6 +422,25 @@ function pk_angebot(array $in, int $uid): array
 {
     $k = pk_holen((int)($in['id'] ?? 0));
     $v = pk_version((int)$k['id'], (int)($in['v'] ?? 0));
+    // Wahl des Kunden (Kundenlink): anderes Profil je Holzposition, Farbe/Länge beim Zubehör
+    $prof = (array)($in['profile'] ?? []);
+    if ($prof) {
+        foreach ($v['daten']['holz'] as &$hh) {
+            if (isset($prof[$hh['id']]) && isset(PROFILE[$prof[$hh['id']]])) {
+                $hh['profil'] = $prof[$hh['id']];
+            }
+        }
+        unset($hh);
+    }
+    $ausw = (array)($in['auswahl'] ?? []);
+    foreach ($v['daten']['extras'] as &$ee) {
+        if (isset($ausw[$ee['id']]) && ($ee['zb'] ?? 0)) {
+            $neu = mb_substr(trim((string)$ausw[$ee['id']]), 0, 60);
+            $ee['name'] = trim(str_replace((string)($ee['auswahl'] ?? ''), '', $ee['name']), ' ·') . ($neu !== '' ? ' · ' . $neu : '');
+            $ee['auswahl'] = $neu;
+        }
+    }
+    unset($ee);
     $r = pk_sendbar($v);
     $va = array_values(array_filter($r['varianten'], fn($x) => $x['key'] === (string)($in['variante'] ?? '') && !$x['leer']))[0] ?? null;
     if (!$va) {

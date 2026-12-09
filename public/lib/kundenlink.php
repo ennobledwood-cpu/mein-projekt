@@ -21,6 +21,49 @@ function ensure_klink_schema(): void
     $pdo->exec("CREATE TABLE IF NOT EXISTS kundenlink_log (id INTEGER PRIMARY KEY AUTOINCREMENT, link_id INTEGER NOT NULL, art TEXT NOT NULL,
         text TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_klink_kalk ON kundenlinks(kalk_id)');
+    $cols = array_column($pdo->query('PRAGMA table_info(kundenlinks)')->fetchAll(), 'name');
+    if (!in_array('konfig', $cols, true)) {
+        $pdo->exec('ALTER TABLE kundenlinks ADD COLUMN konfig TEXT'); // Wahl des Kunden: Profile, Zubehör (Farbe/Länge)
+    }
+}
+
+/**
+ * Was der Kunde ändern darf: je Holzposition andere Profile in gleicher Stärke × Breite (mit Preisunterschied der Variante),
+ * und optionales Zubehör mit Farbe/Länge. Breiten, Längen und Dimensionen bleiben fest.
+ */
+function klink_optionen(array $x): array
+{
+    $daten = json_decode((string)$x['v']['daten'], true) ?: [];
+    $basis = [];
+    foreach ($x['varianten'] as $va) {
+        $basis[$va['key']] = (float)$va['summe'];
+    }
+    $profile = [];
+    foreach ($daten['holz'] ?? [] as $i => $h) {
+        foreach (array_keys(PROFILE) as $p) {
+            if ($p === $h['profil'] || $p === 'SP') {
+                continue;
+            }
+            $d2 = $daten;
+            $d2['holz'][$i]['profil'] = $p;
+            try {
+                $r2 = pk_rechnen($d2, false);
+            } catch (Throwable $e) {
+                continue;
+            }
+            foreach ($r2['varianten'] as $v2) {
+                if (!isset($basis[$v2['key']]) || $v2['fehler'] || !in_array($h['id'], array_column($v2['holz'], 'id'), true)) {
+                    continue;
+                }
+                $profile[$v2['key']][$h['id']][] = ['profil' => $p, 'name' => PROFILE[$p][0], 'delta' => round($v2['summe'] - $basis[$v2['key']], 2)];
+            }
+        }
+    }
+    $zb = [];
+    foreach (zubehoer_liste(false) as $z) {
+        $zb[$z['id']] = $z;
+    }
+    return ['profile' => $profile, 'zubehoer' => $zb];
 }
 
 /** Für das Interface: Status der Links je Kalkulation */
@@ -33,7 +76,7 @@ function klink_liste(): array
     return array_map(fn($r) => ['id' => (int)$r['id'], 'kalk' => (int)$r['kalk_id'], 'token' => $r['token'], 'varianten' => json_decode($r['varianten'], true) ?: [],
         'gueltig_bis' => $r['gueltig_bis'], 'gesperrt' => (bool)$r['gesperrt'], 'oeffnungen' => (int)$r['oeffnungen'],
         'erst' => $r['geoeffnet_erst'], 'zuletzt' => $r['geoeffnet_zuletzt'], 'gewaehlt' => $r['gewaehlt'], 'gewaehlt_am' => $r['gewaehlt_am'],
-        'created' => $r['created_at'], 'log' => $log[(int)$r['id']] ?? []],
+        'created' => $r['created_at'], 'log' => $log[(int)$r['id']] ?? [], 'konfig' => $r['konfig'] ? json_decode($r['konfig'], true) : null],
         db()->query('SELECT * FROM kundenlinks ORDER BY id DESC')->fetchAll());
 }
 
@@ -196,8 +239,42 @@ function klink_aktion(array $link, array $x, array $p): string
                 if ($name === null) {
                     throw new InputError('Bitte eine Variante wählen.');
                 }
-                $pdo->prepare("UPDATE kundenlinks SET gewaehlt = ?, gewaehlt_am = datetime('now','localtime') WHERE id = ?")->execute([$key, (int)$link['id']]);
-                $notiz = "Kalkulation {$k['nr']}/V{$x['v']['nr']} · Variante {$key}: {$name}" . ($txt !== '' ? "\nNachricht: $txt" : '');
+                // Zusammenstellung des Kunden prüfen: nur erlaubte Profile und optionales Zubehör dieser Variante
+                $opt = klink_optionen($x);
+                $va = array_values(array_filter($x['varianten'], fn($v) => $v['key'] === $key))[0];
+                $konfig = ['variante' => $key, 'profile' => [], 'optionen' => [], 'auswahl' => []];
+                $zeilen = [];
+                foreach ((array)($p['prof'][$key] ?? []) as $hid => $pr) {
+                    $erl = array_column($opt['profile'][$key][$hid] ?? [], 'profil');
+                    if (in_array($pr, $erl, true)) {
+                        $konfig['profile'][$hid] = $pr;
+                        $zeilen[] = 'Profil geändert: ' . PROFILE[$pr][0];
+                    }
+                }
+                $optIds = array_column($va['opt'], 'id');
+                foreach ((array)($p['opt'][$key] ?? []) as $eid) {
+                    if (!in_array($eid, $optIds, true)) {
+                        continue;
+                    }
+                    $e = array_values(array_filter($va['opt'], fn($o) => $o['id'] === $eid))[0];
+                    $konfig['optionen'][] = $eid;
+                    $aus = [];
+                    $z = $opt['zubehoer'][(int)($e['zb'] ?? 0)] ?? null;
+                    foreach (['farbe' => 'farben', 'groesse' => 'groessen'] as $f => $liste) {
+                        $w = (string)($p[$f][$key][$eid] ?? '');
+                        if ($z && in_array($w, $z[$liste], true)) {
+                            $aus[] = $w;
+                        }
+                    }
+                    if ($aus) {
+                        $konfig['auswahl'][$eid] = implode(' · ', $aus);
+                    }
+                    $zeilen[] = 'Dazu: ' . trim(str_replace((string)($e['auswahl'] ?? ''), '', $e['name']), ' ·') . ($aus ? ' · ' . implode(' · ', $aus) : '') . ' (' . rtrim(rtrim(number_format((float)$e['menge'], 2, ',', '.'), '0'), ',') . ' ' . $e['einheit'] . ')';
+                }
+                $pdo->prepare("UPDATE kundenlinks SET gewaehlt = ?, gewaehlt_am = datetime('now','localtime'), konfig = ? WHERE id = ?")
+                    ->execute([$key, json_encode($konfig, JSON_UNESCAPED_UNICODE), (int)$link['id']]);
+                $notiz = "Kalkulation {$k['nr']}/V{$x['v']['nr']} · Variante {$key}: {$name}" . ($zeilen ? "\n" . implode("\n", $zeilen) : '') . ($txt !== '' ? "\nNachricht: $txt" : '')
+                    . "\n→ In der Kalkulation „Kunde hat gewählt → Angebot“: die Zusammenstellung ist schon eingetragen.";
                 $aufgabe("🟢 {$kunde} hat Variante {$key} gewählt – verbindliches Angebot erstellen", $notiz, $offen);
                 $verlauf('Kunde hat online gewählt – möchte das verbindliche Angebot', $notiz);
                 $danke = 'Vielen Dank! Sie haben „' . $name . '“ gewählt. Wir erstellen Ihnen jetzt das verbindliche Angebot und melden uns in Kürze.';
