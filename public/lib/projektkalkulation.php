@@ -403,6 +403,7 @@ function pk_versendet(array $in, int $uid): array
             $pdo->prepare('UPDATE deals SET wert = ?, m2 = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')
                 ->execute([$g['summe'], round($g['m2']), $uid, (int)$deal['id']]);
             // Nachfassen ist ein „nächster Schritt“ der Anfrage (zählt für die Regel „immer ein offener Schritt“)
+            schritte_ersetzen($pdo, (int)$deal['id'], "Kalkulation {$k['nr']} nachfassen", (string)($deal['betreuer'] ?: $wer), $wer);
             $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, prio, thema, notiz, schritt, created_by)
                 VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, 'job', '2', 'Rückruf', ?, 1, ?)")
                 ->execute(["Kalkulation {$k['nr']} nachfassen – welche Variante passt?", $deal['betreuer'] ?: $wer, $bis, (int)$k['firma_id'], (int)$deal['id'],

@@ -232,6 +232,9 @@ function klink_aktion(array $link, array $x, array $p): string
     $varName = fn($key) => (array_values(array_filter($x['varianten'], fn($v) => $v['key'] === $key))[0]['name'] ?? null);
     $offen = $d && in_array($d['stage'], PHASEN_OFFEN, true);
     $aufgabe = function (string $titel, string $notiz, bool $schritt, string $thema = '') use ($pdo, $k, $d, $pl) {
+        if ($schritt && $d) {
+            schritte_ersetzen($pdo, (int)$d['id'], $titel, $pl, 'Kunde (online)');
+        }
         $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, typ, kat, notiz, thema, abteilung, prio, schritt)
             VALUES (?, ?, date('now','localtime'), 0, ?, ?, ?, ?, 'Kunde (online)', '', 'job', ?, ?, '', '1', ?)")
             ->execute([$titel, $pl, (int)$k['firma_id'], $d ? (int)$d['id'] : null, (int)$k['kunde_id'], $k['projekt_id'] ?: null, $notiz, $thema, $schritt ? 1 : 0]);

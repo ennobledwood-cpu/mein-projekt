@@ -520,7 +520,7 @@ Bitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
     }
     // Sicherheitsnetz: jede laufende Anfrage mit Projektleiter braucht einen offenen Schritt – sonst „Wie geht's weiter?“ an den Projektleiter
     foreach ($pdo->query("SELECT d.* FROM deals d WHERE d.deleted_at IS NULL AND COALESCE(d.betreuer, '') <> '' AND d.stage IN ($offen)
-        AND NOT EXISTS (SELECT 1 FROM aufgaben a WHERE a.deal_id = d.id AND a.schritt = 1 AND a.erledigt = 0 AND a.deleted_at IS NULL)")->fetchAll() as $d) {
+        AND NOT EXISTS (SELECT 1 FROM aufgaben a WHERE a.deal_id = d.id AND a.schritt = 1 AND a.erledigt = 0 AND a.deleted_at IS NULL AND COALESCE(a.wer, '') NOT IN ('Verkauf','Innendienst','Buchhaltung','Einkauf','Logistik','Marketing','Geschäftsführung'))")->fetchAll() as $d) {
         schritt_anlegen($pdo, $d, (int)$d['id'], "⚠ Wie geht's weiter? – " . $d['titel'], (string)$d['betreuer'], date('Y-m-d'), 'ERP (Sicherheitsnetz)', 0,
             'Diese Anfrage hatte keinen offenen Schritt mehr. Bitte festlegen, wie es weitergeht – oder die Anfrage abschließen (gewonnen / verloren).');
         schritte_sync($pdo, (int)$d['id']);
@@ -642,8 +642,40 @@ function schritte_sync(PDO $pdo, int $did): void
     $pdo->prepare('UPDATE deals SET next_action = ?, next_date = ? WHERE id = ?')->execute([$r ? $r['titel'] : '', $r ? $r['bis'] : null, $did]);
 }
 
+/** Abteilungen: deren Aufgaben laufen nebenher und zählen nicht als „nächster Schritt“ */
+const ABTEILUNGEN_NAMEN = ['Verkauf', 'Innendienst', 'Buchhaltung', 'Einkauf', 'Logistik', 'Marketing', 'Geschäftsführung'];
+
+/**
+ * Regel „ein offener Schritt je Anfrage“: ein neuer Schritt ersetzt die offenen Schritte anderer Personen/des Verkaufs.
+ * Abteilungs-Schritte bleiben, ebenso $behalten (z. B. der Schritt, der gerade vom Client selbst erledigt wird).
+ * Wer seinen Schritt verliert, bekommt eine Mitteilung.
+ */
+function schritte_ersetzen(PDO $pdo, int $did, string $neuTitel, string $neuWer, string $ich, array $behalten = []): void
+{
+    if ($did <= 0 || in_array($neuWer, ABTEILUNGEN_NAMEN, true)) {
+        return;
+    }
+    $st = $pdo->prepare('SELECT * FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL');
+    $st->execute([$did]);
+    foreach ($st->fetchAll() as $a) {
+        if (in_array((int)$a['id'], $behalten, true) || in_array((string)$a['wer'], ABTEILUNGEN_NAMEN, true)) {
+            continue;
+        }
+        $pdo->prepare("UPDATE aufgaben SET erledigt = 1, erledigt_am = datetime('now'), ergebnis = ? WHERE id = ?")
+            ->execute([mb_substr('↪ Ersetzt durch: ' . $neuTitel . ($ich !== '' ? ' (' . $ich . ')' : ''), 0, 500), (int)$a['id']]);
+        $wer = trim((string)$a['wer']);
+        if ($wer !== '' && strcasecmp($wer, $ich) !== 0 && strcasecmp($wer, $neuWer) !== 0) {
+            $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, typ, notiz, thema, abteilung, prio)
+                VALUES (?, ?, date('now'), 0, ?, ?, ?, ?, ?, 'job', 'Info', ?, '', '', '')")
+                ->execute([mb_substr('↪ Dein Schritt „' . $a['titel'] . '“ wurde ersetzt', 0, 500), $wer, $a['firma_id'], $did, $a['kunde_id'] ?: null, $a['projekt_id'] ?: null,
+                    $ich ?: 'ERP', 'Neuer Schritt: ' . $neuTitel . ($neuWer !== '' ? ' → ' . $neuWer : '')]);
+        }
+    }
+}
+
 function schritt_anlegen(PDO $pdo, array $d, int $did, string $titel, string $wer, ?string $bis, string $von, int $uid, string $notiz = ''): void
 {
+    schritte_ersetzen($pdo, $did, $titel, $wer, $von, array_map('intval', $GLOBALS['SCHRITT_BEHALTEN'] ?? []));
     $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, von, typ, kat, kunde_id, projekt_id, notiz, thema, abteilung, schritt, created_by)
         VALUES (?, ?, ?, 0, ?, ?, ?, '', 'job', ?, ?, ?, '', '', 1, ?)")
         ->execute([mb_substr($titel, 0, 500), mb_substr($wer, 0, 120), $bis, $d['firma_id'], $did, $von, $d['kunde_id'], $d['projekt_id'] ?? null, $notiz, $uid]);
@@ -689,9 +721,9 @@ function schritt_regeln(PDO $pdo, array $alt, array $row, array $in, int $uid): 
         throw new InputError('Schritte anderer Mitarbeiter kann nur der Projektleiter (' . ($d['betreuer'] ?: '–') . ') oder die Geschäftsführung verschieben.');
     }
     if ((int)$row['erledigt'] === 1 && (int)$alt['erledigt'] === 0) {
-        $st = $pdo->prepare('SELECT COUNT(*) FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL AND id <> ?');
+        $st = $pdo->prepare("SELECT COUNT(*) FROM aufgaben WHERE deal_id = ? AND schritt = 1 AND erledigt = 0 AND deleted_at IS NULL AND id <> ? AND COALESCE(wer, '') NOT IN ('Verkauf','Innendienst','Buchhaltung','Einkauf','Logistik','Marketing','Geschäftsführung')");
         $st->execute([(int)$alt['deal_id'], (int)$alt['id']]);
-        if ((int)$st->fetchColumn() === 0) {
+        if ((int)$st->fetchColumn() === 0 && !in_array((string)$alt['wer'], ABTEILUNGEN_NAMEN, true)) {
             if (empty($in['_zurueck'])) {
                 throw new InputError('Das ist der letzte offene Schritt dieser Anfrage – bitte zuerst den nächsten Schritt festlegen oder an den Projektleiter zurückgeben.');
             }
@@ -1839,14 +1871,27 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
             $qs = implode(', ', array_fill(0, count($row), '?'));
             $pdo->prepare("INSERT INTO $table ($cols, created_by) VALUES ($qs, ?)")->execute([...array_values($row), $uid]);
             $id = (int)$pdo->lastInsertId();
+            if ($table === 'aufgaben' && !empty($row['schritt']) && (int)($row['deal_id'] ?? 0) > 0 && empty($row['erledigt'])) {
+                // ein offener Schritt je Anfrage: der neue ersetzt die anderen (außer Abteilungen und dem Vorgänger, den der Client gleich selbst erledigt)
+                schritte_ersetzen($pdo, (int)$row['deal_id'], (string)$row['titel'], (string)$row['wer'], team_name($pdo, $uid) ?: user_name($pdo, $uid), [$id, (int)($in['_vorgaenger'] ?? 0)]);
+                schritte_sync($pdo, (int)$row['deal_id']);
+            }
             if ($table === 'deals' && in_array($row['stage'], PHASEN_OFFEN, true)) {
                 // neue Anfrage: Schritte aus dem Pitch, sonst die nächste Aktion als erster Schritt (für den Projektleiter)
                 $von = team_name($pdo, $uid);
                 $liste = is_array($in['_schritte'] ?? null) ? array_slice($in['_schritte'], 0, 10) : [];
                 $n = 0;
+                $einer = false; // ein offener Schritt je Anfrage – weitere nur für Abteilungen
                 foreach ($liste as $sx) {
                     $t = trim((string)($sx['t'] ?? ''));
                     $b = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($sx['bis'] ?? '')) ? $sx['bis'] : null;
+                    $w = trim((string)($sx['wer'] ?? '')) ?: (string)$row['betreuer'];
+                    if ($t !== '' && $b && !in_array($w, ABTEILUNGEN_NAMEN, true)) {
+                        if ($einer) {
+                            continue;
+                        }
+                        $einer = true;
+                    }
                     if ($t !== '' && $b) {
                         schritt_anlegen($pdo, $row, $id, $t, trim((string)($sx['wer'] ?? '')) ?: (string)$row['betreuer'], $b, $von, $uid, trim(mb_substr((string)($sx['notiz'] ?? ''), 0, 2000)));
                         $n++;
