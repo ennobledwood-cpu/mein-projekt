@@ -649,6 +649,28 @@ function schritt_anlegen(PDO $pdo, array $d, int $did, string $titel, string $we
         ->execute([mb_substr($titel, 0, 500), mb_substr($wer, 0, 120), $bis, $d['firma_id'], $did, $von, $d['kunde_id'], $d['projekt_id'] ?? null, $notiz, $uid]);
 }
 
+/** Zugewiesene Aufgabe erledigt → wer sie vergeben hat, bekommt eine Mitteilung („Elisa hat erledigt: …“) */
+function erledigt_info(PDO $pdo, array $alt, array $row, int $uid): void
+{
+    if ((int)$alt['erledigt'] === 1 || (int)($row['erledigt'] ?? 0) !== 1) {
+        return;
+    }
+    $von = trim((string)$alt['von']);
+    if ($von === '' || ($alt['typ'] ?? '') === 'Info' || ($alt['kat'] ?? '') === 'privat' || preg_match('/^(ERP|Anfrage-Eingang)/u', $von)) {
+        return;
+    }
+    $ich = team_name($pdo, $uid) ?: user_name($pdo, $uid);
+    if (strcasecmp($ich, $von) === 0) {
+        return; // selbst erledigt – keine Mitteilung an sich selbst
+    }
+    $vn = explode(' ', $ich)[0] ?: $ich;
+    $erg = trim((string)($row['ergebnis'] ?? ''));
+    $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, typ, notiz, thema, abteilung, prio, created_by)
+        VALUES (?, ?, date('now'), 0, ?, ?, ?, ?, ?, ?, 'Info', ?, '', '', '', ?)")
+        ->execute([mb_substr('✓ ' . $vn . ' hat erledigt: ' . $alt['titel'], 0, 500), $von, $alt['firma_id'], $alt['deal_id'] ?: null, $alt['kunde_id'] ?: null, $alt['projekt_id'] ?: null,
+            $ich, ($alt['kat'] ?? '') === 'intern' ? 'intern' : 'job', $erg !== '' ? 'Ergebnis: ' . mb_substr($erg, 0, 1500) : '', $uid]);
+}
+
 /** Regeln beim Ändern eines Schritts: letzter offener Schritt nur mit Nachfolger, fremde Schritte verschieben nur Projektleiter/GF */
 function schritt_regeln(PDO $pdo, array $alt, array $row, array $in, int $uid): void
 {
@@ -1709,6 +1731,9 @@ function save_record(string $table, array $in, int $uid, bool $gf = false): int
                     $row['schritt'] = 1;
                     $row['deal_id'] = $altA['deal_id'];
                     schritt_regeln($pdo, $altA, $row, $in, $uid);
+                }
+                if ($altA) {
+                    erledigt_info($pdo, $altA, $row, $uid);
                 }
             }
             if ($table === 'deals') {
