@@ -20,6 +20,72 @@ const AUSFUEHRUNGEN = ['karbonisiert', 'gebürstet + Öl'];
 const KUNDENGRUPPEN = ['Privat' => 0.0, 'Handwerker / Zimmerer' => 0.075, 'Großhandel' => 0.125];   // Händler 12,5 % (Dez. 2026)
 const PROFILAUFSCHLAG = 3.90;   // €/m² netto für Nicht-SH-Standardprofil, nach Rabatt (PRICE-07)
 const MINDEST_DB = 20.00;       // €/m² Brettmaß, unantastbar (PRICE-02)
+const LISTEN_FAKTOR = 2.00;     // Listenpreis = Verkaufspreis bei 100–199 m² (Privat)
+
+/**
+ * SH-Basis €/m² für die Verkaufsrechnung. Normal: SH-EK ÷ Breite (dann × Mengenfaktor = Marge).
+ * Hat die GF für diese Ausführung einen eigenen Listenpreis (vk_lfm) festgelegt, wird die Basis so gesetzt,
+ * dass bei Faktor 2,00 genau dieser Preis herauskommt – Mengenstaffel, Rabatte und Profilaufschlag wirken darauf wie gewohnt.
+ */
+/** Aufschlag je Holzart in % auf den Einkauf beim Listenpreis (100 % = Faktor 2,00 = Standard). */
+function margen(): array
+{
+    static $m = null;
+    if ($m === null) {
+        $m = [];
+        foreach (db()->query('SELECT holz, aufschlag_pct FROM marge_holz')->fetchAll() as $r) {
+            $m[$r['holz']] = (float)$r['aufschlag_pct'];
+        }
+    }
+    return $m;
+}
+
+/** Verhältnis Holzart-Faktor zu Standardfaktor 2,00 – damit skaliert die ganze Mengenstaffel mit. */
+function marge_skala(string $holz): float
+{
+    $pct = margen()[$holz] ?? null;
+    return $pct === null ? 1.0 : max(0.1, (1 + $pct / 100) / LISTEN_FAKTOR);
+}
+
+function margen_save(array $in, int $uid): array
+{
+    $pdo = db();
+    $holzarten = array_unique(array_column($pdo->query('SELECT holz FROM produktfamilien WHERE deleted_at IS NULL')->fetchAll(), 'holz'));
+    $set = $pdo->prepare('INSERT INTO marge_holz (holz, aufschlag_pct, updated_by, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(holz) DO UPDATE SET aufschlag_pct = excluded.aufschlag_pct, updated_by = excluded.updated_by, updated_at = CURRENT_TIMESTAMP');
+    $del = $pdo->prepare('DELETE FROM marge_holz WHERE holz = ?');
+    foreach ($in as $holz => $v) {
+        if (!in_array($holz, $holzarten, true)) {
+            continue;
+        }
+        $v = trim(str_replace(',', '.', (string)$v));
+        if ($v === '') {
+            $del->execute([$holz]);
+        } elseif (is_numeric($v) && (float)$v > 0 && (float)$v <= 1000) {
+            $set->execute([$holz, round((float)$v, 2), $uid]);
+        } else {
+            throw new InputError("Aufschlag für {$holz} bitte als Prozentzahl über 0 eingeben.");
+        }
+        audit($uid, 'marge_holz', $holz . ': ' . ($v === '' ? 'Standard' : $v . ' %'));
+    }
+    return ['ok' => true, 'margen' => (object)array_map('floatval', array_column($pdo->query('SELECT holz, aufschlag_pct FROM marge_holz')->fetchAll(), 'aufschlag_pct', 'holz'))];
+}
+
+function vk_basis(?array $ekSh, ?array $ek, int $breite, float $aufschlag): ?float
+{
+    $b = $breite / 1000;
+    if ($b <= 0) {
+        return null;
+    }
+    $eigen = isset($ek['vk_lfm']) ? (float)$ek['vk_lfm'] : 0.0;
+    if ($eigen > 0) {
+        $x = ($eigen / $b - $aufschlag) / LISTEN_FAKTOR;
+        if ($x > 0) {
+            return $x;
+        }
+    }
+    return $ekSh ? (float)$ekSh['ek_lfm'] / $b * marge_skala((string)($ekSh['holz'] ?? $ek['holz'] ?? '')) : null;
+}
 
 /** Mengenstaffel über die gesamte gemeinsam bestellte Projekt-Holzfläche (Brettmaß). null = individuell (GF). */
 function staffel_faktor(float $m2): ?float
@@ -43,6 +109,7 @@ function ensure_kalk_schema(): void
     if ($has) {
         kalk_upgrade($pdo);
         preislisten_upgrade($pdo);
+        vk_upgrade($pdo);
         return;
     }
     $meta = 'created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT, created_by INTEGER, updated_by INTEGER, deleted_at TEXT';
@@ -73,6 +140,7 @@ function ensure_kalk_schema(): void
     $pdo->commit();
     kalk_upgrade($pdo);
     preislisten_upgrade($pdo);
+    vk_upgrade($pdo);
 }
 
 /**
@@ -129,6 +197,16 @@ function familie_save(array $in, int $uid): void
  * (Kopie der aktuellen Liste), darin werden Preise geändert; mit der Freigabe gilt die neue Liste ab ihrem Datum –
  * für Kalkulation, Verkaufspreise und Bestellungen an EN Wood. Alte Listen bleiben unverändert erhalten.
  */
+/** Eigener Listenpreis je Ausführung (€/lfm netto, leer = aus Marge) */
+function vk_upgrade(PDO $pdo): void
+{
+    $cols = array_column($pdo->query('PRAGMA table_info(preise)')->fetchAll(), 'name');
+    if (!in_array('vk_lfm', $cols, true)) {
+        $pdo->exec('ALTER TABLE preise ADD COLUMN vk_lfm REAL');
+    }
+    $pdo->exec('CREATE TABLE IF NOT EXISTS marge_holz (holz TEXT PRIMARY KEY, aufschlag_pct REAL NOT NULL, updated_by INTEGER, updated_at TEXT)');
+}
+
 function preislisten_upgrade(PDO $pdo): void
 {
     if ($pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='preislisten'")->fetchColumn()) {
@@ -196,8 +274,8 @@ function entwurf_holen(int $uid): array
     $id = (int)$pdo->lastInsertId();
     $src = $pdo->query("SELECT id FROM preislisten WHERE status = 'frei' ORDER BY gueltig_ab DESC, nr DESC LIMIT 1")->fetchColumn();
     if ($src) {
-        $pdo->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, gueltig_ab, lieferant, quelle, created_by, liste_id)
-            SELECT holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, ?, lieferant, quelle, ?, ? FROM preise WHERE liste_id = ? AND deleted_at IS NULL')
+        $pdo->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, vk_lfm, gueltig_ab, lieferant, quelle, created_by, liste_id)
+            SELECT holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, vk_lfm, ?, lieferant, quelle, ?, ? FROM preise WHERE liste_id = ? AND deleted_at IS NULL')
             ->execute([date('Y-m-d'), $uid, $id, (int)$src]);
     }
     $pdo->commit();
@@ -206,16 +284,20 @@ function entwurf_holen(int $uid): array
 }
 
 /** Preis im Entwurf setzen (anlegen oder ändern) */
-function entwurf_preis(array $e, string $holz, string $profil, string $seite, string $ausf, int $br, int $stk, float $ek, string $quelle, int $uid): void
+function entwurf_preis(array $e, string $holz, string $profil, string $seite, string $ausf, int $br, int $stk, float $ek, string $quelle, int $uid, $vk = false): void
 {
+    // $vk: false = eigenen Listenpreis unverändert lassen, null = entfernen (Preis aus Marge), Zahl = eigener Listenpreis €/lfm
     $st = db()->prepare('SELECT id FROM preise WHERE liste_id = ? AND holz = ? AND profil = ? AND seite = ? AND ausfuehrung = ? AND breite = ? AND staerke = ? AND deleted_at IS NULL');
     $st->execute([(int)$e['id'], $holz, $profil, $seite, $ausf, $br, $stk]);
     $id = $st->fetchColumn();
     if ($id) {
         db()->prepare('UPDATE preise SET ek_lfm = ?, quelle = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([round($ek, 4), $quelle, $uid, (int)$id]);
+        if ($vk !== false) {
+            db()->prepare('UPDATE preise SET vk_lfm = ? WHERE id = ?')->execute([$vk === null ? null : round((float)$vk, 4), (int)$id]);
+        }
     } else {
-        db()->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, gueltig_ab, quelle, created_by, liste_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$holz, $profil, $seite, $ausf, $br, $stk, round($ek, 4), $e['gueltig_ab'], $quelle, $uid, (int)$e['id']]);
+        db()->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, vk_lfm, gueltig_ab, quelle, created_by, liste_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$holz, $profil, $seite, $ausf, $br, $stk, round($ek, 4), $vk === false || $vk === null ? null : round((float)$vk, 4), $e['gueltig_ab'], $quelle, $uid, (int)$e['id']]);
     }
 }
 
@@ -248,6 +330,7 @@ function liste_zeilen(int $id): array
         $seen[$k] = true;
         $rows[] = ['id' => (int)$r['id'], 'holz' => $r['holz'], 'profil' => $r['profil'], 'seite' => $r['seite'], 'ausfuehrung' => $r['ausfuehrung'],
             'breite' => (int)$r['breite'], 'staerke' => (int)$r['staerke'], 'ek_lfm' => (float)$r['ek_lfm'], 'quelle' => $r['quelle'],
+            'vk_lfm' => isset($r['vk_lfm']) ? (float)$r['vk_lfm'] : null,
             'alt' => $prev ? ($old[$k] ?? null) : null, 'neu' => $prev && !isset($old[$k])];
     }
     $weg = [];
@@ -287,13 +370,18 @@ function liste_map(int $id): array
     return $m;
 }
 
+function preis_gleich(array $a, array $b): bool
+{
+    return abs((float)$a['ek_lfm'] - (float)$b['ek_lfm']) < 0.000001 && abs((float)($a['vk_lfm'] ?? 0) - (float)($b['vk_lfm'] ?? 0)) < 0.000001;
+}
+
 function liste_preis_setzen(int $listeId, string $ab, array $r): void
 {
     db()->prepare('DELETE FROM preise WHERE liste_id = ? AND holz = ? AND profil = ? AND seite = ? AND ausfuehrung = ? AND breite = ? AND staerke = ?')
         ->execute([$listeId, $r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke']]);
-    db()->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, gueltig_ab, lieferant, quelle, created_by, liste_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke'], $r['ek_lfm'], $ab,
+    db()->prepare('INSERT INTO preise (holz, profil, seite, ausfuehrung, breite, staerke, ek_lfm, vk_lfm, gueltig_ab, lieferant, quelle, created_by, liste_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$r['holz'], $r['profil'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke'], $r['ek_lfm'], $r['vk_lfm'] ?? null, $ab,
             $r['lieferant'], $r['quelle'], $r['created_by'], $listeId]);
 }
 
@@ -321,7 +409,7 @@ function liste_zeitlich_einordnen(int $entwurfId, string $ab): void
     $set = [];
     $weg = [];
     foreach ($draft as $k => $r) {
-        if (!isset($src[$k]) || abs((float)$src[$k]['ek_lfm'] - (float)$r['ek_lfm']) > 0.000001) {
+        if (!isset($src[$k]) || !preis_gleich($src[$k], $r)) {
             $set[$k] = $r;
         }
     }
@@ -331,6 +419,26 @@ function liste_zeitlich_einordnen(int $entwurfId, string $ab): void
         }
     }
     $basis = $basisId ? liste_map($basisId) : [];
+    // Feldweise: nur was wirklich geändert wurde (Einkauf und/oder eigener Verkaufspreis) wandert in andere Stände
+    $felder = [];
+    foreach ($set as $k => $r) {
+        $q = $src[$k] ?? null;
+        $felder[$k] = [
+            'ek_lfm' => !$q || abs((float)$q['ek_lfm'] - (float)$r['ek_lfm']) > 0.000001,
+            'vk_lfm' => !$q || abs((float)($q['vk_lfm'] ?? 0) - (float)($r['vk_lfm'] ?? 0)) > 0.000001,
+        ];
+    }
+    $anwenden = function (?array $ziel, array $r, array $f): array {
+        if (!$ziel) {
+            return $r;
+        }
+        foreach ($f as $feld => $ch) {
+            if ($ch) {
+                $ziel[$feld] = $r[$feld];
+            }
+        }
+        return $ziel;
+    };
     // Entwurf neu aufbauen: Stand am Stichtag + Änderungen
     $pdo->prepare('DELETE FROM preise WHERE liste_id = ?')->execute([$entwurfId]);
     foreach ($basis as $k => $r) {
@@ -338,22 +446,31 @@ function liste_zeitlich_einordnen(int $entwurfId, string $ab): void
             liste_preis_setzen($entwurfId, $ab, $r);
         }
     }
-    foreach ($set as $r) {
-        liste_preis_setzen($entwurfId, $ab, $r);
+    foreach ($set as $k => $r) {
+        liste_preis_setzen($entwurfId, $ab, $anwenden($basis[$k] ?? null, $r, $felder[$k]));
     }
-    // spätere Listen: Änderung übernehmen, wo sie den Preis nicht selbst geändert haben
+    // spätere Listen: je Feld übernehmen, wo sie es nicht selbst geändert haben
     $st = $pdo->prepare("SELECT id, gueltig_ab FROM preislisten WHERE status = 'frei' AND gueltig_ab > ? ORDER BY gueltig_ab, nr");
     $st->execute([$ab]);
     foreach ($st->fetchAll() as $l) {
         $m = liste_map((int)$l['id']);
-        $gleich = fn($k) => isset($basis[$k]) ? isset($m[$k]) && abs((float)$m[$k]['ek_lfm'] - (float)$basis[$k]['ek_lfm']) < 0.000001 : !isset($m[$k]);
         foreach ($set as $k => $r) {
-            if ($gleich($k)) {
-                liste_preis_setzen((int)$l['id'], (string)$l['gueltig_ab'], $r);
+            if (!isset($m[$k])) {
+                if (!isset($basis[$k])) {
+                    liste_preis_setzen((int)$l['id'], (string)$l['gueltig_ab'], $r);   // neu angelegt → auch später verfügbar
+                }
+                continue;
+            }
+            $f = [];
+            foreach ($felder[$k] as $feld => $ch) {
+                $f[$feld] = $ch && isset($basis[$k]) && abs((float)($m[$k][$feld] ?? 0) - (float)($basis[$k][$feld] ?? 0)) < 0.000001;
+            }
+            if (in_array(true, $f, true)) {
+                liste_preis_setzen((int)$l['id'], (string)$l['gueltig_ab'], $anwenden($m[$k], $r, $f));
             }
         }
         foreach ($weg as $k => $_) {
-            if (isset($m[$k]) && $gleich($k)) {
+            if (isset($m[$k], $basis[$k]) && preis_gleich($m[$k], $basis[$k])) {
                 $pdo->prepare('DELETE FROM preise WHERE id = ?')->execute([(int)$m[$k]['id']]);
             }
         }
@@ -413,10 +530,13 @@ function verkaufsliste(bool $gf, string $gruppe, float $provPct, bool $skonto): 
         $shEk = $sh[implode('|', [$r['holz'], $r['seite'], $r['ausfuehrung'], $r['breite'], $r['staerke']])] ?? null;
         $z = ['holz' => $r['holz'], 'ausfuehrung' => $r['ausfuehrung'], 'profil' => $r['profil'], 'profil_de' => PROFILE[$r['profil']][0] ?? $r['profil'],
             'seite' => $r['seite'], 'breite' => (int)$r['breite'], 'staerke' => (int)$r['staerke'], 'vk' => [], 'db' => []];
-        if ($shEk !== null && $b > 0) {
+        $auf = $r['profil'] === 'SH' ? 0.0 : PROFILAUFSCHLAG;
+        $basisM2 = vk_basis($shEk === null ? null : ['ek_lfm' => $shEk, 'holz' => $r['holz']], $r, (int)$r['breite'], $auf);
+        if ($basisM2 !== null && $b > 0) {
             $ekM2 = (float)$r['ek_lfm'] / $b;
+            $z['eigen'] = !empty($r['vk_lfm']);
             foreach ($stufen as [, $f]) {
-                $vk = round($shEk / $b * $f * (1 - $rabatt) + ($r['profil'] === 'SH' ? 0.0 : PROFILAUFSCHLAG), 2);
+                $vk = round($basisM2 * $f * (1 - $rabatt) + $auf, 2);
                 $z['vk'][] = $vk;
                 $z['db'][] = round($vk * (1 - $sk) * (1 - $prov) - $ekM2, 2);
             }
@@ -442,37 +562,44 @@ function verkaufsliste(bool $gf, string $gruppe, float $provPct, bool $skonto): 
 function preisverlauf(string $holz, string $ausf): array
 {
     $ls = db()->query("SELECT * FROM preislisten WHERE status = 'frei' ORDER BY gueltig_ab, nr")->fetchAll();
-    $q = db()->prepare('SELECT profil, seite, breite, staerke, ek_lfm FROM preise WHERE liste_id = ? AND holz = ? AND ausfuehrung = ? AND deleted_at IS NULL');
+    $q = db()->prepare('SELECT profil, seite, breite, staerke, ek_lfm, vk_lfm FROM preise WHERE liste_id = ? AND holz = ? AND ausfuehrung = ? AND deleted_at IS NULL');
+    $vkPrev = [];
     $prev = [];
     $out = [];
     $heute = date('Y-m-d');
     foreach ($ls as $l) {
         $q->execute([(int)$l['id'], $holz, $ausf]);
         $cur = [];
+        $vkCur = [];
         foreach ($q->fetchAll() as $r) {
             $cur[$r['seite'] . '|' . $r['profil'] . '|' . $r['breite'] . '|' . $r['staerke']] = (float)$r['ek_lfm'];
+            $vkCur[$r['seite'] . '|' . $r['profil'] . '|' . $r['breite'] . '|' . $r['staerke']] = $r['vk_lfm'] !== null ? (float)$r['vk_lfm'] : null;
         }
         $ch = [];
         foreach ($cur as $k => $v) {
-            if (!isset($prev[$k]) || abs($prev[$k] - $v) > 0.00001) {
-                $ch[] = ['key' => $k, 'vorher' => $prev[$k] ?? null, 'neu' => $v];
+            $vkA = $vkPrev[$k] ?? null;
+            $vkN = $vkCur[$k] ?? null;
+            if (!isset($prev[$k]) || abs($prev[$k] - $v) > 0.00001 || abs((float)$vkA - (float)$vkN) > 0.00001) {
+                $ch[] = ['key' => $k, 'vorher' => $prev[$k] ?? null, 'neu' => $v, 'vk_vorher' => isset($prev[$k]) ? $vkA : null, 'vk_neu' => $vkN];
             }
         }
         foreach ($prev as $k => $v) {
             if (!isset($cur[$k])) {
-                $ch[] = ['key' => $k, 'vorher' => $v, 'neu' => null];
+                $ch[] = ['key' => $k, 'vorher' => $v, 'neu' => null, 'vk_vorher' => $vkPrev[$k] ?? null, 'vk_neu' => null];
             }
         }
         if ($ch) {
             $ch = array_map(function ($c) {
                 [$s, $p, $b, $st] = explode('|', $c['key']);
-                return ['seite' => $s, 'profil' => $p, 'breite' => (int)$b, 'staerke' => (int)$st, 'vorher' => $c['vorher'], 'neu' => $c['neu']];
+                return ['seite' => $s, 'profil' => $p, 'breite' => (int)$b, 'staerke' => (int)$st, 'vorher' => $c['vorher'], 'neu' => $c['neu'],
+                    'vk_vorher' => $c['vk_vorher'], 'vk_neu' => $c['vk_neu']];
             }, $ch);
             usort($ch, fn($a, $b) => [$a['seite'], array_search($a['profil'], array_keys(PROFILE)), $a['breite'], $a['staerke']]
                 <=> [$b['seite'], array_search($b['profil'], array_keys(PROFILE)), $b['breite'], $b['staerke']]);
             $out[] = ['gueltig_ab' => $l['gueltig_ab'], 'nr' => (int)$l['nr'], 'notiz' => $l['notiz'], 'kommt' => $l['gueltig_ab'] > $heute, 'aenderungen' => $ch];
         }
         $prev = $cur;
+        $vkPrev = $vkCur;
     }
     return array_reverse($out);
 }
@@ -501,6 +628,7 @@ function katalog(bool $gf): array
         'profile' => PROFILE, 'gruppen' => array_keys(KUNDENGRUPPEN), 'varianten' => $var, 'gf' => $gf,
         'preisliste' => $gl ? ['id' => (int)$gl['id'], 'nr' => (int)$gl['nr'], 'gueltig_ab' => $gl['gueltig_ab']] : null,
         'entwurf' => $gf && ($e = liste_entwurf()) ? ['id' => (int)$e['id'], 'nr' => (int)$e['nr']] : null,
+        'listen_faktor' => $gf ? LISTEN_FAKTOR : null, 'profilaufschlag' => PROFILAUFSCHLAG, 'margen' => $gf ? (object)margen() : null,
     ];
 }
 
@@ -568,7 +696,7 @@ function kalkulieren(array $in, bool $gf): array
     if (!$ek) {
         throw new InputError("Für {$fam['name']} {$seite} {$profil} {$breite}×{$staerke} gibt es keinen gültigen EN-Wood-Preis – Ausführung nicht verfügbar oder Preis fehlt.");
     }
-    if (!$ekSh) {
+    if (!$ekSh && empty($ek['vk_lfm'])) {
         $sperre[] = "SH-Referenzpreis für {$breite} mm fehlt – Zuordnung durch GF bestätigen, bis dahin keine Verkaufspreisfreigabe (PRICE-06).";
     }
     $gesamt = (float)($in['gesamt_m2'] ?? 0) > 0 ? (float)$in['gesamt_m2'] : $brettM2;
@@ -602,8 +730,11 @@ function kalkulieren(array $in, bool $gf): array
         'sicht_m2' => $sichtM2 === null ? null : round($sichtM2, 2), 'gesamt_m2' => round($gesamt, 2), 'gruppe' => $gruppe, 'hinweise' => $hinweise,
         'preisliste' => $ek['liste_nr'] ?? null];
 
-    if ($ekSh && $faktor) {
-        $basis = $ekSh['ek_lfm'] / $b;                         // SH-Basis €/m²
+    $basis = vk_basis($ekSh, $ek, $breite, $aufschlag);       // SH-Basis €/m² (bzw. aus eigenem Listenpreis)
+    if ($basis !== null && $faktor) {
+        if (!empty($ek['vk_lfm'])) {
+            $res['hinweise'][] = 'Eigener Listenpreis der Geschäftsführung: ' . number_format((float)$ek['vk_lfm'], 2, ',', '.') . ' €/lfm.';
+        }
         $vkU = $basis * $faktor * (1 - $rabatt) + $aufschlag;  // ungerundet
         $vk = round($vkU, 2);
         $ekM2 = $ek['ek_lfm'] / $b;                            // tatsaechlicher profilspezifischer EK
@@ -620,7 +751,7 @@ function kalkulieren(array $in, bool $gf): array
         }
         $res += ['vk_m2' => $vk, 'summe' => round($vk * $brettM2, 2), 'mindest_db_ok' => $ok];
         if ($gf) {
-            $res += ['ek_sh_lfm' => (float)$ekSh['ek_lfm'], 'ek_lfm' => (float)$ek['ek_lfm'], 'sh_basis_m2' => round($basis, 4), 'faktor' => $faktor,
+            $res += ['ek_sh_lfm' => $ekSh ? (float)$ekSh['ek_lfm'] : null, 'vk_eigen_lfm' => !empty($ek['vk_lfm']) ? (float)$ek['vk_lfm'] : null, 'ek_lfm' => (float)$ek['ek_lfm'], 'sh_basis_m2' => round($basis, 4), 'faktor' => $faktor,
                 'rabatt' => $rabatt, 'aufschlag' => $aufschlag, 'ek_m2' => round($ekM2, 4), 'skonto' => $skonto, 'provision' => $prov,
                 'kosten_m2' => $kosten, 'db_m2' => round($vk - $ekM2, 2), 'db_netto_m2' => round($db, 2), 'db_summe' => round($db * $brettM2, 2)];
         }
@@ -660,7 +791,12 @@ function preise_import(string $csv, int $uid): array
             $skip[] = 'Zeile ' . ($i + 1) . ': ungültige Angaben';
             continue;
         }
-        entwurf_preis($e, $holz, $profil, $seite, $ausf, (int)$br, (int)$stk, (float)$ek, mb_substr($quelle, 0, 200), $uid);
+        $vk = false;
+        if (count($c) >= 10) {
+            $v = str_replace(',', '.', $c[9]);
+            $vk = $v === '' ? null : (is_numeric($v) && (float)$v > 0 ? (float)$v : false);
+        }
+        entwurf_preis($e, $holz, $profil, $seite, $ausf, (int)$br, (int)$stk, (float)$ek, mb_substr($quelle, 0, 200), $uid, $vk);
         $n++;
     }
     $pdo->commit();

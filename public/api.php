@@ -143,6 +143,11 @@ try {
         case 'calc':
             $in = json_decode((string)file_get_contents('php://input'), true);
             out(kalkulieren(is_array($in) ? $in : [], $gf));
+        case 'margen_save':
+            if (!$gf) {
+                out(['error' => 'Nur die Geschäftsführung darf Margen ändern.'], 403);
+            }
+            out(margen_save(json_decode((string)file_get_contents('php://input'), true) ?: [], $uid));
         case 'familie_save':
             if (!$gf) {
                 out(['error' => 'Nur die Geschäftsführung darf den Produktstamm ändern.'], 403);
