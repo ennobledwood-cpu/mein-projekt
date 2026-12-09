@@ -2098,6 +2098,8 @@ function eingangKarte(e,kompakt){const ich=meName(),mine=e.uebernommen_von==ich,
    ${e.status=="uebernommen"&&(mine||istGF())?`<button type="button" class="btn s p" data-ean="${e.id}">⚡ Jetzt anlegen</button>`:""}${e.tel?`<a class="btn s" href="tel:${esc(e.tel)}">📞</a>`:""}
    ${["neu","zugewiesen"].includes(e.status)&&!kompakt?`<button type="button" class="btn s" data-ewe="${e.id}" title="Spam / keine Anfrage">✕</button>`:""}${e.status=="angelegt"&&e.deal?`<button type="button" class="btn s" data-dedit="${e.deal}">Anfrage öffnen</button>`:""}</div></div>`}
 /** Anfragen ohne Projektleiter („noch zuordnen“) – übernehmen oder zuweisen */
+/** Vorschlag Projektleiter im Pitch: Fachberater/Verkauf übernimmt selbst, alle anderen (Innendienst, Sekretariat …) → „noch zuordnen“ */
+const plStandard=()=>{const r=(S.team[meName()]||{}).roles||[];return r.some(x=>/Fachberater|Verkauf|Außendienst/i.test(x))?meName():""};
 const ohnePL=()=>V.deals.filter(d=>!d.betreuer&&(AKTIV.includes(d.stage)||d.stage=="Verschoben"));
 function ohnePLCard(){const xs=ohnePL();if(!xs.length)return "";
  return `<div class="card" style="border-left:6px solid var(--pink)"><h2>🙋 Anfragen ohne Projektleiter <span class="tag pink">${xs.length}</span></h2><p class="note" style="margin:-6px 0 6px">Im Pitch auf „noch zuordnen“ gestellt – wer übernimmt?</p>
@@ -2840,7 +2842,7 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <div class="f" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
  <label class="w" data-lang>Gesprächsnotiz<textarea name="notiz" rows="2" placeholder="Was wurde besprochen?"></textarea></label>
  <div class="w" data-quelle><div class="f">${srcHtml({})}</div></div></div>
- <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)"><b style="color:var(--ink)">Wie geht's weiter?</b></div><div class="f"><label><span data-ftxt>Projektleiter</span><select name="betreuer"><option value="">— noch zuordnen (erscheint in „Neue Anfragen“) —</option>${teamOpts(meName())}</select></label><input type="checkbox" name="uebergabe" hidden>
+ <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)"><b style="color:var(--ink)">Wie geht's weiter?</b></div><div class="f"><label><span data-ftxt>Projektleiter</span><select name="betreuer"><option value="">— noch zuordnen (erscheint in „Neue Anfragen“) —</option>${teamOpts(plStandard())}</select></label><input type="checkbox" name="uebergabe" hidden>
  <div class="w" data-nurprojekt><div class="note" style="margin:-4px 0 4px">Der Projektleiter ist für das Projekt verantwortlich: Laufende Projekte, Provision, Warnungen.</div></div>
  ${schritteEditor([{t:NEXT_AKT[0],wer:meName(),bis:addDays(today(),1)}])}
  <div class="w" data-anders style="display:none"><div class="f"><label data-lang>Nächste Aktion<select name="next">${NEXT_AKT.map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div></div></div>
