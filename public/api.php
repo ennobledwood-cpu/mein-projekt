@@ -42,6 +42,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         eingang_pruefen();
+        klink_erinnerungen();
         out(load_all($gf, $uid) + ['kalks' => pk_liste(), 'klinks' => klink_liste(), 'zubehoer' => zubehoer_liste($gf), 'texte' => texte_liste()]);
     }
     if ($a === 'katalog') {

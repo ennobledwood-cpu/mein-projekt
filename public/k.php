@@ -103,7 +103,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 $link = klink_holen($token) ?? $link;
 $danke = ['wahl' => 'Vielen Dank für Ihre Wahl! Wir erstellen Ihnen jetzt das verbindliche Angebot und melden uns in Kürze.',
     'frage' => 'Danke für Ihre Nachricht – wir melden uns so rasch wie möglich.', 'rueckruf' => 'Danke! Wir rufen Sie so bald wie möglich zurück.',
-    'muster' => 'Danke! Ihre Muster sind bestellt und werden in den nächsten Tagen verschickt.', 'zurueck' => 'Ihre Auswahl ist zurückgenommen – Sie können jetzt neu wählen.'][(string)($_GET['ok'] ?? '')] ?? '';
+    'muster' => 'Danke! Ihre Muster sind bestellt und werden in den nächsten Tagen verschickt.', 'zurueck' => 'Ihre Auswahl ist zurückgenommen – Sie können jetzt neu wählen.', 'passt_nicht' => 'Danke für Ihre ehrliche Rückmeldung! Wir melden uns persönlich – vielleicht finden wir gemeinsam eine passende Lösung.'][(string)($_GET['ok'] ?? '')] ?? '';
 
 $k = $x['k'];
 $v = $x['v'];
@@ -270,6 +270,13 @@ foreach ($x['varianten'] as $va) {
     $prodWahl .= '<label class="chk"><input type="checkbox" name="mv[]" value="' . h($va['key']) . '"' . (count($x['varianten']) === 1 ? ' checked' : '') . '> ' . h($va['name']) . '</label>';
 }
 $adr = trim(implode("\n", array_filter([$kd['firma'] ?? '', $kd['adresse'] ?? '', trim(($kd['plz'] ?? '') . ' ' . ($kd['ort'] ?? ''))])));
+if ($gewaehlt === '') {
+    $html .= '<div class="card noprint"><h2>🤔 Passt noch nicht ganz?</h2><p class="sm" style="margin:0 0 8px">Sagen Sie uns kurz, was nicht passt – wir melden uns persönlich und suchen eine Lösung.</p>'
+        . '<form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="passt_nicht">'
+        . implode('', array_map(fn($g) => '<label class="chk"><input type="radio" name="grund" value="' . $g[0] . '" required> ' . h($g[1]) . '</label>',
+            [['preis', 'Preis ist höher als erwartet'], ['termin', 'Projekt verschiebt sich'], ['material', 'anderes Material / anderes Aussehen gewünscht'], ['fragen', 'habe noch Fragen'], ['anbieter', 'anderer Anbieter'], ['sonstiges', 'Sonstiges']]))
+        . '<textarea name="text" rows="2" placeholder="Möchten Sie uns noch etwas mitteilen? (optional)"></textarea><button class="btn w100">Rückmeldung senden</button></form></div>';
+}
 $html .= '<div class="aktionen noprint">'
     . '<div class="card"><h2>❓ Frage stellen</h2><form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="frage"><textarea name="text" rows="3" required placeholder="Ihre Frage an uns"></textarea><button class="btn w100">Nachricht senden</button></form></div>'
     . '<div class="card"><h2>📞 Rückruf</h2><form method="post" action="' . h($self) . '">' . $hp . '<input type="hidden" name="art" value="rueckruf"><input type="tel" name="tel" placeholder="Telefon (falls andere Nummer)"><input type="text" name="text" placeholder="Wann passt es am besten? (optional)"><button class="btn w100">Bitte um Rückruf</button></form></div>'

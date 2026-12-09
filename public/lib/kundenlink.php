@@ -25,6 +25,11 @@ function ensure_klink_schema(): void
     if (!in_array('konfig', $cols, true)) {
         $pdo->exec('ALTER TABLE kundenlinks ADD COLUMN konfig TEXT'); // Wahl des Kunden: Profile, Zubehör (Farbe/Länge)
     }
+    foreach (['version_nr' => 'INTEGER', 'gesendet_am' => 'TEXT', 'erinnert' => "TEXT NOT NULL DEFAULT ''"] as $c => $t) {
+        if (!in_array($c, $cols, true)) {
+            $pdo->exec("ALTER TABLE kundenlinks ADD COLUMN $c $t"); // Version, die der Kunde sieht · Basis für Erinnerungen · erledigte Erinnerungen
+        }
+    }
 }
 
 /**
@@ -92,18 +97,28 @@ function klink_neu(array $in, int $uid): array
         throw new InputError('Mindestens eine Variante auswählen.');
     }
     $pdo = db();
+    // Was beim Kunden ist, bleibt unverändert: die Version wird gesperrt (versendet). Ändern geht nur über „Neue Version“.
+    if (in_array($v['status'], ['entwurf', 'freigegeben'], true)) {
+        $pdo->prepare('UPDATE kalk_versionen SET status = ?, versendet = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')
+            ->execute(['versendet', json_encode(['am' => date('Y-m-d'), 'von' => user_name($pdo, $uid), 'varianten' => $keys, 'per' => 'Link']), $uid, (int)$v['id']]);
+    }
     $bis = date('Y-m-d', strtotime('+' . KLINK_TAGE . ' days'));
     $st = $pdo->prepare("SELECT * FROM kundenlinks WHERE kalk_id = ? AND gesperrt = 0 AND gueltig_bis >= date('now') ORDER BY id DESC LIMIT 1");
     $st->execute([(int)$k['id']]);
     if ($alt = $st->fetch()) {
-        $pdo->prepare('UPDATE kundenlinks SET varianten = ?, gueltig_bis = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')
-            ->execute([json_encode($keys), $bis, $uid, (int)$alt['id']]);
-        audit($uid, 'klink_verlaengert', $k['nr']);
-        return ['id' => (int)$alt['id'], 'token' => $alt['token'], 'gueltig_bis' => $bis, 'neu' => false];
+        $neueVersion = (int)($alt['version_nr'] ?? 0) !== (int)$v['nr'];
+        $pdo->prepare('UPDATE kundenlinks SET varianten = ?, gueltig_bis = ?, version_nr = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ?' .
+            ($neueVersion ? ", gewaehlt = NULL, gewaehlt_am = NULL, konfig = NULL, gesendet_am = datetime('now','localtime'), erinnert = ''" : '') . ' WHERE id = ?')
+            ->execute([json_encode($keys), $bis, (int)$v['nr'], $uid, (int)$alt['id']]);
+        if ($neueVersion) {
+            $pdo->prepare('INSERT INTO kundenlink_log (link_id, art, text) VALUES (?, ?, ?)')->execute([(int)$alt['id'], 'version', 'Neue Version V' . $v['nr'] . ' im Link']);
+        }
+        audit($uid, 'klink_verlaengert', $k['nr'] . '/V' . $v['nr']);
+        return ['id' => (int)$alt['id'], 'token' => $alt['token'], 'gueltig_bis' => $bis, 'neu' => false, 'version_neu' => $neueVersion];
     }
     $token = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
-    $pdo->prepare('INSERT INTO kundenlinks (token, kalk_id, firma_id, varianten, gueltig_bis, created_by) VALUES (?, ?, ?, ?, ?, ?)')
-        ->execute([$token, (int)$k['id'], (int)$k['firma_id'], json_encode($keys), $bis, $uid]);
+    $pdo->prepare("INSERT INTO kundenlinks (token, kalk_id, firma_id, varianten, gueltig_bis, version_nr, gesendet_am, created_by) VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'), ?)")
+        ->execute([$token, (int)$k['id'], (int)$k['firma_id'], json_encode($keys), $bis, (int)$v['nr'], $uid]);
     audit($uid, 'klink_neu', $k['nr']);
     return ['id' => (int)$pdo->lastInsertId(), 'token' => $token, 'gueltig_bis' => $bis, 'neu' => true];
 }
@@ -139,7 +154,7 @@ function klink_daten(array $link): ?array
     if (!$k) {
         return null;
     }
-    $st = $pdo->prepare('SELECT * FROM kalk_versionen WHERE kalk_id = ? AND deleted_at IS NULL ORDER BY nr DESC');
+    $st = $pdo->prepare('SELECT * FROM kalk_versionen WHERE kalk_id = ? AND deleted_at IS NULL ' . ((int)($link['version_nr'] ?? 0) ? 'AND nr = ' . (int)$link['version_nr'] : '') . ' ORDER BY nr DESC');
     $st->execute([(int)$k['id']]);
     foreach ($st->fetchAll() as $v) {
         if ($v['status'] === 'freigabe') {
@@ -233,6 +248,18 @@ function klink_aktion(array $link, array $x, array $p): string
     $pdo->beginTransaction();
     try {
         switch ($art) {
+            case 'passt_nicht':
+                $grund = (string)($p['grund'] ?? '');
+                $gruende = ['preis' => 'Preis ist höher als erwartet', 'termin' => 'Projekt verschiebt sich', 'material' => 'anderes Material / anderes Aussehen gewünscht',
+                    'fragen' => 'habe noch Fragen', 'anbieter' => 'anderer Anbieter', 'sonstiges' => 'Sonstiges'];
+                if (!isset($gruende[$grund])) {
+                    throw new InputError('Bitte kurz auswählen, was noch nicht passt.');
+                }
+                $txt = $gruende[$grund] . ($txt !== '' ? ' – ' . $txt : '');
+                $aufgabe("🤔 {$kunde}: passt noch nicht – {$gruende[$grund]} → anrufen", "Kalkulation {$k['nr']}: $txt\nDie Anfrage ist NICHT geschlossen – bitte das Gespräch suchen.", false, 'Rückruf');
+                $verlauf('Rückmeldung: passt noch nicht (online)', $txt);
+                $danke = 'Danke für Ihre ehrliche Rückmeldung! Wir melden uns persönlich – vielleicht finden wir gemeinsam eine passende Lösung.';
+                break;
             case 'zurueck':
                 if ((string)($link['gewaehlt'] ?? '') === '') {
                     throw new InputError('Es gibt keine Auswahl zum Zurücknehmen.');
@@ -378,4 +405,57 @@ function klink_aktion(array $link, array $x, array $p): string
             "From: BRM-ERP <noreply@$host>\r\nContent-Type: text/plain; charset=UTF-8");
     }
     return $danke;
+}
+
+/**
+ * Erinnerungen an den Verkauf (keine Mails an den Kunden – das kommt mit dem Mail-Versand):
+ * 2 Tage nie geöffnet · 5 Tage geöffnet, nicht gewählt · 12 Tage 2. Erinnerung · 5 Tage vor Ablauf. Läuft beim Laden der Daten, jede Erinnerung nur einmal.
+ */
+function klink_erinnerungen(): void
+{
+    $pdo = db();
+    $rows = $pdo->query("SELECT l.*, k.nr, k.deal_id, k.kunde_id, k.projekt_id, k.firma_id AS kfirma FROM kundenlinks l JOIN kalkulationen k ON k.id = l.kalk_id
+        WHERE l.gesperrt = 0 AND k.deleted_at IS NULL AND (l.gewaehlt IS NULL OR l.gewaehlt = '') AND l.gueltig_bis >= date('now')")->fetchAll();
+    $basis = (isset($_SERVER['HTTP_HOST']) ? (is_https() ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] . rtrim(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')), '/') : '') . '/k.php?t=';
+    foreach ($rows as $l) {
+        $st = $pdo->prepare('SELECT * FROM deals WHERE id = ? AND deleted_at IS NULL');
+        $st->execute([(int)$l['deal_id']]);
+        $d = $st->fetch();
+        if (!$d || !in_array($d['stage'], PHASEN_OFFEN, true)) {
+            continue;
+        }
+        $v = $pdo->prepare('SELECT status FROM kalk_versionen WHERE kalk_id = ? AND nr = ?');
+        $v->execute([(int)$l['kalk_id'], (int)$l['version_nr']]);
+        if ($v->fetchColumn() === 'angebot') {
+            continue;
+        }
+        $tage = (int)floor((time() - strtotime((string)($l['gesendet_am'] ?: $l['created_at']))) / 86400);
+        $ab = (int)floor((strtotime((string)$l['gueltig_bis']) - time()) / 86400);
+        $done = array_filter(explode(',', (string)$l['erinnert']));
+        $kn = $pdo->prepare('SELECT firma FROM kunden WHERE id = ?');
+        $kn->execute([(int)$l['kunde_id']]);
+        $kunde = (string)($kn->fetchColumn() ?: 'Kunde');
+        $url = $basis . $l['token'];
+        $faelle = [
+            ['n2', $tage >= 2 && (int)$l['oeffnungen'] === 0, "📭 {$kunde} hat die Kalkulation {$l['nr']} noch nicht angesehen – kurz nachfragen", '2',
+                "Grüß Gott, ist unsere Preisindikation gut angekommen? Hier nochmals der Link: $url – bei Fragen rufen Sie mich gerne an."],
+            ['n5', $tage >= 5 && (int)$l['oeffnungen'] > 0, "👀 {$kunde} hat die Kalkulation {$l['nr']} angesehen ({$l['oeffnungen']}×), aber noch nicht gewählt – anrufen", '2',
+                "Grüß Gott, haben Sie schon eine passende Variante gefunden? Gerne helfen wir weiter oder schicken Muster. Ihre Auswahl: $url"],
+            ['n12', $tage >= 12, "⏰ 2. Erinnerung: {$kunde} hat zur Kalkulation {$l['nr']} noch nicht gewählt", '1',
+                "Grüß Gott, darf ich nochmals nachfragen, wie es mit Ihrem Projekt aussieht? Ihre Preisindikation: $url"],
+            ['ab', $ab <= 5, "⌛ Kundenlink {$l['nr']} läuft am " . date('d.m.', strtotime((string)$l['gueltig_bis'])) . ' ab – verlängern oder nachfassen', '2',
+                "Tipp: In der Kalkulation „Link kopieren“ verlängert den Link um 30 Tage."],
+        ];
+        foreach ($faelle as [$key, $faellig, $titel, $prio, $text]) {
+            if (!$faellig || in_array($key, $done, true)) {
+                continue;
+            }
+            $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, typ, kat, notiz, thema, abteilung, prio)
+                VALUES (?, ?, date('now','localtime'), 0, ?, ?, ?, ?, 'ERP (Erinnerung)', '', 'job', ?, 'Rückruf', '', ?)")
+                ->execute([$titel, $d['betreuer'] ?: 'Geschäftsführung', (int)$l['kfirma'], (int)$d['id'], (int)$l['kunde_id'], $l['projekt_id'] ?: null,
+                    "Text zum Kopieren (Mail/WhatsApp):\n$text", $prio]);
+            $done[] = $key;
+        }
+        $pdo->prepare('UPDATE kundenlinks SET erinnert = ? WHERE id = ?')->execute([implode(',', $done), (int)$l['id']]);
+    }
 }
