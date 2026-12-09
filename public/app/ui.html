@@ -364,7 +364,7 @@ function scope(){for(const t of["ansprechpartner","pinfos","eingang"])if(!D[t])D
 const firmaObj=()=>S.gesellschaften.find(g=>g.id==FIRMA);
 function setFirma(id){FIRMA=id;try{localStorage.setItem("brm-firma",id)}catch(e){}}
 
-function nav(){const cur=view();const cnt={eingang:(V.eingang||[]).filter(e=>e.status=="neu"||(e.status=="zugewiesen"&&e.zugewiesen_an==meName())).length||null,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()).length,chat:CHAT_UNREAD||null,shop:SHOP?SHOP.bestellungen.filter(b=>b.spalte=="bezahlt").length||null:null};
+function nav(){const cur=view();const cnt={eingang:(V.eingang||[]).filter(e=>e.status=="neu"||(e.status=="zugewiesen"&&e.zugewiesen_an==meName())).length||null,muster:V.muster.filter(m=>m.status=="Offen").length,arbeitsplatz:V.aufgaben.filter(a=>!a.done&&a.wer==meName()&&a.kat!="privat").length,chat:CHAT_UNREAD||null,shop:SHOP?SHOP.bestellungen.filter(b=>b.spalte=="bezahlt").length||null:null};
  const fo=FIRMA&&firmaObj();const g0=gruppeVon(cur);
  const items=fo?GRUPPEN.filter(g=>(g[0]!="uebersicht"||istGF())&&(g[0]!="shop"||FIRMA==SHOP_FIRMA)):[["firmen","🏢","Firmenübersicht",["firmen"]],["kontakte","👥","Alle Kontakte",["kontakte"]],["einstellungen","⚙️","Einstellungen",["einstellungen","team"]]];
  document.getElementById("nav").innerHTML=`<div class="brand">BRM<b>-ERP</b></div>`+(fo?`<div class="fco"><span>Firma</span><b>${esc(fo.name)}</b><a href="#firmen">Firma wechseln</a></div><button class="btn p" data-pitch style="margin:0 0 8px;flex:none">⚡ 40-Sek-Pitch</button><button type="button" class="btn" data-aneu style="margin:0 0 8px;flex:none;background:#ffffff14;color:#fff;border-color:#ffffff33">➕ Aufgabe</button><button type="button" class="nsuche" data-suche>🔎 Projekt oder Kontakt suchen …</button>`:"")+items.map(([k,ic,l,vs])=>`<a href="#${k}" class="${vs.includes(cur)||(!g0&&k==cur)?"on":""}${k=="einstellungen"?" nend":""}"><span>${ic} ${l}</span>${cnt[k]?`<span class="n">${cnt[k]}</span>`:""}</a>`).join("")+(SERVER?`<div class="foot"><b style="color:#fff">${esc(ME.name)}</b><br>${ME.role=="admin"?'<a href="./?a=users" style="padding:6px 0;min-height:0">Benutzer verwalten</a>':""}<a href="./?a=account" style="padding:6px 0;min-height:0">Passwort ändern</a><form method="post" action="./?a=logout"><input type="hidden" name="csrf" value="${esc(ME.csrf)}"><button class="btn s" style="margin-top:6px;background:transparent;color:#cfe3f3;border-color:#ffffff33">Abmelden</button></form></div>`
@@ -375,7 +375,7 @@ function head(t,s,btn){return `<div class="head"><div><h1>${t}</h1><p class="sub
 
 const R={
 uebersicht(){const open=V.deals.filter(d=>AKTIV.includes(d.stage));const won=V.deals.filter(d=>WON.includes(d.stage));const t=today();
- const due=V.aufgaben.filter(a=>!a.done).sort((a,b)=>a.bis.localeCompare(b.bis));
+ const due=V.aufgaben.filter(a=>!a.done&&a.kat!="privat").sort((a,b)=>a.bis.localeCompare(b.bis));
  const next=open.filter(d=>d.next_date&&d.next_date<=addDays(t,7)).sort((a,b)=>a.next_date.localeCompare(b.next_date));
  const calls=V.projekte.filter(callDue);
  const seedBtn=SERVER&&!D.kunden.length&&ME.role=="admin"?`<div class="card"><h2>Noch keine Daten</h2><p class="note">Zum Ausprobieren kannst du einmalig Beispieldaten anlegen (Kunden, Bauvorhaben, Verkaufschancen, Muster, Aufgaben). Du kannst sie später einzeln löschen.</p><button class="btn p" id="seed">Beispieldaten laden</button></div>`:"";
@@ -470,7 +470,7 @@ muster(){return head("Musterversand","Welche Muster an wen gehen",'<button class
 aufgaben(){const me=meName(),t=today();if(!["mine","team","intern"].includes(atab))atab="mine";
  const offen=V.aufgaben.filter(a=>!a.done);const job=offen.filter(a=>(a.kat||"job")=="job");
  const meineAbt2=abtVon(me);const istMein=a=>a.wer==me;
- const meine=a=>((a.kat||"job")=="job"&&istMein(a))||(a.kat=="intern"&&a.wer==me)||a.kat=="privat";
+ const meine=a=>((a.kat||"job")=="job"&&istMein(a))||(a.kat=="intern"&&a.wer==me); // private To-dos nur im Fokus-Reiter „Meine To-dos“
  const nMine=offen.filter(meine).length,nTodo=offen.filter(a=>a.kat=="intern").length;
  const tw=AT.team||"*";
  let list=atab=="mine"?offen.filter(meine):atab=="team"?job.filter(a=>tw=="*"||a.wer==tw||(isAbt(tw)&&a.abteilung==tw)):offen.filter(a=>a.kat=="intern");
@@ -720,7 +720,7 @@ document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.
 R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName():w;const t=today();const in7=addDays(t,7);
  const offen=V.aufgaben.filter(a=>!a.done);
  const abt=alle?ABTEILUNGEN.map(([a])=>a):abtVon(me);const fuerMich=a=>alle||a.wer==me||abt.includes(a.wer);
- const job=offen.filter(a=>((a.kat||"job")=="job"&&fuerMich(a))||(a.kat=="privat"&&!alle)).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
+ const job=offen.filter(a=>(a.kat||"job")=="job"&&fuerMich(a)).sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const abtEin=job.filter(a=>isAbt(a.wer)&&a.typ!="Info");
  /* Jede Aufgabe genau einmal: von anderen → 📨; selbst angelegt mit Projekt/Anfrage → 🏗️; selbst ohne Projekt → 💼 */
  const selbst=a=>!a.von||a.von==a.wer;const meinJob=job.filter(a=>(a.kat||"job")=="job"&&!isAbt(a.wer));
@@ -734,7 +734,7 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
  const rufZeile=a=>{const k=kunde(a.kunde)||{},ap=a.deal&&dealById(a.deal)&&dealById(a.deal).ap?apById(dealById(a.deal).ap):null,tel=ap?.mobil||k.mobil||k.tel||"";
   return `<li style="align-items:center"><span style="flex:1">${a.bis&&a.bis<t?'<span class="tag pink">überfällig</span> ':""}<b>${esc(a.t)}</b><div class="note">${esc(kn(a.kunde)||"")}${ap?" · "+esc(apName(ap)):""}${a.von&&a.von!=a.wer?" · von "+esc(vn(a.von)):""}</div></span>
   ${tel?`<a class="btn s" href="tel:${esc(tel)}" title="Anrufen">📞 ${esc(tel)}</a>`:""}<button type="button" class="btn s p" data-rrok="${a.id}">✓ Erfasst</button></li>`};
- const privat=alle?[]:offen.filter(a=>a.kat=="privat").sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
+ const eigen=!alle&&me==meName();const privat=eigen?offen.filter(a=>a.kat=="privat"):[].sort((a,b)=>prioSort(a,b)||(a.bis||"").localeCompare(b.bis||""));
  const vergeben=alle?[]:offen.filter(a=>(a.kat||"job")=="job"&&a.von==me&&a.wer!=me).sort((a,b)=>(a.bis||"").localeCompare(b.bis||""));
  const deals=V.deals.filter(d=>AKTIV.includes(d.stage)&&(alle||d.betreuer==me));const ruck=deals.filter(d=>d.next_date&&d.next_date<=t).sort((a,b)=>(prioTage(a)!=null?0:1)-(prioTage(b)!=null?0:1)||a.next_date.localeCompare(b.next_date));
  const entsch=deals.filter(entschFaellig);const prio=deals.filter(d=>prioTage(d)!=null&&!(d.next_date&&d.next_date<=t)).sort((a,b)=>prioTage(a)-prioTage(b));
@@ -747,8 +747,8 @@ R.arbeitsplatz=function(){const w=ansichtWer(),alle=w=="*";const me=alle?meName(
   return `<div class="card fokus" ${o.rot&&g.ueber.length?'style="border-left:6px solid var(--pink)"':""}><h2>${title}${arr.length?` <span class="tag ${o.rot&&g.ueber.length?"pink":""}">${arr.length}</span>`:""}</h2>${arr.length?html+(arr.length>5?`<button type="button" class="btn s" data-fauf="${key}" style="margin-top:8px">${auf?"weniger anzeigen":"+ "+(arr.length-5)+" weitere"}</button>`:""):`<p class="empty" style="padding:10px 0">${empty}</p>`}</div>`};
  const block=(title,arr,empty,cls)=>`<div class="card"><h2>${title}${arr.length?` <span class="tag ${cls||""}">${arr.length}</span>`:""}</h2>${arr.length?`<ul class="list alist">${arr.map(a=>aRow(a,alle||a.wer!=me)).join("")}</ul>`:`<p class="empty">${empty}</p>`}</div>`;
  const hint=SERVER&&!mePerson()&&!ANSICHT?`<div class="card" style="border-left:6px solid var(--pink)"><b>Dein Login ist noch keiner Person im Team zugeordnet</b> – deshalb steht bei deinen Aufgaben „→ ${esc(ME.name)}“ und du siehst nicht nur deine eigenen. <div class="note" style="margin:4px 0 8px">Unter Team & Rollen bei deinem Namen die Login-E-Mail <b>${esc(ME.email||"")}</b> eintragen.</div><a class="btn s p" href="#team">Jetzt zuordnen →</a></div>`:"";
- const tabs=alle?"":`<div class="tools" style="margin:-4px 0 12px">${[["arbeit","💼 Arbeit",meinJob.length],["privat","🔒 Meine To-dos (privat)",privat.length]].map(([k,l,n])=>`<button type="button" class="btn ${FOKUS_TAB==k?"p":""}" data-ftab="${k}">${l} <span class="tag" style="margin-left:4px">${n}</span></button>`).join("")}</div>`;
- if(!alle&&FOKUS_TAB=="privat")return head("Mein Fokus",`Meine To-dos – nur für dich sichtbar`,ansichtSel())+tabs+
+ const tabs=!eigen?"":`<div class="tools" style="margin:-4px 0 12px">${[["arbeit","💼 Arbeit",meinJob.length],["privat","🔒 Meine To-dos (privat)",privat.length]].map(([k,l,n])=>`<button type="button" class="btn ${FOKUS_TAB==k?"p":""}" data-ftab="${k}">${l} <span class="tag" style="margin-left:4px">${n}</span></button>`).join("")}</div>`;
+ if(eigen&&FOKUS_TAB=="privat")return head("Mein Fokus",`Meine To-dos – nur für dich sichtbar`,ansichtSel())+tabs+
   `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">🔒 Meine To-dos</h2><button type="button" class="btn s p" data-aneuprivat>➕ To-do</button></div>${privat.length?`<ul class="list alist" style="margin-top:8px">${privat.map(a=>aRow(a,false)).join("")}</ul>`:'<p class="empty">Keine privaten To-dos.</p>'}</div>`;
  const kopfNah=`<div class="card fokus" ${nahG.ueber.length||rufe.some(a=>a.bis<t)?'style="border-left:6px solid var(--pink)"':""}><h2>📅 Heute &amp; morgen ${nah.length?`<span class="tag ${nahG.ueber.length?"pink":""}">${nah.length}</span>`:""}</h2>
   ${rufe.length?`<div class="note" style="margin:8px 0 2px;font-weight:600;color:var(--ink)">📞 Rückrufe – schnell erledigt · ${rufe.length}</div><ul class="list alist">${rufe.map(rufZeile).join("")}</ul>`:""}${nah.length-rufe.length?[["Überfällig",nahG.ueber,1],["Heute",nahG.heute],["Morgen",nahG.morgen]].filter(x=>x[1].length).map(([l,xs,red])=>`<div class="note" style="margin:8px 0 2px;font-weight:600;${red?"color:var(--pink)":"color:var(--ink)"}">${l} · ${xs.length}</div><ul class="list alist">${xs.map(a=>aRow(a,alle,{von:true})).join("")}</ul>`).join(""):rufe.length?"":'<p class="empty" style="padding:10px 0">Für heute und morgen ist nichts fällig. 👍</p>'}</div>`;
