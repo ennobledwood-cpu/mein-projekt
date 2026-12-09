@@ -481,6 +481,18 @@ Bitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
             ->execute([$t, (int)$d['firma_id'], (int)$d['id'], (int)$d['kunde_id'], $d['projekt_id'] ?: null, 'Unter „Neue Anfragen“ einem Fachberater zuweisen.']);
         mail_rolle('Geschäftsführung', $t, $t . "\n\nBitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
     }
+    // Kurz-Anfragen ohne Bauprojekt mit „noch zuordnen“ (Aufgabe ohne Empfänger): gleiche 2-Stunden-Regel
+    foreach ($pdo->query("SELECT a.* FROM aufgaben a WHERE a.deleted_at IS NULL AND a.erledigt = 0 AND COALESCE(a.wer, '') = '' AND COALESCE(a.kat, 'job') = 'job'
+        AND a.deal_id IS NULL AND (a.thema IN ('Kaufanfrage', 'Anbieter', 'Sonstiges') OR a.titel LIKE 'Interessent nachfassen%')
+        AND NOT EXISTS (SELECT 1 FROM aufgaben b WHERE b.notiz = 'Kurz-Anfrage #' || a.id)")->fetchAll() as $k) {
+        if (arbeitsminuten(strtotime($k['created_at'] . ' UTC'), $jetzt) < 120) {
+            continue;
+        }
+        $t = '⏰ Anfrage wartet seit über 2 Std.: ' . $k['titel'] . ' – bitte zuweisen';
+        $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, kunde_id, von, kat, prio, typ, notiz) VALUES (?, 'Innendienst', date('now'), 0, ?, ?, 'Anfrage-Eingang', 'job', '1', 'Info', ?)")
+            ->execute([$t, (int)$k['firma_id'], $k['kunde_id'] ?: null, 'Kurz-Anfrage #' . $k['id']]);
+        mail_rolle('Geschäftsführung', $t, $t . "\n\nBitte im BRM-ERP unter „Neue Anfragen“ zuweisen.");
+    }
     foreach ($pdo->query("SELECT e.*, a.erledigt AS a_fertig FROM eingang e LEFT JOIN aufgaben a ON a.id = e.aufgabe_id WHERE e.deleted_at IS NULL AND e.status = 'uebernommen'")->fetchAll() as $e) {
         if ((int)$e['a_fertig'] === 1 || arbeitsminuten(strtotime($e['uebernommen_am'] . ' UTC'), $jetzt) < 24 * 60) {
             continue;
