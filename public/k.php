@@ -117,7 +117,8 @@ $bild = fn(string $code) => preg_match('/^[A-Z0-9-]+$/', $code) && is_file(__DIR
 $self = 'k.php?t=' . rawurlencode($token);
 $hp = '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">';
 
-$html = '<div class="kopf"><div><div class="logo">' . h($f['name'] ?? '') . '</div><div class="sm">' . h($f['adresse'] ?? '') . '</div></div>'
+$logo = is_file(__DIR__ . '/bilder/logo-' . (int)$k['firma_id'] . '.png') ? 'bilder/logo-' . (int)$k['firma_id'] . '.png' : '';
+$html = '<div class="kopf"><div>' . ($logo ? '<img src="' . h($logo) . '" alt="' . h($f['name'] ?? '') . '" style="height:44px;max-width:300px;object-fit:contain;display:block;margin-bottom:6px">' : '<div class="logo">' . h($f['name'] ?? '') . '</div>') . '<div class="sm">' . h($f['adresse'] ?? '') . '</div></div>'
     . '<div class="sm" style="text-align:right">Preisindikation <b>' . h($k['nr']) . '/V' . (int)$v['nr'] . '</b><br>gültig bis ' . h(date('d.m.Y', strtotime((string)$link['gueltig_bis'])))
     . ($x['ansprechpartner'] ? '<br>Ihr Ansprechpartner: ' . h($x['ansprechpartner']) : '') . '</div></div>';
 if ($danke) {

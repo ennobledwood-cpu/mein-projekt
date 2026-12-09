@@ -2,3 +2,7 @@
 <FilesMatch "^[A-Z0-9-]+\.jpg$">
   Require all granted
 </FilesMatch>
+# Firmenlogos je Gesellschaft (logo-<id>.png) für Kalkulation und Kundenlink
+<FilesMatch "^logo-[0-9]+\.png$">
+  Require all granted
+</FilesMatch>
