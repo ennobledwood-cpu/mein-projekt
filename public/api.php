@@ -73,6 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'chat_status') {
         out(['me' => $uid, 'kanaele' => chat_status($uid), 'eingang' => eingang_kurz()]);
     }
+    if ($a === 'testdaten_info') {
+        out($gf ? testdaten_info() : ['erlaubt' => false, 'anzahl' => []]);
+    }
     if ($a === 'shop') {
         out(shop_daten());
     }
@@ -212,6 +215,12 @@ try {
             out(plz_import((string)($_GET['land'] ?? ''), (string)file_get_contents('php://input'), $uid));
         case 'upload':
             out(store_upload((string)($_POST['entity'] ?? ''), (int)($_POST['entity_id'] ?? 0), $_FILES['file'] ?? [], $uid, (string)($_POST['art'] ?? '')));
+        case 'testdaten_loeschen':
+            if (!$gf) {
+                out(['error' => 'Nur der Administrator darf Testdaten löschen.'], 403);
+            }
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(testdaten_loeschen((string)($in['bestaetigung'] ?? ''), $uid));
         case 'shop_sync':
             out(shop_sync($uid));
         case 'shop_status':

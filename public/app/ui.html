@@ -558,7 +558,7 @@ const gesName=id=>S.gesellschaften.find(g=>g.id==id)?.name||"–";
 let stab="gesellschaften",srole="Geschäftsführung";
 
 R.einstellungen=function(){
- const tabs=[["shop","Onlineshop"],["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"],["plz","PLZ-Verzeichnis"]];
+ const tabs=[["shop","Onlineshop"],["gesellschaften","Gesellschaften"],["marken","Marken"],["hersteller","Hersteller & Lieferanten"],["rechte","Rollen & Rechte"],["regeln","Regeln"],["zuordnung","Produkte je Anwendung"],["produktion","Produktion"],["plz","PLZ-Verzeichnis"],...(SERVER&&isGF()?[["testdaten","🧹 Testdaten"]]:[])];
  const ro=!canAdmin();
  let body="";
  if(stab=="gesellschaften")body=`<div class="team">${S.gesellschaften.map(g=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h2 style="margin:0">${esc(g.name)}</h2>${ro?"":`<button class="btn s" data-sedit="gesellschaften" data-id="${g.id}">Bearbeiten</button>`}</div>
@@ -575,6 +575,15 @@ R.einstellungen=function(){
   <table class="stack"><thead><tr><th>Land</th><th class="num">Einträge</th></tr></thead><tbody>${LAENDER.slice(0,4).map(([c,n])=>`<tr><td>${n}</td><td class="num">${PLZ_STAND&&PLZ_STAND[c]?num(PLZ_STAND[c]):'<span class="note">noch keine – nur Gelerntes</span>'}</td></tr>`).join("")}</tbody></table>
   ${ro||!SERVER?"":`<div class="f" style="margin-top:12px"><label>Land<select id="plzLand">${landOpts("AT")}</select></label><label class="btn" style="cursor:pointer;display:inline-flex;align-self:end">CSV-Datei wählen …<input type="file" id="plzFile" accept=".csv,.txt,text/csv,text/plain" hidden></label></div>
   <p class="note">Österreich: offizielles PLZ-Verzeichnis von post.at herunterladen, in Excel öffnen und als „CSV (Trennzeichen-getrennt)“ speichern. Die Datei braucht die Spalten <b>PLZ</b> und <b>Ort</b> (Kopfzeile wird erkannt). Ein neuer Import ersetzt die Liste des Landes.</p>`}</div>`}
+ if(stab=="testdaten"){if(!TDINFO){api("testdaten_info").then(r=>{TDINFO=r;render()}).catch(e=>toast("⚠ "+e.message))}const td=TDINFO;
+  const NAMEN={kunden:"Kontakte",kundenfirma:"Firmenzuordnungen",projekte:"Bauvorhaben",deals:"Anfragen / Aufträge",auftraege:"Angebote",auftrag_positionen:"Angebotspositionen",kalkulationen:"Kalkulationen",kalk_versionen:"Kalkulations-Versionen",muster:"Muster",aufgaben:"Aufgaben & To-dos",verlauf:"Gesprächsverlauf",aenderungen:"Änderungsprotokoll",eingang:"Anfrage-Eingang",pinfos:"Infos zu Bauvorhaben",chat:"Chat-Nachrichten",chat_gruppen:"Chat-Gruppen",chat_mitglieder:"Chat-Beteiligte",chat_gelesen:"Chat-Lesestand",dateien:"Dateien (Pläne, Fotos, AB)",shop_bestellungen:"Shop-Bestellungen"};
+  body=!td?'<div class="card"><p class="note">Lade …</p></div>':!td.erlaubt?'<div class="card"><b>Im Echtbetrieb gesperrt.</b> <span class="note">Testdaten können nur auf der Testseite gelöscht werden.</span></div>':`<div class="card" style="border-left:6px solid var(--pink)"><h2>🧹 Testdaten löschen</h2>
+  <p>Damit startet ihr auf der Testseite mit echten Kunden – <b>ohne die bisherigen Testeingaben</b>.</p>
+  <div class="grid2" style="gap:16px"><div><div class="note" style="font-weight:600;color:var(--ink)">Wird gelöscht:</div><ul class="note" style="color:var(--ink);line-height:1.7;margin:4px 0">${Object.entries(td.anzahl).filter(([,n])=>n).map(([t,n])=>`<li>${esc(NAMEN[t]||t)}: <b>${n}</b></li>`).join("")||"<li>nichts – schon leer</li>"}</ul></div>
+  <div><div class="note" style="font-weight:600;color:var(--ink)">Bleibt erhalten:</div><ul class="note" style="color:var(--ink);line-height:1.7;margin:4px 0"><li>Benutzer, Logins, Team & Rollen</li><li>Produkte, Preise, Preislisten, Margen</li><li>Gesellschaften, Marken, alle Einstellungen</li><li>PLZ-Verzeichnis, Shop-Anbindung, Shop-Produkte</li></ul></div></div>
+  <p class="note">Unmittelbar vorher macht das ERP automatisch eine <b>Sicherung</b> der ganzen Datenbank auf dem Server. Angebots- und Kundennummern beginnen wieder bei 1.</p>
+  <label style="max-width:360px">Zum Bestätigen <b>LÖSCHEN</b> eintippen<input data-tdok autocomplete="off" placeholder="LÖSCHEN"></label>
+  <div class="tools"><button type="button" class="btn p" data-tdgo disabled>🧹 Endgültig löschen</button></div></div>`}
  if(stab=="shop"){if(SERVER&&!SHOPCFG){api("shop_config").then(r=>{SHOPCFG=r;render()}).catch(()=>{})}const c=SHOPCFG||{};const wh=location.origin+location.pathname.replace(/[^/]*$/,"")+"shop_webhook.php";
   body=!SERVER?'<p class="note">Nur in der Online-Version.</p>':`<div class="card"><h2>ENNOBLED-Onlineshop (WooCommerce)</h2>
   <p>${c.verbunden?`<span class="tag ok">✓ verbunden</span> ${esc(c.url)}${c.letzte_sync?" · letzter Abgleich "+fdt(c.letzte_sync):""}`:'<span class="tag pink">noch nicht verbunden</span>'}${c.fehler?`<br><span style="color:var(--pink)">⚠ ${esc(c.fehler)}</span>`:""}</p>
@@ -955,6 +964,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-atab]");if
  const ss=e.target.closest("[data-sspalte]");if(ss){shopSpalte(+ss.dataset.sid,ss.dataset.sspalte);return}
  const sb=e.target.closest("[data-sbest]");if(sb){shopBestellung(+sb.dataset.sbest);return}
  if(e.target.closest("[data-ssync]")){SHOP_SYNC=0;shopLaden(true);toast("Abgleich läuft …");return}
+ const tg=e.target.closest("[data-tdgo]");if(tg){const ok=document.querySelector("[data-tdok]")?.value.trim();tg.disabled=true;tg.textContent="Sichere und lösche …";
+  api("testdaten_loeschen",{bestaetigung:ok}).then(async r=>{TDINFO=null;await reload();render();const n=Object.values(r.geloescht).reduce((a,b)=>a+b,0);toast(`🧹 ${n} Einträge und ${r.dateien} Dateien gelöscht – Sicherung: ${r.sicherung}`)}).catch(x=>{tg.disabled=false;tg.textContent="🧹 Endgültig löschen";toast("⚠ "+x.message)});return}
  const sg=e.target.closest("[data-stabgo]");if(sg){stab=sg.dataset.stabgo}
  const sv=e.target.closest("[data-shopsave],[data-whneu]");if(sv){const box=document.querySelector("[data-shopcfg]");const v=n=>box?box.querySelector(`[name=${n}]`).value.trim():"";
   api("shop_config_save",{url:v("url"),ck:v("ck"),cs:v("cs"),webhook_neu:sv.hasAttribute("data-whneu")?1:0}).then(async r=>{SHOPCFG=r;render();
@@ -1708,6 +1719,7 @@ document.addEventListener("click",e=>{const q=e.target.closest&&e.target.closest
 document.addEventListener("click",e=>{const ab=e.target.closest&&e.target.closest("[data-abauf]");if(!ab)return;e.stopImmediatePropagation();e.preventDefault();const d=D.deals.find(x=>x.id==+ab.dataset.abauf);if(!d)return;
  const n=d.projekt?D.deals.filter(x=>x.projekt==d.projekt&&x.id!=d.id&&(AKTIV.includes(x.stage)||x.stage=="Verschoben")).length:0;
  if(n)openDlg(`<h2>Auftrag gewonnen?</h2><p>Zum selben Bauvorhaben gibt es noch <b>${n} offene Anfrage${n>1?"n":""}</b>. Anfragen anderer Handwerker werden als „verloren – anderer Handwerker“ geschlossen, alle anderen als „über andere Anfrage“. Die Geschäftsführung bekommt eine Info.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Ja, weiter</button></div>`,()=>setTimeout(()=>abDlg(d),0));else abDlg(d)});
+document.addEventListener("input",e=>{if(e.target.matches&&e.target.matches("[data-tdok]")){const b=document.querySelector("[data-tdgo]");if(b)b.disabled=e.target.value.trim()!="LÖSCHEN"}});
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-eup],[data-ezu],[data-ean],[data-ewe],[data-ein]");if(!t)return;e.stopImmediatePropagation();e.preventDefault();
  if(t.dataset.ein!=null){eingangDlg();return}const x=(D.eingang||[]).find(y=>y.id==+(t.dataset.eup||t.dataset.ezu||t.dataset.ean||t.dataset.ewe));if(!x)return;
  if(t.dataset.eup)uebernehmen(x);else if(t.dataset.ezu)zuweisenDlg(x);else if(t.dataset.ean)eingangAnlegen(x);
@@ -2047,7 +2059,7 @@ function bhCard(){const ds=V.deals;const tr=ds.filter(d=>d.stage=="Teilrechnung 
 
 /* ===================== Onlineshop (WooCommerce, ENNOBLED-Shop) ===================== */
 /* WooCommerce bleibt führend; das ERP zeigt die Bestellungen als Tafel. Entscheidend für „bezahlt“ ist das Zahlungsdatum. */
-const SHOP_FIRMA=1;let SHOPCFG=null,SHOP=null,SHOP_LADE=false,SHOP_SYNC=0;
+const SHOP_FIRMA=1;let TDINFO=null,SHOPCFG=null,SHOP=null,SHOP_LADE=false,SHOP_SYNC=0;
 const SPALTEN=[["eingegangen","1 · Eingegangen","noch nicht bezahlt oder nicht lieferbar"],["bezahlt","2 · Bezahlt → an Spedition melden","Aufgabe für die Logistik ist angelegt"],["spedition","3 · Wartestellung (Spedition)","Spedition hat das Mail, noch nicht übernommen"],["fertig","4 · Abgeschlossen","von der Spedition übernommen"]];
 const WOO_STATUS={pending:"Bezahlung ausstehend",processing:"In Bearbeitung","on-hold":"In Wartestellung",completed:"Abgeschlossen",cancelled:"Storniert",refunded:"Erstattet",failed:"Fehlgeschlagen"};
 async function shopLaden(sync){if(!SERVER||SHOP_LADE)return;SHOP_LADE=true;try{
