@@ -21,7 +21,7 @@ nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;hei
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
 nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
-.srow{display:grid;grid-template-columns:1.4fr 1fr 150px auto;gap:6px;margin-bottom:6px;align-items:center}.srow .btn{min-height:40px}
+.aktsel{display:grid;gap:6px}.srow{display:grid;grid-template-columns:1.4fr 1fr 150px auto;gap:6px;margin-bottom:6px;align-items:center}.srow .btn{min-height:40px}
 @media (max-width:700px){.srow{grid-template-columns:1fr 1fr auto}.srow input[name=s_t]{grid-column:1/-1}}
 .schritt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:6px}
 .kwb{width:100%;justify-content:flex-start;font-weight:400;text-align:left}.kwpop{position:fixed;z-index:99;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0003;padding:10px;width:318px;max-width:calc(100vw - 16px)}
@@ -2726,9 +2726,10 @@ function pitch(){const me=ME?ME.name:"Denise Havla";
  <label class="w">Produkte <span class="note">(mehrere möglich – antippen oder frei eingeben, mit Komma getrennt)</span><input name="produkt" autocomplete="off" placeholder="wird durch Auswahl gesetzt"></label>
  <div class="w" data-mbox><input type="hidden" name="mlist"><button type="button" class="btn s" data-mopen>📦 An Musterversand übergeben …</button><div data-mpanel></div></div>
  <label data-nurprojekt>Menge ca. (m²)<input name="m2" type="number" min="0" step="any"></label><label data-nurprojekt>Lieferwunsch <span class="note">(geplante Umsetzung)</span>${kwFeld("lieferwunsch","")}</label><label data-nurprojekt>Entscheidung erwartet${kwFeld("entscheidung","")}</label></div>
- <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
- <label class="w" data-lang>Notiz<textarea name="notiz" rows="2"></textarea></label>
- <div class="w" data-quelle><div class="f">${srcHtml({})}</div></div><label><span data-ftxt>Projektleiter</span><select name="betreuer">${teamOpts(meName())}</select></label><input type="checkbox" name="uebergabe" hidden>
+ <div class="f" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+ <label class="w" data-lang>Gesprächsnotiz<textarea name="notiz" rows="2" placeholder="Was wurde besprochen?"></textarea></label>
+ <div class="w" data-quelle><div class="f">${srcHtml({})}</div></div></div>
+ <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)"><b style="color:var(--ink)">Wie geht's weiter?</b></div><div class="f"><label><span data-ftxt>Projektleiter</span><select name="betreuer">${teamOpts(meName())}</select></label><input type="checkbox" name="uebergabe" hidden>
  <div class="w" data-nurprojekt><div class="note" style="margin:-4px 0 4px">Der Projektleiter ist für das Projekt verantwortlich: Laufende Projekte, Provision, Warnungen.</div></div>
  ${schritteEditor([{t:NEXT_AKT[0],wer:meName(),bis:addDays(today(),1)}])}
  <div class="w" data-anders style="display:none"><div class="f"><label data-lang>Nächste Aktion<select name="next">${NEXT_AKT.map(v=>`<option>${v}</option>`).join("")}</select></label><label>Bis<input name="next_date" type="date" value="${addDays(today(),1)}" required></label></div></div></div>
@@ -2851,7 +2852,10 @@ const dealById=id=>D.deals.find(d=>d.id==id);
 /** Projektleiter oder GF (solange „jeder hat jede Rolle“ gilt: alle) */
 const darfPL=d=>!SERVER||alleRollen()||isGF()||istGF()||!!(d&&d.betreuer&&d.betreuer==meName());
 const vn=n=>isAbt(n||"")?n:(n||"–").split(" ")[0];
-const naktList=id=>`<datalist id="${id}">${NEXT_AKT.map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`;
+/** Aktion: Auswahlliste; „✏️ Andere …“ öffnet ein Textfeld */
+const aktSel=(name,v,req)=>{const frei=v&&!NEXT_AKT.includes(v);return `<span class="aktsel"><select data-akt="${name}" ${req?"required":""}>${req?"":'<option value="">– Aktion wählen –</option>'}${NEXT_AKT.map(x=>`<option ${x==v?"selected":""}>${esc(x)}</option>`).join("")}<option value="_frei" ${frei?"selected":""}>✏️ Andere …</option></select><input name="${name}" value="${esc(v||(req?NEXT_AKT[0]:""))}" placeholder="Aktion beschreiben" ${frei?"":'type="hidden"'} ${req?"required":""}></span>`};
+document.addEventListener("change",e=>{const sel=e.target.closest&&e.target.closest("select[data-akt]");if(!sel)return;const inp=sel.parentElement.querySelector("input");
+ if(sel.value=="_frei"){inp.type="text";inp.value="";inp.focus()}else{inp.type="hidden";inp.value=sel.value}});
 /** Kurzinfo: frühester offener Schritt + „+N“ (Board, Mappe) */
 function schrittInfo(d,o){o=o||{};const ss=schritteVon(d.id);const plus=o.plus?` <button type="button" class="btn s" data-sneu="${d.id}" title="Schritt hinzufügen" style="min-height:0;padding:0 7px">➕</button>`:"";
  if(!ss.length)return (AKTIV.includes(d.stage)||d.stage=="Verschoben")?(SERVER||!d.next_action?`<div class="note" style="margin-top:4px;color:var(--pink);font-weight:600">⚠ kein nächster Schritt${plus}</div>`:`<div class="note" style="margin-top:4px">→ ${esc(d.next_action)} · ${fdate(d.next_date)}</div>`):"";
@@ -2865,16 +2869,16 @@ function schrittePanel(d){const ss=schritteVon(d.id);const t=today();
  <button type="button" class="btn s" data-sneu="${d.id}" style="margin-top:6px">➕ weiteren Schritt</button>
  <input type="hidden" name="next_action" value="${esc(d.next_action||"")}"><input type="hidden" name="next_date" value="${esc(d.next_date||"")}"><span data-dlabel hidden></span></div>`}
 /** Eingabe mehrerer Schritte (Pitch) */
-const sRow=x=>`<div class="srow"><input name="s_t" list="naktlist" value="${esc(x.t||"")}" placeholder="Aktion"><select name="s_wer">${teamOpts(x.wer||meName())}</select><input name="s_bis" type="date" value="${esc(x.bis||addDays(today(),1))}"><button type="button" class="btn s" data-sdel title="Schritt entfernen">✕</button></div>`;
-const schritteEditor=rows=>`<div class="w" data-schritte><div class="note" style="margin-bottom:4px">Nächste Schritte <span class="note">– Aktion · Mitarbeiter · Datum; jeder Schritt wird eine Aufgabe</span></div>${naktList("naktlist")}<div data-srows>${rows.map(sRow).join("")}</div><button type="button" class="btn s" data-sadd>➕ weiteren Schritt</button></div>`;
+const sRow=x=>`<div class="srow">${aktSel("s_t",x.t||"",false)}<select name="s_wer">${teamOpts(x.wer||meName())}</select><input name="s_bis" type="date" value="${esc(x.bis||addDays(today(),1))}"><button type="button" class="btn s" data-sdel title="Schritt entfernen">✕</button></div>`;
+const schritteEditor=rows=>`<div class="w" data-schritte><div class="note" style="margin-bottom:4px">Nächste Schritte <span class="note">– Aktion · Mitarbeiter · Datum; jeder Schritt wird eine Aufgabe</span></div><div data-srows>${rows.map(sRow).join("")}</div><button type="button" class="btn s" data-sadd>➕ weiteren Schritt</button></div>`;
 function schritteWire(f){const box=f.querySelector("[data-srows]");if(!box)return;const upd=()=>box.querySelectorAll("[data-sdel]").forEach(b=>b.disabled=box.children.length<2);
- f.querySelector("[data-sadd]").onclick=()=>{const l=box.lastElementChild;box.insertAdjacentHTML("beforeend",sRow({t:"",wer:l?l.querySelector("[name=s_wer]").value:meName(),bis:l?l.querySelector("[name=s_bis]").value:addDays(today(),1)}));box.lastElementChild.querySelector("input").focus();upd()};
+ f.querySelector("[data-sadd]").onclick=()=>{const l=box.lastElementChild;box.insertAdjacentHTML("beforeend",sRow({t:"",wer:l?l.querySelector("[name=s_wer]").value:meName(),bis:l?l.querySelector("[name=s_bis]").value:addDays(today(),1)}));box.lastElementChild.querySelector("select").focus();upd()};
  box.addEventListener("click",e=>{const b=e.target.closest("[data-sdel]");if(b&&box.children.length>1){b.closest(".srow").remove();upd()}});upd()}
 const schritteLesen=f=>[...f.querySelectorAll(".srow")].map(r=>({t:r.querySelector("[name=s_t]").value.trim(),wer:r.querySelector("[name=s_wer]").value,bis:r.querySelector("[name=s_bis]").value})).filter(x=>x.t&&x.bis);
 /** Schritt anlegen / ändern / verschieben */
 function schrittDlg(d,a){if(!d)return;const fremd=!!(a&&a.wer&&a.wer!=meName()&&!darfPL(d));
  openDlg(`<h2>${a?"Schritt ändern":"➕ Nächster Schritt"}</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} · Projektleiter: <b>${esc(d.betreuer||"–")}</b></p><div class="f">
- <label class="w">Aktion<input name="t" list="naktlist2" required value="${esc(a?.t||"")}" placeholder="z. B. Angebot erstellen">${naktList("naktlist2")}</label>
+ <label class="w">Aktion${aktSel("t",a?.t||"",true)}</label>
  <label>Mitarbeiter<select name="wer" ${fremd?"disabled":""}>${teamOpts(a?.wer||meName())}</select></label><label>Datum<input name="bis" type="date" required value="${esc(a?.bis||addDays(today(),2))}" ${fremd?"readonly":""}></label>
  <label class="w">Notiz <span class="note">(optional)</span><textarea name="notiz" rows="2">${esc(a?.notiz||"")}</textarea></label></div>
  ${fremd?'<p class="note">Mitarbeiter und Datum dieses Schritts kann nur der Projektleiter oder die Geschäftsführung ändern.</p>':""}
@@ -2890,7 +2894,7 @@ function schrittErledigen(a){if(!a)return;const d=dealById(a.deal);const rest=sc
  openDlg(`<h2>✓ ${esc(a.t)}</h2><p class="note" style="margin-top:-8px">${esc(d.titel)} – das ist der <b>letzte offene Schritt</b>. Eine Anfrage braucht immer einen nächsten Schritt.</p>
  <div class="f"><label class="w">Ergebnis <span class="note">(optional)</span><input name="erg" placeholder="z. B. Muster verschickt, Kunde meldet sich"></label></div>
  <div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)">Wie geht's weiter?</div><div class="f">
- <label class="w">Nächster Schritt<input name="t" list="naktlist3" required placeholder="z. B. Angebot erstellen">${naktList("naktlist3")}</label>
+ <label class="w">Nächster Schritt${aktSel("t","",true)}</label>
  <label>Mitarbeiter<select name="wer">${teamOpts(meName())}</select></label><label>Datum<input name="bis" type="date" required value="${addDays(today(),2)}"></label></div>
  ${zur?`<p class="note">Du weißt nicht, wie es weitergeht? Dann gib die Anfrage an den Projektleiter <b>${esc(pl)}</b> zurück – er bekommt die Aufgabe „Nächsten Schritt festlegen“.</p>`:""}
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button>${zur?`<button class="btn" value="zurueck" formnovalidate>↩ An ${esc(vn(pl))} zurückgeben</button>`:""}<button class="btn p" value="ok">Erledigt & Schritt anlegen</button></div>`,async f=>{
@@ -2922,7 +2926,9 @@ function kwOpen(btn){const f=btn.closest("form");const inp=f&&f.elements[btn.dat
    h+=`<tr><td><button type="button" class="kwn ${inp.value&&isoKW(inp.value)[0]==w&&isoKW(inp.value)[1]==isoKW(mi)[1]?"on":""}" data-kwd="${mi}" title="ganze Woche (ab Montag)">${w}</button></td>`;
    for(let i=0;i<7;i++){const d=new Date(mo);d.setDate(mo.getDate()+i);const v=iso(d);h+=`<td><button type="button" class="${d.getMonth()!=m?"aus":""} ${v==inp.value?"on":""} ${v==heute?"heute":""}" data-kwd="${v}">${d.getDate()}</button></td>`}h+="</tr>"}
   pop.innerHTML=h+`</table><div class="kwf"><span class="note">KW antippen = ganze Woche</span><button type="button" class="btn s" data-kwx>Löschen</button></div>`};
- draw();const r=btn.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(r.left,innerWidth-326))+"px";pop.style.top=(r.bottom+330>innerHeight?Math.max(8,r.top-330):r.bottom+4)+"px";
+ draw();const r=btn.getBoundingClientRect(),dl=btn.closest("dialog"),bx=dl?dl.getBoundingClientRect():{left:0,right:innerWidth,top:0,bottom:innerHeight};
+ const w=pop.offsetWidth,h=pop.offsetHeight;pop.style.left=Math.max(bx.left+4,Math.min(r.left,bx.right-w-4))+"px";
+ pop.style.top=(r.bottom+h+4>Math.min(bx.bottom,innerHeight)?Math.max(bx.top+4,r.top-h-4):r.bottom+4)+"px";
  pop.onclick=e=>{e.preventDefault();e.stopPropagation();const a=e.target.closest("[data-kwm]");if(a){m+=+a.dataset.kwm;if(m<0){m=11;y--}if(m>11){m=0;y++}draw();return}
   const d=e.target.closest("[data-kwd]");if(d){setze(d.dataset.kwd);return}if(e.target.closest("[data-kwx]"))setze("")};
  setTimeout(()=>document.addEventListener("pointerdown",function zu(e){if(!pop.contains(e.target)&&e.target!=btn){pop.remove();document.removeEventListener("pointerdown",zu,true)}},true),0)}
