@@ -1187,7 +1187,7 @@ R.produkte=function(){
  tbl("Projektgeschäft – karbonisiert (Deep Charring)",byHolz(karb),"Getrennt nach Holzart.")+
  (onl.length?tbl("Onlineprodukte",byHolz(onl),"Feste Einheiten, Lagerstand – später automatisch über die Lager-Schnittstelle."):`<div class="card"><h2>Onlineprodukte</h2><p class="note">Noch keine. Ein Produkt wird über „Bearbeiten“ → Verkaufsart „Onlineprodukt“ zum Onlineprodukt (feste Einheit, Lagerstand). Die Lager-Schnittstelle kommt später.</p></div>`)+
  `<p class="note">Alle Holzprodukte entstehen aus denselben Rohmaterial-Dimensionen (z. B. 24 × 146 → 20 × 140) – aus Rohmaterial Fichte oder Lärche kann jedes Produkt dieser Holzart produziert werden. SKU-Aufbau: Kürzel-Seiten-Profil-Breite-Stärke-Länge.</p>
- ${zbKarte(gf)}${texteKarte(gf)}
+ ${zbKarte(gf)}${unterlagenKarte(gf)}${texteKarte(gf)}
  <div class="card"><h2>Profile</h2><table class="stack"><thead><tr><th>Kürzel</th><th>Deutsch (für Kunden)</th><th>Englisch (für EN Wood)</th></tr></thead><tbody>${Object.entries(KAT.profile).map(([k,[de,en]])=>`<tr><td><b>${k}</b></td><td>${esc(de)}</td><td>${esc(en)}</td></tr>`).join("")}</tbody></table></div>`};
 function editFam(id){const f=KAT.familien.find(x=>x.id==id);if(!f)return;
  openDlg(`<h2>${esc(f.name)}</h2><p class="note" style="margin-top:-8px">${esc(f.code)} · ${esc(f.holz)} · ${esc(f.ausfuehrung)}</p><div class="f">
@@ -3250,6 +3250,22 @@ function textDlg(key,titel,hinweis){const T=(D.texte||{})[key]||{};
  openDlg(`<h2>Beschreibung – ${esc(titel)}</h2><p class="note" style="margin-top:-6px">${hinweis||""}</p><div class="f">${SPR.map(([k,l])=>`<label class="w">${l}<textarea name="t_${k}" rows="${k=="DE"?5:3}" placeholder="${k=="DE"?"":"leer = Deutsch wird verwendet"}">${esc(T[k]||"")}</textarea></label>`).join("")}</div>
   <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Speichern</button></div>`,async f=>{const texte={};SPR.forEach(([k])=>texte[k]=f.elements["t_"+k].value);
   try{const r=await api("texte_save",{schluessel:key,texte});D.texte=r.texte;render();toast("✓ Beschreibung gespeichert")}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
+const UL_ARTEN=["Montagehinweise","Datenblatt","Pflegeanleitung","Prospekt","Zertifikat","Sonstiges"];
+/** Unterlagen-Bibliothek: einmal hochladen, beim Kunden nur noch anhaken */
+function unterlagenKarte(gf){const us=D.unterlagen||[];const holz=[...new Set(((KAT&&KAT.familien)||[]).map(f=>f.holz).filter(Boolean))].sort();
+ const gr=UL_ARTEN.map(a=>[a,us.filter(u=>u.art==a)]).filter(([,xs])=>xs.length);
+ return `<div class="card"><h2>📚 Unterlagen <span class="note" style="font-weight:400">– Montagehinweise, Datenblätter, Pflege … einmal hochladen, beim Kunden nur noch anhaken</span></h2>
+ ${gr.length?gr.map(([a,xs])=>`<div class="note" style="margin:10px 0 2px;font-weight:600;color:var(--ink)">${esc(a)} · ${xs.length}</div><ul class="list">${xs.map(u=>`<li style="align-items:center;gap:10px"><div style="flex:1;min-width:0"><b>${esc(u.titel)}</b> ${u.holz?`<span class="tag">${esc(u.holz)}</span>`:'<span class="tag">alle Holzarten</span>'}<div class="note">${esc(u.name)} · ${Math.max(1,Math.round(u.size/1024))} KB</div></div><a class="btn s" href="api.php?a=unterlage&id=${u.id}" target="_blank" rel="noopener">⬇</a>${gf?`<button type="button" class="btn s" data-ulweg="${u.id}" title="Aus der Bibliothek nehmen">🗑</button>`:""}</li>`).join("")}</ul>`).join(""):'<p class="empty">Noch keine Unterlagen.</p>'}
+ ${gf?`<form data-ulneu class="f" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><label class="w">Datei <span class="note">(PDF, Bild oder Word)</span><input type="file" name="file" accept=".pdf,image/*,.doc,.docx" required></label>
+  <label>Titel <span class="note">(optional – sonst Dateiname)</span><input name="titel" placeholder="z. B. Montageanleitung Fassade"></label>
+  <label>Art<select name="art">${UL_ARTEN.map(a=>`<option>${esc(a)}</option>`).join("")}</select></label>
+  <label>Holzart<select name="holz"><option value="">alle Holzarten</option>${holz.map(h=>`<option>${esc(h)}</option>`).join("")}</select></label>
+  <div class="w act" style="margin:0"><button class="btn p">⬆ Hochladen</button></div></form>`:'<p class="note">Hochladen kann die Geschäftsführung.</p>'}</div>`}
+document.addEventListener("submit",async e=>{const f=e.target.closest&&e.target.closest("form[data-ulneu]");if(!f)return;e.preventDefault();const file=f.elements.file.files[0];if(!file){toast("⚠ Bitte eine Datei wählen");return}
+ const fd=new FormData();fd.append("file",file);fd.append("titel",val(f,"titel"));fd.append("art",f.elements.art.value);fd.append("holz",f.elements.holz.value);
+ try{await api("unterlage_upload",fd,true);await reload();render();toast("✓ Unterlage hochgeladen")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}},true);
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ulweg]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();const u=(D.unterlagen||[]).find(x=>x.id==+t.dataset.ulweg);if(!u)return;
+ openDlg(`<h2>Unterlage entfernen?</h2><p>„${esc(u.titel)}“ aus der Bibliothek nehmen? Sie steht dann beim Senden nicht mehr zur Auswahl.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Entfernen</button></div>`,async()=>{try{await api("unterlage_entfernen",{id:u.id});await reload();render();toast("Entfernt")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}})},true);
 function zbKarte(gf){const zs=D.zubehoer||[];
  return `<div class="card"><h2>Zubehör <span class="note" style="font-weight:400">– fester Verkaufspreis, ohne Holz-Aufschlag</span></h2>${zs.length?`<table class="stack"><thead><tr><th>Produkt</th><th>Ausführungen</th><th class="num">VK netto</th>${gf?'<th class="num">EK</th><th class="num">DB</th>':""}<th></th></tr></thead><tbody>
   ${zs.map(z=>`<tr ${z.aktiv?"":'style="opacity:.5"'}><td><span style="display:flex;gap:10px;align-items:center">${z.bild?`<img src="${zbBild(z)}" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff">`:""}<span><b>${esc(z.name)}</b><div class="note">${esc(z.einheit)}</div></span></span></td>
@@ -3312,12 +3328,12 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
   async()=>{try{await api("klink_sperren",{id:+t.dataset.ksperr});await reload();render();toast("Kundenlink gesperrt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}},true);
 
 /* ===================== Aufgabe anklicken → „Was möchtest du machen?“ ===================== */
-const AKTIONEN=[["muster","📦","Muster versenden"],["unterlagen","📎","Unterlagen senden"],["rueckruf","📞","Rückruf"],["kalk","🧮","Kalkulation erstellen"],["angebot","📄","Angebot erstellen"],
+const AKTIONEN=[["muster","📦","Muster versenden"],["unterlagen","📎","Unterlagen senden"],["montage","🔧","Montagehinweise senden"],["rueckruf","📞","Rückruf"],["kalk","🧮","Kalkulation erstellen"],["angebot","📄","Angebot erstellen"],
  ["ab","✅","Auftragsbestätigung erstellen"],["tr","🧾","Teilrechnung erstellen"],["re","🧾","Rechnung erstellen"],["info","ℹ️","Informationen anlegen"]];
 const aufArt=a=>aktAus(String(a.t||"").split(" – ")[0])||aktAus(a.t);
-const aktAus=t=>{const x=(t||"").toLowerCase();return /muster/.test(x)?"muster":/unterlage|material/.test(x)?"unterlagen":/rückruf|anruf|nachfass|telefon/.test(x)?"rueckruf":/kalkul/.test(x)?"kalk":/auftragsbest|\bab\b/.test(x)?"ab":/teilrech/.test(x)?"tr":/rechnung/.test(x)?"re":/angebot/.test(x)?"angebot":/info|notiz/.test(x)?"info":""};
+const aktAus=t=>{const x=(t||"").toLowerCase();return /montage/.test(x)?"montage":/muster/.test(x)?"muster":/unterlage|material/.test(x)?"unterlagen":/rückruf|anruf|nachfass|telefon/.test(x)?"rueckruf":/kalkul/.test(x)?"kalk":/auftragsbest|\bab\b/.test(x)?"ab":/teilrech/.test(x)?"tr":/rechnung/.test(x)?"re":/angebot/.test(x)?"angebot":/info|notiz/.test(x)?"info":""};
 /** nächster Schritt, der nach einer Aktion naheliegt */
-const NACH={muster:["Muster nachfassen",7],unterlagen:["Nachfassen",5],rueckruf:["Nachfassen",7],kalk:["Kalkulation nachfassen",5],angebot:["Angebot nachfassen",7],ab:["Anzahlung prüfen",10],tr:["Anzahlung prüfen",10],re:["Schlusszahlung prüfen",14],info:["Nachfassen",7]};
+const NACH={montage:["Nachfassen",7],muster:["Muster nachfassen",7],unterlagen:["Nachfassen",5],rueckruf:["Nachfassen",7],kalk:["Kalkulation nachfassen",5],angebot:["Angebot nachfassen",7],ab:["Anzahlung prüfen",10],tr:["Anzahlung prüfen",10],re:["Schlusszahlung prüfen",14],info:["Nachfassen",7]};
 let AKT_CTX=null; // {aid, art} – Aufgabe, die gerade über Kalkulation / Angebot / AB bearbeitet wird
 const ctxBanner=()=>{if(!AKT_CTX)return "";const a=D.aufgaben.find(x=>x.id==AKT_CTX.aid);if(!a||a.done){AKT_CTX=null;return ""}
  return `<div class="card noprint" style="border-left:6px solid var(--sea);display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span style="flex:1;min-width:200px">📌 Du arbeitest an der Aufgabe <b>${esc(a.t)}</b>${a.deal&&dealById(a.deal)?` · ${esc(dealById(a.deal).titel)}`:""}<div class="note">PDF: über „Kundenansicht“ → „Drucken / als PDF speichern“, dann selbst per Mail senden.</div></span>
@@ -3352,11 +3368,22 @@ function aufPanel(k){AUF_PANEL=AUF_PANEL==k?"":k;const a=D.aufgaben.find(x=>x.id
  const d=dealById(a.deal),ich=meName();
  const kopf=t=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:17px">${t}</b><button type="button" class="btn s" data-apbtn="${AUF_PANEL}">✕</button></div>`;
  if(AUF_PANEL=="fertig"){const art=aufArt(a);box.insertAdjacentHTML("beforeend",kopf("✓ Erledigt"));const inner=document.createElement("div");box.appendChild(inner);aufgabeFertig(a,["rueckruf","info"].includes(art)?art:art||null,{},inner);return}
- if(AUF_PANEL=="neu"){box.innerHTML=kopf("➕ Zusätzliche Aufgabe")+`<form class="f"><label class="w">Aufgabe${aktSel("t","Rückruf",false)}</label><label>Für<select name="wer">${teamOpts(ich)}</select></label><label>Bis wann?${kwFeld("bis",addDays(today(),2))}</label>
-  <label class="w">Notiz <span class="note">(optional)</span><textarea name="notiz" rows="2"></textarea></label><div class="w act" style="margin:0"><button class="btn p" value="ok">Aufgabe anlegen</button></div></form>`;
-  const f=box.querySelector("form");f.onsubmit=async e=>{e.preventDefault();const t=val(f,"t"),bis=f.elements.bis.value;if(!t||!bis){toast("⚠ Bitte Aufgabe und Datum");return}const wer=f.elements.wer.value;
+ if(AUF_PANEL=="neu"){const NA=[["muster","📦 Muster senden"],["unterlagen","📎 Unterlagen senden"],["montage","🔧 Montagehinweise"],["rueckruf","📞 Rückruf"],["kalk","🧮 Kalkulation"],["angebot","📄 Angebot"],["ab","✅ Auftragsbestätigung"],["andere","✏️ Andere …"]];
+  box.innerHTML=kopf("➕ Neue Aktion")+`<form class="f"><div class="w"><div class="note" style="margin-bottom:6px">Was?</div><input type="hidden" name="art" value="muster"><div class="tools" style="margin:0">${NA.map(([k,l],i)=>`<button type="button" class="btn s ${i?"":"p"}" data-naart="${k}" ${!d&&["kalk","angebot","ab"].includes(k)?'disabled title="Nur bei Aufgaben zu einer Anfrage"':""}>${l}</button>`).join("")}</div>
+   <input name="frei" placeholder="Was ist zu tun?" style="display:none;margin-top:8px"></div>
+  <div class="w" style="display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-top:4px">
+   <div style="flex:1;min-width:220px;padding:12px;border-radius:12px;background:light-dark(#fff,#1d2833);border:1px solid var(--line)"><b>▶ Jetzt gleich machen</b><div class="note" style="margin:4px 0 8px">Du sitzt am Computer – Formular öffnet sich vorbefüllt.</div><button type="button" class="btn p" data-najetzt style="width:100%">▶ Jetzt machen</button></div>
+   <div style="flex:2;min-width:260px;padding:12px;border-radius:12px;background:light-dark(#fff,#1d2833);border:1px solid var(--line)"><b>📋 Als Aufgabe</b> <span class="note">– für dich oder jemand anderen</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select name="wer" style="flex:1;min-width:140px;margin:0">${teamOpts(ich)}</select><span style="flex:1;min-width:150px">${kwFeld("bis",addDays(today(),1))}</span></div>
+    <input name="notiz" placeholder="Notiz (optional)" style="margin:8px 0 0"><button class="btn" value="ok" style="width:100%;margin-top:8px">📋 Als Aufgabe anlegen</button></div></div></form>`;
+  const f=box.querySelector("form"),lab=k=>k=="andere"?val(f,"frei"):(AKTIONEN.find(x=>x[0]==k)||[])[2]||(k=="rueckruf"?"Rückruf":k);
+  const upd=()=>{const k=f.elements.art.value;f.elements.frei.style.display=k=="andere"?"":"none";const j=f.querySelector("[data-najetzt]");j.disabled=["rueckruf","andere"].includes(k);j.title=j.disabled?"Geht nur als Aufgabe":""};
+  f.onclick=async e=>{const b=e.target.closest("[data-naart],[data-najetzt]");if(!b)return;e.preventDefault();
+   if(b.dataset.naart){f.elements.art.value=b.dataset.naart;f.querySelectorAll("[data-naart]").forEach(x=>x.classList.toggle("p",x==b));upd();if(b.dataset.naart=="andere")f.elements.frei.focus();return}
+   aktionJetzt({deal:a.deal||0,kunde:a.kunde||d?.kunde||0,projekt:a.projekt||d?.projekt||0,firma:a.firma,kname:a.kname,ktel:a.ktel},f.elements.art.value)};
+  f.onsubmit=async e=>{e.preventDefault();const k=f.elements.art.value,t=lab(k),bis=f.elements.bis.value,wer=f.elements.wer.value;if(!t||!bis){toast("⚠ Bitte angeben, was zu tun ist, und ein Datum");return}
    try{await saveRec("aufgaben",{firma:a.firma||FIRMA,t,wer,bis,notiz:val(f,"notiz"),deal:a.deal||0,kunde:a.kunde||d?.kunde||0,projekt:a.projekt||d?.projekt||0,schritt:!!(a.deal&&d),kat:"job",von:ich,done:false,typ:"",ergebnis:"",kname:a.kname||"",ktel:a.ktel||""});
-    AUF_PANEL="";await reload();render();toast("✓ Aufgabe „"+t+"“ für "+(wer==ich?"dich":vn(wer))+" bis "+fdate(bis)+" angelegt – diese Aufgabe bleibt offen")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}};return}
+    AUF_PANEL="";await reload();render();toast("📋 Aufgabe „"+t+"“ für "+(wer==ich?"dich":vn(wer))+" bis "+fdate(bis)+" – diese Aufgabe bleibt offen")}catch(x){if(x.message!="login")toast("⚠ "+x.message)}};upd();return}
  if(AUF_PANEL=="schieben"){const nm=(()=>{const x=new Date(today());x.setDate(x.getDate()+((8-x.getDay())%7||7));return x.toISOString().slice(0,10)})();
   const ch=[["Morgen",addDays(today(),1)],["+2 Tage",addDays(today(),2)],["Nächste Woche (Mo)",nm],["In 2 Wochen",addDays(today(),14)]];
   box.innerHTML=kopf("📅 Verschieben")+`<form class="f"><div class="w tools" style="margin:0">${ch.map(([l,v])=>`<button type="button" class="btn s" data-schv="${v}">${l}</button>`).join("")}</div><label>Neues Datum${kwFeld("bis",addDays(a.bis&&a.bis>today()?a.bis:today(),1))}</label>
@@ -3385,7 +3412,7 @@ R.aufgabe=function(){const a=D.aufgaben.find(x=>x.id==AUFG);
  const d=dealById(a.deal),kid=a.kunde||d?.kunde||0,k=kunde(kid),pid=a.projekt||d?.projekt||0,p=pid?projekt(pid):null,ich=meName();
  const art=aufArt(a),ic=(AKTIONEN.find(x=>x[0]==art)||[])[1]||"📌";const[t1,...tr]=String(a.t||"Aufgabe").split(" – ");const b=bisTxt(a.bis);
  const ap=d&&d.ap?apById(d.ap):null,tel=(ap&&(ap.mobil||ap.tel))||(k&&(k.mobil||k.tel))||a.ktel||"",mail=(ap&&ap.mail)||(k&&k.mail)||"";
- const darf=a.wer==ich||!a.schritt||darfPL(d);const haupt=["kalk","angebot","muster","unterlagen","ab","tr","re"].includes(art)?art:"";
+ const darf=a.wer==ich||!a.schritt||darfPL(d);const haupt=["kalk","angebot","muster","unterlagen","montage","ab","tr","re"].includes(art)?art:"";
  const vl=[...(V.verlauf||[]).filter(v=>(a.deal&&v.deal==a.deal)||(kid&&v.kunde==kid&&(!a.deal||!v.deal||v.deal==a.deal))).map(v=>({...v,zeit:v.created||v.datum||""})),
   ...belegEvents(a.deal?[a.deal]:[],a.deal?0:kid,pid).map(e=>({datum:String(e.datum).slice(0,10),zeit:String(e.datum),beleg:1,icon:e.icon,ergebnis:e.titel,notiz:e.text}))].sort((x,y)=>(y.datum||"").localeCompare(x.datum||"")||(y.zeit||"").localeCompare(x.zeit||""));
  const weitere=V.aufgaben.filter(x=>x.id!=a.id&&!x.done&&x.kat!="privat"&&((a.deal&&x.deal==a.deal)||(!a.deal&&kid&&x.kunde==kid))).sort((x,y)=>(x.bis||"9").localeCompare(y.bis||"9"));
@@ -3404,7 +3431,7 @@ R.aufgabe=function(){const a=D.aufgaben.find(x=>x.id==AUFG);
   ${tel||mail?`<div class="tools" style="margin:10px 0 0">${tel?`<a class="btn p" href="tel:${esc(tel.replace(/\s/g,""))}" style="font-size:17px">📞 ${esc(tel)}</a>`:""}${mail?`<a class="btn" href="mailto:${esc(mail)}">✉️ ${esc(mail)}</a>`:""}</div>`:""}
   ${a.done?`<div class="msg ok" style="margin-top:12px;padding:10px 12px;border-radius:9px">✓ Erledigt${a.erledigt_am?" am "+fdt(a.erledigt_am):""}${a.ergebnis?" – "+esc(a.ergebnis):""}</div>`:`
   <div class="tools" style="margin:16px 0 0;gap:8px">${haupt?`<button type="button" class="btn p" data-aufhaupt="${haupt}" style="font-size:16px">${(AKTIONEN.find(x=>x[0]==haupt)||[])[1]} ${(AKTIONEN.find(x=>x[0]==haupt)||[])[2]}</button>`:""}
-   ${btn("fertig","✓ Erledigt",!haupt)}${btn("neu","➕ Zusätzliche Aufgabe")}${darf?btn("schieben","📅 Verschieben")+btn("geben","➡️ Übergeben"):""}${btn("andere","… Andere Aktion")}</div>
+   ${btn("fertig","✓ Erledigt",!haupt)}${btn("neu","➕ Neue Aktion")}${darf?btn("schieben","📅 Verschieben")+btn("geben","➡️ Übergeben"):""}${btn("andere","… Andere Aktion")}</div>
   ${darf?"":`<p class="note" style="margin:6px 0 0">Verschieben und Übergeben kann bei Schritten anderer nur der Projektleiter (${esc(vn(d?.betreuer||"–"))}) oder die GF.</p>`}
   <div id="apanel" style="display:none;margin-top:14px;padding:14px 16px;border:2px solid var(--sea);border-radius:14px;background:light-dark(#f7fbfc,#16202a)"></div>`}</div>
  ${a.notiz?`<div class="card"><h2>📝 Notiz zur Aufgabe</h2><div style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(a.notiz)}</div></div>`:""}
@@ -3414,11 +3441,16 @@ R.aufgabe=function(){const a=D.aufgaben.find(x=>x.id==AUFG);
  <details class="card"${a.deal?"":" open"}><summary style="cursor:pointer;font-weight:700;font-size:17px">${d||p?"🏠 Projektdaten & Kontakt":"👤 Kontaktdaten"}</summary>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px">${pdaten}${kdaten}</div>
   <div class="tools" style="margin:12px 0 0">${pid?`<button type="button" class="btn" data-proj="${pid}">📁 Projektmappe öffnen</button>`:""}${d?`<button type="button" class="btn" data-edit="deal" data-id="${d.id}">✏️ Anfrage bearbeiten</button>`:""}${k?`<button type="button" class="btn" data-kontakt="${kid}">👤 Kontakt öffnen</button>`:""}${!pid&&k&&!hatProjekt(kid)&&!a.done?`<button type="button" class="btn" data-zuprojekt="${kid}" data-zuauf="${a.id}">🏠 Wird ein Bauprojekt</button>`:""}</div></details>`};
+/** „▶ Jetzt gleich machen“: Aufgabe für mich (heute) anlegen und die Aktion sofort starten – erledigen fragt dann wie immer nach dem nächsten Schritt */
+async function aktionJetzt(o,art){const d=dealById(o.deal);if(["kalk","angebot","ab","tr","re"].includes(art)&&!d){toast("⚠ Geht nur bei einer Anfrage");return}
+ const t=(AKTIONEN.find(x=>x[0]==art)||[])[2]||art;
+ try{const id=await saveRec("aufgaben",{firma:o.firma||FIRMA,t,wer:meName(),bis:today(),deal:o.deal||0,kunde:o.kunde||0,projekt:o.projekt||0,schritt:!!d,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:"",kname:o.kname||"",ktel:o.ktel||""});
+  AUF_PANEL="";await reload();render();const n=D.aufgaben.find(x=>x.id==id);if(n)setTimeout(()=>aktionStart(n,art),100)}catch(x){if(x.message!="login")toast("⚠ "+x.message)}}
 async function aktionStart(a,art){const d=dealById(a.deal);
  if(art=="nur"){aufgabeFertig(a,null);return}
  if(art=="rueckruf"||art=="info"){aufgabeFertig(a,art);return}
  if(art=="muster"){musterAusAufgabe(a,d);return}
- if(art=="unterlagen"){unterlagenDlg(a,d);return}
+ if(art=="unterlagen"||art=="montage"){unterlagenDlg(a,d,art=="montage"?"Montagehinweise":"");return}
  if(!d){toast("⚠ Diese Aufgabe gehört zu keiner Anfrage");return}
  if(art=="kalk"){if(!(await loadKat())||!KAT){toast("⚠ Produktdaten konnten nicht geladen werden");return}AKT_CTX={aid:a.id,art};
   kalkFuerDeal(d.id,kalkStart(d));return}
@@ -3442,16 +3474,30 @@ function musterAusAufgabe(a,d){const kid=a.kunde||d?.kunde;const k=kunde(kid)||{
  openDlg(`<h2>📦 Muster versenden</h2><p class="note" style="margin-top:-8px">${esc(kn(kid))}</p><div class="f">
  <label class="w">Welche Muster<input name="artikel" required value="${esc(prod?"Musterset: "+prod:"")}" placeholder="z. B. Musterset Karbonisierte Lärche"></label>
  <label class="w">Lieferadresse<textarea name="adr" rows="4" required>${esc(adr)}</textarea></label></div>
- <p class="note">Der Musterversand bekommt den Auftrag; „Nachfassen“ kommt automatisch beim Versand.</p>
+ <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="selbst" style="width:20px;min-height:20px" onchange="this.form.elements.adr.required=!this.checked"> Habe ich schon selbst verschickt <span class="note">(dann ist die Adresse optional)</span></label>
+ <p class="note">Sonst bekommt der Musterversand den Auftrag; „Nachfassen“ kommt automatisch beim Versand.</p>
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">Musterversand anlegen</button></div>`,async f=>{
-  try{await saveRec("muster",{firma:FIRMA,kunde:kid,projekt:pid,artikel:val(f,"artikel"),datum:today(),status:"Offen",adresse:val(f,"adr")});await reload();render();
-   aufgabeFertig(a,"muster",{erg:"Musterversand angelegt: "+val(f,"artikel")})}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
+  try{await saveRec("muster",{firma:FIRMA,kunde:kid,projekt:pid,artikel:val(f,"artikel"),datum:today(),status:f.elements.selbst.checked?"Versendet":"Offen",adresse:val(f,"adr")});await reload();render();
+   aufgabeFertig(a,"muster",{erg:(f.elements.selbst.checked?"Muster selbst verschickt: ":"Musterversand angelegt: ")+val(f,"artikel")})}catch(e){if(e.message!="login")toast("⚠ "+e.message)}})}
 /** Unterlagen: Dateien der Mappe herunterladen oder neue hochladen, dann selbst per Mail senden */
-function unterlagenDlg(a,d){const pid=a.projekt||d?.projekt||0,kid=a.kunde||d?.kunde||0;const ent=pid?"projekte":"kunden",id=pid||kid;
- if(!id){toast("⚠ Kein Kontakt oder Bauvorhaben zugeordnet");return}
- openDlg(`<h2>📎 Unterlagen senden</h2><p class="note" style="margin-top:-8px">${esc(kn(kid))}${pid&&projekt(pid)?" · 🏠 "+esc(projekt(pid).name):""}</p>
- <p class="note">Unterlagen hier herunterladen (oder neue hochladen) und dann über dein Mailprogramm senden.</p><div id="files"></div>
- <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">✓ Gesendet</button></div>`,()=>setTimeout(()=>aufgabeFertig(a,"unterlagen",{erg:"Unterlagen gesendet"}),0));filesBlock(ent,id)}
+function unterlagenDlg(a,d,nurArt){const pid=a.projekt||d?.projekt||0,kid=a.kunde||d?.kunde||0;const ent=pid?"projekte":"kunden",id=pid||kid;
+ const prod=(d&&d.produkt)||(pid&&projekt(pid)?.produkt)||"",holz=(famAusText(prod)||{}).holz||"";
+ const lib=(D.unterlagen||[]).filter(u=>!nurArt||u.art==nurArt),pass=u=>!u.holz||!holz||u.holz==holz;
+ const passend=lib.filter(pass),andere=lib.filter(u=>!pass(u));
+ const zeile=(u,an)=>`<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);color:var(--ink)"><input type="checkbox" data-ul="${u.id}" ${an?"checked":""} style="width:20px;min-height:20px"><span style="flex:1"><b>${esc(u.titel)}</b> <span class="tag">${esc(u.art)}</span>${u.holz?` <span class="tag">${esc(u.holz)}</span>`:""}</span><a class="btn s" href="api.php?a=unterlage&id=${u.id}" target="_blank" rel="noopener" onclick="event.stopPropagation()">⬇</a></label>`;
+ openDlg(`<h2>${nurArt?"🔧 Montagehinweise senden":"📎 Unterlagen senden"}</h2><p class="note" style="margin-top:-8px">${esc(kn(kid))}${pid&&projekt(pid)?" · 🏠 "+esc(projekt(pid).name):""}${holz?" · 🪵 "+esc(holz):""}</p>
+ <div class="note" style="margin:4px 0 4px;font-weight:600;color:var(--ink)">📚 Aus der Unterlagen-Bibliothek${holz?" – passend zu "+esc(holz):""}</div>
+ ${passend.length?passend.map(u=>zeile(u,!!nurArt||u.art=="Montagehinweise"&&false)).join(""):`<p class="note">${lib.length?"Nichts passend zu dieser Holzart.":"Noch keine Unterlagen hinterlegt – unter 🪵 Produkte → Unterlagen hochladen."}</p>`}
+ ${andere.length?`<details style="margin-top:6px"><summary class="note" style="cursor:pointer">Weitere Unterlagen (${andere.length})</summary>${andere.map(u=>zeile(u,false)).join("")}</details>`:""}
+ ${passend.length||andere.length?'<div class="tools" style="margin:8px 0 0"><button type="button" class="btn s p" data-uldl>⬇ Angehakte herunterladen</button></div>':""}
+ ${id?`<div class="note" style="margin:14px 0 4px;font-weight:600;color:var(--ink)">📁 Dateien ${pid?"des Bauvorhabens":"des Kontakts"}</div><div id="files"></div>`:""}
+ <p class="note">Herunterladen und dann über dein Mailprogramm an den Kunden senden. Danach „✓ Gesendet“ – das steht dann im Verlauf.</p>
+ <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">✓ Gesendet</button></div>`,f=>{
+  const sel=[...f.querySelectorAll("[data-ul]:checked")].map(x=>(D.unterlagen||[]).find(u=>u.id==+x.dataset.ul)).filter(Boolean);
+  setTimeout(()=>aufgabeFertig(a,nurArt?"montage":"unterlagen",{erg:(nurArt?"Montagehinweise gesendet":"Unterlagen gesendet")+(sel.length?": "+sel.map(u=>u.titel).join(", "):"")}),0)});
+ const f=dlg.querySelector("form");const dl=f.querySelector("[data-uldl]");if(dl)dl.onclick=e=>{e.preventDefault();const xs=[...f.querySelectorAll("[data-ul]:checked")];if(!xs.length){toast("⚠ Bitte zuerst Unterlagen anhaken");return}
+  xs.forEach((x,i)=>setTimeout(()=>{const l=document.createElement("a");l.href="api.php?a=unterlage&id="+x.dataset.ul;l.download="";document.body.appendChild(l);l.click();l.remove()},i*400))};
+ if(id)filesBlock(ent,id)}
 /** AB aus dem Angebot (PDF über die Kundenansicht) + Anzahlung → Phase „Teilrechnung erstellen“ */
 function abAusAngebot(a,d){const os=V.auftraege.filter(o=>o.kunde==d.kunde&&(!d.projekt||!o.projekt||o.projekt==d.projekt)).sort((x,y)=>(OSTAT.indexOf(y.status)==2)-(OSTAT.indexOf(x.status)==2)||y.id-x.id);
  if(!os.length){toast("⚠ Zu dieser Anfrage gibt es noch kein Angebot – zuerst „Angebot erstellen“");return}
@@ -3479,7 +3525,7 @@ function aufgabeFertig(a,art,o,box){o=o||{};const d=dealById(a.deal);const offen
  const [na,tage]=NACH[art]||["Nachfassen",7];const pl=d?.betreuer||"";const zur=muss&&pl&&pl!=meName();const call=art=="rueckruf";
  const label=(AKTIONEN.find(x=>x[0]==art)||[])[2];
  const html=`${box?"":`<h2>✓ Aufgabe erledigt?</h2><p class="note" style="margin-top:-8px">${esc(a.t)}${d?" · "+esc(d.titel):""}</p>`}<div class="f">
- ${call?`<div class="w"><div class="note" style="margin-bottom:6px">Ergebnis des Anrufs</div><input type="hidden" name="callerg"><div class="tools" style="margin:0" data-cerg>${["Erreicht","Nicht erreicht","Termin vereinbart","Muster gewünscht","Angebot gewünscht","Kein Interesse"].map(x=>`<button type="button" class="btn s" data-ce="${x}">${x}</button>`).join("")}</div></div>`:""}
+ ${call?`<div class="w"><div class="note" style="margin-bottom:6px">Ergebnis des Anrufs</div><input type="hidden" name="callerg"><div class="tools" style="margin:0" data-cerg>${["Erreicht","Nicht erreicht","Termin vereinbart","Muster gewünscht","Unterlagen gewünscht","Angebot gewünscht","Kein Interesse"].map(x=>`<button type="button" class="btn s" data-ce="${x}">${x}</button>`).join("")}</div><div data-cejbox style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;border:2px solid var(--sea)"><b data-cejtxt></b> <span class="note">– jetzt gleich erledigen oder unten als nächsten Schritt vergeben</span><div style="margin-top:6px"><button type="button" class="btn p" data-cejetzt>▶ Jetzt gleich</button></div></div></div>`:""}
  <label class="w">${art=="info"?"Information / Gesprächsnotiz":call?"Gesprächsnotiz":"Ergebnis"} <span class="note">${art=="info"?"":"(optional)"}</span><textarea name="erg" rows="2" ${art=="info"?"required":""} placeholder="${art=="info"?"Was wurde besprochen, was ist neu?":"z. B. Kunde meldet sich nächste Woche"}">${esc(o.erg||"")}</textarea></label>
  ${art=="info"&&(a.projekt||d?.projekt)?`<div class="w"><button type="button" class="btn s" data-pinfo2="${a.projekt||d.projekt}">📋 Projekt-Info: soll anfragen / Zuschlag …</button></div>`:""}</div>
  ${kann?`<div class="note" style="margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--line)"><b style="color:var(--ink)">Nächster Schritt</b> ${muss?'<span class="note">– Pflicht: das war der letzte offene Schritt</span>':`<span class="note">– optional${rest.length?", offen sind noch "+rest.length:""}</span>`}</div>
@@ -3489,17 +3535,24 @@ function aufgabeFertig(a,art,o,box){o=o||{};const d=dealById(a.deal);const offen
  <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button>${zur?`<button class="btn" value="zurueck" formnovalidate>↩ An ${esc(vn(pl))} zurückgeben</button>`:""}<button class="btn p" value="ok">✓ Erledigt</button></div>`;
  const fertigOk=async f=>{
   const erg=val(f,"erg"),ce=f.elements.callerg?.value||"";const neu=kann&&(muss||f.elements.neu?.checked);
-  try{if(neu){const nt=val(f,"nt"),nb=f.elements.nbis.value;if(!nt||!nb){toast("⚠ Bitte Aktion und Datum für den nächsten Schritt");return}
-    await saveRec("aufgaben",{firma:d.firma||FIRMA,t:nt,wer:f.elements.nwer.value,bis:nb,deal:d.id,kunde:d.kunde,projekt:d.projekt||0,schritt:true,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:""})}
+  try{let nid=0;if(neu){const nt=val(f,"nt"),nb=f.elements.nbis.value;if(!nt||!nb){toast("⚠ Bitte Aktion und Datum für den nächsten Schritt");return}
+    nid=await saveRec("aufgaben",{firma:d.firma||FIRMA,t:nt,wer:f.elements.nwer.value,bis:nb,deal:d.id,kunde:d.kunde,projekt:d.projekt||0,schritt:true,kat:"job",von:meName(),done:false,typ:"",ergebnis:"",notiz:""})}
    if((erg||ce||art)&&a.deal)await saveRec("verlauf",{firma:a.firma||FIRMA,deal:a.deal||0,kunde:a.kunde||d?.kunde||0,art:call?"Anruf":"Notiz",ergebnis:ce||label||"Erledigt",notiz:[a.t+" – erledigt",erg].filter(Boolean).join("\n"),wer:meName(),datum:today()});
    if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;
-   await store("aufgaben",{...a,done:true,ergebnis:[ce,erg].filter(Boolean).join(" – ").slice(0,1900)},"Erledigt ✓"+(neu?" – nächster Schritt: "+val(f,"nt"):""));if(box)aufZurueck()}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}};
+   await store("aufgaben",{...a,done:true,ergebnis:[ce,erg].filter(Boolean).join(" – ").slice(0,1900)},"Erledigt ✓"+(neu?" – nächster Schritt: "+val(f,"nt"):""));if(box)aufZurueck();
+   if(f._jetzt){const n=nid&&D.aufgaben.find(x=>x.id==nid);if(n)setTimeout(()=>aktionStart(n,f._jetzt),300);else setTimeout(()=>aktionJetzt({deal:a.deal||0,kunde:a.kunde||d?.kunde||0,projekt:a.projekt||d?.projekt||0,firma:a.firma,kname:a.kname,ktel:a.ktel},f._jetzt),300)}}catch(e){if(e.message!="login")toast("⚠ "+e.message);await reload();render()}};
  let f;if(box){box.innerHTML=`<form>${html}</form>`;f=box.querySelector("form");f.onsubmit=e=>{e.preventDefault();const b=e.submitter?.value;if(b=="x"){aufPanel("");return}if(b=="ok"){if(!f.checkValidity()){f.reportValidity();return}fertigOk(f)}}}
  else{openDlg(html,fertigOk);f=dlg.querySelector("form")}
  const ns=()=>{const on=muss||f.elements.neu?.checked;f.querySelectorAll("[data-ns]").forEach(x=>x.style.display=on?"":"none");f.querySelectorAll("[data-ns] input,[data-ns] select").forEach(x=>{if(x.name=="nt"||x.name=="nbis")x.required=!!on&&x.type!="hidden"})};if(f.elements.neu)f.elements.neu.onchange=ns;if(kann)ns();
  const cb=f.querySelector("[data-cerg]");if(cb)cb.onclick=e=>{const b=e.target.closest("[data-ce]");if(!b)return;cb.querySelectorAll("[data-ce]").forEach(x=>x.classList.toggle("p",x==b));f.elements.callerg.value=b.dataset.ce;
-  const v={"Nicht erreicht":["Rückruf",1],"Termin vereinbart":["Beratungstermin",3],"Muster gewünscht":["Muster senden",1],"Angebot gewünscht":["Angebot erstellen",2]}[b.dataset.ce];
+  const v={"Nicht erreicht":["Rückruf",1],"Termin vereinbart":["Beratungstermin",3],"Muster gewünscht":["Muster senden",1],"Unterlagen gewünscht":["Unterlagen senden",1],"Angebot gewünscht":["Angebot erstellen",2]}[b.dataset.ce];
+  const jx={"Muster gewünscht":["muster","📦 Muster versenden"],"Unterlagen gewünscht":["unterlagen","📎 Unterlagen senden"],"Angebot gewünscht":["angebot","📄 Angebot erstellen"]}[b.dataset.ce];
+  const jb=f.querySelector("[data-cejbox]");if(jb){jb.style.display=jx&&(jx[0]!="angebot"||d)?"":"none";if(jx){f.querySelector("[data-cejtxt]").textContent=jx[1];jb.dataset.art=jx[0];jb.dataset.lab=v?v[0]:jx[1]}}
   if(v&&f.elements.nt){const sel=f.querySelector("select[data-akt]");const inp=f.elements.nt;if(NEXT_AKT.includes(v[0])){sel.value=v[0];inp.type="hidden";inp.value=v[0]}else{sel.value="_frei";inp.type="text";inp.value=v[0]}f.elements.nbis.value=addDays(today(),v[1]);if(f.elements.neu){f.elements.neu.checked=true;ns()}}};
+ const cj=f.querySelector("[data-cejetzt]");if(cj)cj.onclick=e=>{e.preventDefault();const jb=f.querySelector("[data-cejbox]"),art=jb.dataset.art;f._jetzt=art;
+  if(f.elements.nt){if(f.elements.neu){f.elements.neu.checked=true;ns()}const sel=f.querySelector("select[data-akt]"),inp=f.elements.nt,l=jb.dataset.lab;if(NEXT_AKT.includes(l)){sel.value=l;inp.type="hidden";inp.value=l}else{sel.value="_frei";inp.type="text";inp.value=l}
+   f.elements.nwer.value=meName();f.elements.nbis.value=today()}
+  f.requestSubmit(f.querySelector('button[value="ok"]'))};
  const pi=f.querySelector("[data-pinfo2]");if(pi)pi.onclick=()=>{if(!box)dlg.close();setTimeout(()=>pinfoDlg(+pi.dataset.pinfo2),0)};
  f.addEventListener("submit",async e=>{if(e.submitter?.value!="zurueck")return;e.preventDefault();e.stopImmediatePropagation();if(!box)dlg.close();
   if(AKT_CTX&&AKT_CTX.aid==a.id)AKT_CTX=null;await store("aufgaben",{...a,done:true,ergebnis:val(f,"erg"),_zurueck:true},"Erledigt ✓ – "+vn(pl)+" legt den nächsten Schritt fest");if(box)aufZurueck()},true)}

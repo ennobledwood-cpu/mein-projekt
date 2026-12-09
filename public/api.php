@@ -9,6 +9,7 @@ require __DIR__ . '/lib/shop.php';
 require __DIR__ . '/lib/projektkalkulation.php';
 require __DIR__ . '/lib/kundenlink.php';
 require __DIR__ . '/lib/zubehoer.php';
+require __DIR__ . '/lib/unterlagen.php';
 
 boot();
 
@@ -33,6 +34,7 @@ ensure_schema();
 ensure_pk_schema();
 ensure_klink_schema();
 ensure_zubehoer_schema();
+ensure_unterlagen_schema();
 daily_backup();
 
 $a = (string)($_GET['a'] ?? '');
@@ -43,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         eingang_pruefen();
         klink_erinnerungen();
-        out(load_all($gf, $uid) + ['kalks' => pk_liste(), 'klinks' => klink_liste(), 'zubehoer' => zubehoer_liste($gf), 'texte' => texte_liste()]);
+        out(load_all($gf, $uid) + ['kalks' => pk_liste(), 'klinks' => klink_liste(), 'zubehoer' => zubehoer_liste($gf), 'texte' => texte_liste(), 'unterlagen' => unterlagen_liste()]);
     }
     if ($a === 'katalog') {
         out(katalog($gf));
@@ -68,6 +70,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     if ($a === 'plz_stand') {
         out(plz_stand());
+    }
+    if ($a === 'unterlage') {
+        unterlage_senden((int)($_GET['id'] ?? 0));
     }
     if ($a === 'zb_bild') {
         zubehoer_bild_senden((int)($_GET['id'] ?? 0));
@@ -234,6 +239,16 @@ try {
             }
             $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
             out($a === 'zubehoer_save' ? zubehoer_speichern($in, $uid) : texte_speichern($in, $uid));
+        case 'unterlage_upload':
+        case 'unterlage_entfernen':
+            if (!$gf) {
+                out(['error' => 'Unterlagen hochladen und entfernen darf nur die Geschäftsführung.'], 403);
+            }
+            if ($a === 'unterlage_upload') {
+                out(unterlage_upload($_POST, $_FILES['file'] ?? [], $uid));
+            }
+            $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+            out(unterlage_entfernen((int)($in['id'] ?? 0), $uid));
         case 'zubehoer_bild':
             if (!$gf) {
                 out(['error' => 'Nur für die Geschäftsführung.'], 403);
