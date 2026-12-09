@@ -21,7 +21,10 @@ nav{background:var(--sea);color:#fff;padding:22px 14px;position:sticky;top:0;hei
 .brand{font-weight:300;font-size:26px;padding:0 10px 18px;letter-spacing:.5px}.brand b{font-weight:700;color:var(--sky)}
 nav a{color:#cfe3f3;text-decoration:none;padding:11px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
 nav a:hover{background:#ffffff14}nav a.nend{margin-top:auto}
-.aktsel{display:grid;gap:6px}.aktgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.aktgrid .btn{justify-content:flex-start;min-height:54px;text-align:left;gap:8px}.srow{display:grid;grid-template-columns:1.4fr 1fr 150px auto;gap:6px;margin-bottom:6px;align-items:center}.srow .btn{min-height:40px}
+.aktsel{display:grid;gap:6px}.aktgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.aktgrid .btn{justify-content:flex-start;min-height:54px;text-align:left;gap:8px}.kaltab td{vertical-align:middle}.kaltab tr.c:hover{background:var(--bg)}.btn.p .tag{background:#fff;color:var(--pink)}
+@media(max-width:700px){.kaltab thead{display:none}.kaltab tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.kaltab td{padding:0!important;border:0!important;text-align:left!important}.kaltab td:nth-child(2){grid-column:1/-1;order:1}.kaltab td:nth-child(3){order:2}.kaltab td:nth-child(1){order:3;text-align:right!important}
+.kaltab td:nth-child(4){order:4}.kaltab td:nth-child(5){order:5;text-align:right!important}}.srow{display:grid;grid-template-columns:1.4fr 1fr 150px auto;gap:6px;margin-bottom:6px;align-items:center}.srow .btn{min-height:40px}
 @media (max-width:700px){.srow{grid-template-columns:1fr 1fr auto}.srow input[name=s_t]{grid-column:1/-1}}
 .schritt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:6px}
 .kwb{width:100%;justify-content:flex-start;font-weight:400;text-align:left}.kwpop{position:fixed;z-index:99;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0003;padding:10px;width:318px;max-width:calc(100vw - 16px)}
@@ -1401,28 +1404,39 @@ function pkStartMenge(){const k=pkFind(PK),d=pkDeal(k),p=k&&k.projekt&&projekt(k
 /* ---------- Liste ---------- */
 R.kalkulation=function(){
  if(!SERVER)return head("Projektkalkulation","Nur in der Online-Version mit Anmeldung – die Preise rechnet der Server.");
- const q=PKQ.trim().toLowerCase();const ks=(V.kalks||[]).filter(k=>!q||[k.nr,kn(k.kunde),(pkDeal(k)||{}).titel,(projekt(k.projekt)||{}).name].join(" ").toLowerCase().includes(q));
- // je Anfrage (sonst Kunde + Bauvorhaben) nur die neueste Kalkulation – die anderen per Klick
+ const q=PKQ.trim().toLowerCase();const alle=(V.kalks||[]);
+ const ks=alle.filter(k=>!q||[k.nr,kn(k.kunde),(pkDeal(k)||{}).titel,(projekt(k.projekt)||{}).name].join(" ").toLowerCase().includes(q));
+ // je Anfrage (sonst Kunde + Bauvorhaben) nur die neueste Kalkulation – die anderen aufklappbar
  const grp=new Map();ks.forEach(k=>{const g=k.deal?"d"+k.deal:"k"+k.kunde+"-"+(k.projekt||0);if(!grp.has(g))grp.set(g,[]);grp.get(g).push(k)});
- const zeile=(k,mehr,g)=>{const v=pkLast(k),d=pkDeal(k),ks2=kStatus2(k);return `<li data-pkopen="${k.id}" tabindex="0" style="align-items:center"><span style="flex:1"><b>${esc(k.nr)}</b> <span class="note">V${v.nr}</span><br>${esc(kn(k.kunde))}${d?` <span class="note">· ${esc(d.titel)}</span>`:""}
-  ${mehr?`<div><button type="button" class="btn s" data-pkmehr="${g}" style="margin-top:4px">${KALK_AUF.has(g)?"▲ weniger":"▼ "+mehr+" weitere Kalkulation"+(mehr>1?"en":"")}</button></div>`:""}</span>
-  <span class="who" style="text-align:right">${ks2.html}<br><span class="note">${fdate(v.datum)}</span>${ks2.weiter?`<br>${ks2.weiter}`:""}</span>
-  <button type="button" class="btn s" data-pkdel="${k.id}" title="Kalkulation löschen" aria-label="Kalkulation löschen" style="margin-left:6px">🗑</button></li>`};
- const offen=[...grp.values()].filter(a=>{const s2=kStatus2(a[0]);return s2.key=="gewaehlt"}).length;
+ const gesendet=k=>{const v=[...k.versionen].reverse().find(x=>x.versendet);return v?v.versendet.am:""};
+ const FIL=[["alle","Alle"],["gewaehlt","🟢 Kunde hat gewählt"],["aus","⏳ Ausstehend"],["entwurf","Entwurf"],["angebot","📄 Angebot erstellt"]];
+ const rows=[...grp.entries()].map(([g,arr])=>({g,arr,k:arr[0],st:kStatus2(arr[0]),am:gesendet(arr[0])}));
+ const zahl=key=>rows.filter(r=>key=="alle"||r.st.key==key||(key=="entwurf"&&r.st.key=="freigabe")).length;
+ const sicht=rows.filter(r=>KFIL=="alle"||r.st.key==KFIL||(KFIL=="entwurf"&&r.st.key=="freigabe"))
+  .sort((a,b)=>(b.st.key=="gewaehlt")-(a.st.key=="gewaehlt")||(b.am||b.k.created||"").localeCompare(a.am||a.k.created||""));
+ const zeile=(r,sub)=>{const k=r.k,d=pkDeal(k),pj=projekt(k.projekt),l=(D.klinks||[]).find(x=>x.kalk==k.id),c=l&&l.konfig;const am=sub?gesendet(k):r.am;
+  return `<tr class="c" data-pkopen="${k.id}" ${r.st.key=="gewaehlt"?'style="background:light-dark(#eefaf2,#10261a)"':""}>
+   <td style="white-space:nowrap">${am?`<b>${fdate(am)}</b>`:'<span class="note">nicht versendet</span>'}</td>
+   <td><b>${esc(kn(k.kunde))}</b>${pj?`<div class="note">🏠 ${esc(pj.name)}</div>`:d?`<div class="note">${esc(d.titel)}</div>`:""}</td>
+   <td>${r.st.html}${c&&c.summe!=null?`<div class="note">${esc(c.name||"")} · <b>${e2c(c.summe)}</b></div>`:""}</td>
+   <td class="note" style="white-space:nowrap">${esc(k.nr)} · V${pkLast(k).nr}${!sub&&r.arr.length>1?`<br><button type="button" class="btn s" data-pkmehr="${r.g}" style="margin-top:4px;min-height:0;padding:2px 8px">${KALK_AUF.has(r.g)?"▲":"▼"} +${r.arr.length-1}</button>`:""}</td>
+   <td style="white-space:nowrap;text-align:right">${r.st.weiter||""}<button type="button" class="btn s" data-pkdel="${k.id}" title="Kalkulation löschen" aria-label="Kalkulation löschen" style="margin-left:6px">🗑</button></td></tr>`};
  return head("Projektkalkulation","Preisindikation mit Varianten an einer Anfrage. Hat der Kunde gewählt, wird daraus mit einem Klick das Angebot.",'<button class="btn p" data-pknew>+ Neue Kalkulation</button>')+
- `<div class="tools"><input id="pkq" type="search" placeholder="Suchen: KA-Nummer, Kunde, Anfrage, Bauvorhaben …" value="${esc(PKQ)}"></div>
- ${offen?`<div class="card" style="border-left:6px solid var(--ok)"><b>🟢 ${offen} Kunde${offen>1?"n haben":" hat"} gewählt</b> – jetzt das verbindliche Angebot erstellen (Knopf „→ Angebot erstellen“ in der Liste).</div>`:""}
- <div class="card">${grp.size?`<ul class="list pkl">${[...grp.entries()].map(([g,arr])=>zeile(arr[0],arr.length-1,g)+(KALK_AUF.has(g)?arr.slice(1).map(k=>`<div style="margin-left:24px;border-left:3px solid var(--line)">${zeile(k,0,g)}</div>`).join(""):"")).join("")}</ul>`
-  :`<p class="empty">${q?"Nichts gefunden.":"Noch keine Kalkulation. Tipp: in der Anfrage oder hier oben „+ Neue Kalkulation“."}</p>`}</div>
- <p class="note">Status: <b>Entwurf</b> – noch nicht beim Kunden · <b>⏳ Versendet – Antwort ausstehend</b> · <b>👀 Link geöffnet</b> · <b>🟢 Kunde hat gewählt</b> – jetzt Angebot erstellen · <b>📄 Angebot erstellt</b>.</p>`};
+ `<div class="tools"><input id="pkq" type="search" placeholder="Suchen: Kunde, Bauvorhaben, KA-Nummer …" value="${esc(PKQ)}" style="flex:1;min-width:220px"></div>
+ <div class="tools" style="margin-top:-4px">${FIL.map(([key,l])=>`<button type="button" class="btn s ${KFIL==key?"p":""}" data-kfil="${key}">${l} <span class="tag" style="margin-left:4px">${zahl(key)}</span></button>`).join("")}</div>
+ <div class="card" style="padding:0;overflow:hidden">${sicht.length?`<table class="kaltab" style="width:100%"><thead><tr><th>Versendet</th><th>Kunde · Bauvorhaben</th><th>Status</th><th>Kalkulation</th><th></th></tr></thead><tbody>
+  ${sicht.map(r=>zeile(r,false)+(KALK_AUF.has(r.g)?r.arr.slice(1).map(k=>zeile({g:r.g,arr:[k],k,st:kStatus2(k)},true).replace('<tr class="c"','<tr class="c" style="opacity:.75"')).join(""):"")).join("")}</tbody></table>`
+  :`<p class="empty" style="padding:16px">${q||KFIL!="alle"?"Nichts gefunden.":"Noch keine Kalkulation. Tipp: in der Anfrage oder hier oben „+ Neue Kalkulation“."}</p>`}</div>`};
+let KFIL="alle";
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-kfil]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();KFIL=t.dataset.kfil;render()},true);
 const KALK_AUF=new Set();
 /** Status aus Kundensicht: Entwurf · versendet/ausstehend · Link geöffnet · Kunde hat gewählt · Angebot erstellt */
 function kStatus2(k){const v=pkLast(k),l=(D.klinks||[]).filter(x=>x.kalk==k.id)[0];
  if(v.status=="angebot")return {key:"angebot",html:'<span class="tag ok">📄 Angebot erstellt</span>'};
- if(l&&l.gewaehlt)return {key:"gewaehlt",html:`<span class="tag ok">🟢 Kunde hat gewählt: Variante ${esc(l.gewaehlt)}</span>${l.konfig&&l.konfig.summe!=null?`<br><span class="note">${esc(l.konfig.name||"")} · <b>${e2c(l.konfig.summe)}</b></span>`:""}`,weiter:`<button type="button" class="btn s p" data-pkangk="${k.id}">→ Angebot erstellen</button>`};
+ if(l&&l.gewaehlt)return {key:"gewaehlt",html:`<span class="tag ok">🟢 Kunde hat gewählt (Var. ${esc(l.gewaehlt)})</span>`,weiter:`<button type="button" class="btn s p" data-pkangk="${k.id}">→ Angebot erstellen</button>`};
  if(v.status=="freigabe")return {key:"freigabe",html:'<span class="tag warn">Freigabe angefragt</span>'};
  if(v.versendet||l){const a=l&&l.log.length?l.log[l.log.length-1]:null;
-  return {key:"aus",html:`<span class="tag">⏳ Versendet – Antwort ausstehend</span>${l&&l.oeffnungen?`<br><span class="note">👀 Link ${l.oeffnungen}× geöffnet</span>`:""}${a&&a.art!="wahl"?`<br><span class="note">${{frage:"❓ Frage",rueckruf:"📞 Rückruf gewünscht",muster:"📦 Muster angefordert",zurueck:"↩ Auswahl zurückgenommen – wählt neu",passt_nicht:"🤔 Passt noch nicht: "+(a.text||"").split(" – ")[0],version:"🔄 "+(a.text||"")}[a.art]||""}</span>`:""}`}}
+  return {key:"aus",html:`<span class="tag">⏳ Ausstehend</span>${l&&l.oeffnungen?`<br><span class="note">👀 Link ${l.oeffnungen}× geöffnet</span>`:""}${a&&a.art!="wahl"?`<br><span class="note">${{frage:"❓ Frage",rueckruf:"📞 Rückruf gewünscht",muster:"📦 Muster angefordert",zurueck:"↩ Auswahl zurückgenommen – wählt neu",passt_nicht:"🤔 Passt noch nicht: "+(a.text||"").split(" – ")[0],version:"🔄 "+(a.text||"")}[a.art]||""}</span>`:""}`}}
  return {key:"entwurf",html:pkTag(v)}}
 document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-pkdel],[data-pkmehr],[data-pkangk],[data-pkdel2]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
  if(t.dataset.pkmehr){const g=t.dataset.pkmehr;KALK_AUF.has(g)?KALK_AUF.delete(g):KALK_AUF.add(g);render();return}
