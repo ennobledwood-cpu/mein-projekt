@@ -166,7 +166,9 @@ function pk_rechnen(array $d, bool $gf): array
             $holz[] = $z + ['produkt' => $r['produkt'], 'sku' => $r['sku'], 'familie' => $h['familie'], 'seite' => $r['seite'], 'profil' => $r['profil'],
                 'profil_de' => $r['profil_de'], 'breite' => $r['breite'], 'staerke' => $r['staerke'], 'laenge' => $r['laenge'],
                 'bretter' => $r['bretter'], 'lfm' => $r['lfm'], 'brett_m2' => $r['brett_m2'], 'sicht_m2' => $r['sicht_m2'],
-                'listenpreis' => round($sb * PK_LISTE_FAKTOR + $auf, 2), 'zuschlag' => $fZeile > PK_LISTE_FAKTOR, 'preis_m2' => $preis, 'summe' => $summe];
+                'listenpreis' => round($sb * PK_LISTE_FAKTOR + $auf, 2), 'zuschlag' => $fZeile > PK_LISTE_FAKTOR, 'preis_m2' => $preis, 'summe' => $summe,
+                // für den Kunden: Preis vor seinem Rabatt – der Rabatt steht als eigene Zeile „Ihr Rabatt“
+                'preis_vor' => round($sb * $fZeile + $auf, 2), 'summe_vor' => round(round($sb * $fZeile + $auf, 2) * $bm, 2)];
         }
         $ex = array_map(fn($e) => $e + ['modus' => ((array)$e['var'])[$va['key']] ?? null, 'summe' => round($e['menge'] * $e['preis'], 2)], $d['extras']);
         $inkl = array_values(array_filter($ex, fn($e) => $e['modus'] === 'inkl'));
@@ -180,7 +182,8 @@ function pk_rechnen(array $d, bool $gf): array
         $leer = !$rows;
         $x = ['key' => $va['key'], 'name' => $va['name'] ?: (implode(' + ', array_unique(array_column($holz, 'produkt'))) ?: 'Variante ' . $va['key']),
             'name_auto' => $va['name'] === '', 'holz' => $holz, 'inkl' => $inkl, 'opt' => $opt, 'm2' => round($m2, 2),
-            'holz_summe' => $holzSumme, 'mengenrabatt' => round($mr, 2), 'mr_moeglich' => round($mrMoeglich, 2), 'zuschlag_erlassen' => round($zuErlassen, 2),
+            'holz_summe' => $holzSumme, 'rabatt_pct' => $d['rabatt'], 'rabatt_summe' => round(array_sum(array_map(fn($z) => (float)($z['summe_vor'] ?? 0), $holz)) - $holzSumme, 2),
+            'mengenrabatt' => round($mr, 2), 'mr_moeglich' => round($mrMoeglich, 2), 'zuschlag_erlassen' => round($zuErlassen, 2),
             'hat_zuschlag' => $f > PK_LISTE_FAKTOR && $rows && !$fehler, 'extras_summe' => round(array_sum(array_column($inkl, 'summe')), 2), 'sonderrabatt' => $sonder,
             'lieferung' => $lief, 'liefer_art' => $d['lieferung']['art'], 'summe' => round($holzNetto + array_sum(array_column($inkl, 'summe')) - $sonder + $lief, 2),
             'fehler' => $fehler, 'hinweise' => $hinweise, 'leer' => $leer,
@@ -396,12 +399,14 @@ function pk_versendet(array $in, int $uid): array
         if ($deal && in_array($deal['stage'], PHASEN_OFFEN, true)) {
             $g = array_values(array_filter($r['varianten'], fn($x) => in_array($x['key'], $keys, true)))[0];
             $bis = date('Y-m-d', strtotime('+7 days'));
-            $pdo->prepare('UPDATE deals SET wert = ?, m2 = ?, next_action = ?, next_date = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')
-                ->execute([$g['summe'], round($g['m2']), "Kalkulation {$k['nr']} nachfassen", $bis, $uid, (int)$deal['id']]);
-            $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, prio, thema, notiz, created_by)
-                VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, 'job', '2', 'Rückruf', ?, ?)")
+            $pdo->prepare('UPDATE deals SET wert = ?, m2 = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ? WHERE id = ?')
+                ->execute([$g['summe'], round($g['m2']), $uid, (int)$deal['id']]);
+            // Nachfassen ist ein „nächster Schritt“ der Anfrage (zählt für die Regel „immer ein offener Schritt“)
+            $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, kat, prio, thema, notiz, schritt, created_by)
+                VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, 'job', '2', 'Rückruf', ?, 1, ?)")
                 ->execute(["Kalkulation {$k['nr']} nachfassen – welche Variante passt?", $deal['betreuer'] ?: $wer, $bis, (int)$k['firma_id'], (int)$deal['id'],
                     (int)$deal['kunde_id'], $deal['projekt_id'] ?: null, $wer, 'Versendet: Variante ' . implode(', ', $keys), $uid]);
+            schritte_sync($pdo, (int)$deal['id']);
             $pdo->prepare("INSERT INTO verlauf (firma_id, deal_id, kunde_id, art, ergebnis, notiz, wer, datum, created_by) VALUES (?, ?, ?, 'Notiz', ?, ?, ?, date('now','localtime'), ?)")
                 ->execute([(int)$k['firma_id'], (int)$deal['id'], (int)$deal['kunde_id'], 'Kalkulation versendet',
                     "{$k['nr']}/V{$v['nr']} · " . count($keys) . ' Variante(n) · ab ' . number_format($g['summe'], 2, ',', '.') . ' € netto', $wer, $uid]);

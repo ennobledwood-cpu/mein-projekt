@@ -7,6 +7,7 @@ require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/kalkulation.php';
 require __DIR__ . '/lib/shop.php';
 require __DIR__ . '/lib/projektkalkulation.php';
+require __DIR__ . '/lib/kundenlink.php';
 
 boot();
 
@@ -29,6 +30,7 @@ if ((int)$user['must_change'] === 1) {
 ensure_kalk_schema();
 ensure_schema();
 ensure_pk_schema();
+ensure_klink_schema();
 daily_backup();
 
 $a = (string)($_GET['a'] ?? '');
@@ -38,7 +40,7 @@ $gf = $user['role'] === 'admin'; // Geschaeftsfuehrung: sieht EK, Faktoren, DB (
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if ($a === 'all') {
         eingang_pruefen();
-        out(load_all($gf, $uid) + ['kalks' => pk_liste()]);
+        out(load_all($gf, $uid) + ['kalks' => pk_liste(), 'klinks' => klink_liste()]);
     }
     if ($a === 'katalog') {
         out(katalog($gf));
@@ -133,6 +135,8 @@ try {
         case 'pk_entscheid':
         case 'pk_versendet':
         case 'pk_angebot':
+        case 'klink_neu':
+        case 'klink_sperren':
             $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
             out(match ($a) {
                 'pk_neu' => pk_neu($in, $uid),
@@ -142,6 +146,8 @@ try {
                 'pk_entscheid' => pk_entscheiden($in, $uid),
                 'pk_versendet' => pk_versendet($in, $uid),
                 'pk_angebot' => pk_angebot($in, $uid),
+                'klink_neu' => klink_neu($in, $uid),
+                'klink_sperren' => klink_sperren((int)($in['id'] ?? 0), $uid),
             });
         case 'calc':
             $in = json_decode((string)file_get_contents('php://input'), true);

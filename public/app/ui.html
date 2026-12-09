@@ -1465,7 +1465,7 @@ R.kalk=function(){const k=pkFind(PK),v=pkVer();if(!k||!v||!PKS)return head("Kalk
    ${gf&&x.ek!=null?`<p class="note" style="margin:8px 0 0">Nur GF: Faktor ${num(x.faktor)} · EK ${e2c(x.ek)} · DB ${e2c(x.db_summe)} (${e2c(x.db_m2)}/m²)</p>`:""}</div>`}).join("");
  const acts=[];const sendOk=r&&r.sendbar&&!r.freigabe_noetig;
  if(v.status=="entwurf"){if(r&&r.freigabe_noetig&&!r.gesperrt)acts.push('<button class="btn p" data-pkfrei>Freigabe anfragen</button>');
-  acts.push(`<button class="btn ${sendOk?"p":""}" data-pkdoc="pdf" ${sendOk?"":"disabled"} title="${sendOk?"Speichert die Kalkulation und öffnet das PDF":"Erst nach Freigabe möglich"}">💾 Speichern &amp; PDF</button>`,`<button class="btn" data-pkdoc ${sendOk?"":"disabled"}>Kundenansicht &amp; senden</button>`,`<button class="btn" data-pkang ${sendOk?"":"disabled"}>Kunde hat gewählt → Angebot</button>`)}
+  acts.push(`<button class="btn ${sendOk?"p":""}" data-pkdoc="pdf" ${sendOk?"":"disabled"} title="${sendOk?"Speichert die Kalkulation und öffnet das PDF":"Erst nach Freigabe möglich"}">💾 Speichern &amp; PDF</button>`,`<button class="btn" data-pkdoc="link" ${sendOk?"":"disabled"}>🔗 Kundenlink</button>`,`<button class="btn" data-pkdoc ${sendOk?"":"disabled"}>Kundenansicht &amp; senden</button>`,`<button class="btn" data-pkang ${sendOk?"":"disabled"}>Kunde hat gewählt → Angebot</button>`)}
  if(v.status=="freigabe")acts.push(istGF()?'<button class="btn p" data-pkok="1">✓ Freigeben</button><button class="btn" data-pkok="0">Ablehnen</button>':'<span class="note">Die Geschäftsführung ist per Aufgabe informiert.</span>');
  if(["freigegeben","versendet","angebot"].includes(v.status)){acts.push(`<button class="btn ${v.status=="freigegeben"?"p":""}" data-pkdoc="pdf">📄 PDF</button>`,`<button class="btn" data-pkdoc>Kundenansicht &amp; senden</button>`);
   acts.push(v.angebot&&D.auftraege.some(o=>o.id==v.angebot)?`<button class="btn" data-pkoffer="${v.angebot}">Angebot öffnen</button>`:`<button class="btn ${v.status=="versendet"?"p":""}" data-pkang>Kunde hat gewählt → Angebot</button>`)}
@@ -1541,7 +1541,8 @@ document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.c
  if(ds.pkok!=null){const ok=ds.pkok=="1";openDlg(`<h2>${ok?"Freigeben":"Ablehnen"}</h2><div class="f"><label class="w">Kommentar (optional)<textarea name="k" rows="3"></textarea></label></div>
   <div class="act"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn p" value="ok">${ok?"Freigeben":"Ablehnen"}</button></div>`,async f=>{try{await api("pk_entscheid",{id:PK,v:PKV,ok,kommentar:val(f,"k")});await pkReload();render();toast(ok?"Freigegeben":"Abgelehnt – zurück an den Verkauf")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}});return}
  if(ds.pkdoc!=null){if(!(await pkSave()))return;const v=pkVer();PKDOC={wahl:v.versendet?v.versendet.varianten.slice():(PKR?PKR.varianten.filter(x=>!x.leer).map(x=>x.key):[])};location.hash="kdoc";render();
-  if(ds.pkdoc=="pdf"){toast("✓ Kalkulation gespeichert – im Druckfenster „Als PDF speichern“ wählen");setTimeout(()=>window.print(),700)}return}
+  if(ds.pkdoc=="pdf"){toast("✓ Kalkulation gespeichert – im Druckfenster „Als PDF speichern“ wählen");setTimeout(()=>window.print(),700)}
+  if(ds.pkdoc=="link")setTimeout(klinkErstellen,300);return}
  if(ds.pkang!=null){if(!(await pkSave()))return;if(!PKR){toast("Rechne noch …");return}const vs=PKR.varianten.filter(x=>!x.leer);
   openDlg(`<h2>Kunde hat gewählt → Angebot</h2><p class="note" style="margin-top:-8px">Welche Variante? Optionen, die der Kunde dazu möchte, anhaken.</p>${vs.map((x,i)=>`<div class="pkpos"><label class="pkradio"><input type="radio" name="va" value="${x.key}" ${i?"":"checked"}><b>${x.key} · ${esc(x.name)}</b><span class="num" style="margin-left:auto">${e2c(x.summe)}</span></label>
    ${x.opt.map(o=>`<label class="pkradio" style="margin-left:30px"><input type="checkbox" name="o_${x.key}" value="${esc(o.id)}">${esc(o.name)}<span class="num" style="margin-left:auto">+ ${e2c(o.summe)}</span></label>`).join("")}</div>`).join("")}
@@ -1557,13 +1558,13 @@ R.kdoc=function(){const k=pkFind(PK),v=pkVer(),r=PKR;if(!k||!v||!PKDOC)return he
  const darf=v.status!="freigabe"&&r.sendbar&&!(v.status=="entwurf"&&r.freigabe_noetig);
  const row=(t,m,p,s)=>`<tr><td>${t}</td><td class="r">${m}</td><td class="r">${p}</td><td class="r">${s}</td></tr>`;
  const block=(x,i)=>{const bild=(x.holz.find(h=>bildUrl(h.familie))||{}).familie;return `<div style="break-inside:avoid"><h3>${sel.length>1?`Variante ${i+1}: `:""}${esc(x.name)}</h3>${bild?`<img src="${bildUrl(bild)}" alt="" style="width:100%;height:170px;object-fit:cover;border-radius:6px;margin:2px 0 10px">`:""}<table class="pt"><thead><tr><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead><tbody>
-  ${x.holz.map(h=>row(`${bildUrl(h.familie)?`<img src="${bildUrl(h.familie)}" alt="" style="float:left;width:56px;height:56px;object-fit:cover;border-radius:4px;margin:2px 10px 4px 0">`:""}<b>${esc(h.produkt)}</b><div class="sm">${h.anwendung?esc(h.anwendung)+" · ":""}${esc(h.profil_de||h.profil)} · ca. ${h.staerke}×${h.breite} mm${h.laenge?" · Länge "+pkM(h.laenge):""}${h.sicht_m2?" · entspricht ca. "+num(h.sicht_m2)+" m² Sichtfläche":""}</div>`,num(h.brett_m2)+" m²",e2c(h.preis_m2),e2c(h.summe))).join("")}
+  ${(()=>{const mr=(x.rabatt_summe||0)>0.004;return x.holz.map(h=>row(`${bildUrl(h.familie)?`<img src="${bildUrl(h.familie)}" alt="" style="float:left;width:56px;height:56px;object-fit:cover;border-radius:4px;margin:2px 10px 4px 0">`:""}<b>${esc(h.produkt)}</b><div class="sm">${h.anwendung?esc(h.anwendung)+" · ":""}${esc(h.profil_de||h.profil)} · ca. ${h.staerke}×${h.breite} mm${h.laenge?" · Länge "+pkM(h.laenge):""}${h.sicht_m2?" · entspricht ca. "+num(h.sicht_m2)+" m² Sichtfläche":""}</div>`,num(h.brett_m2)+" m²",e2c(mr?h.preis_vor??h.preis_m2:h.preis_m2),e2c(mr?h.summe_vor??h.summe:h.summe))).join("")+(mr?row(`<b>Ihr Rabatt${x.rabatt_pct?" ("+num(x.rabatt_pct)+" %)":""}</b>`,"","",`<b>−${e2c(x.rabatt_summe)}</b>`):"")})()}
   ${x.mengenrabatt?row("Mengenrabatt","","","−"+e2c(x.mengenrabatt)):""}${x.zuschlag_erlassen?row(`Mindermengenzuschlag <s>${e2c(x.zuschlag_erlassen)}</s> – entfällt für Sie`,"","","–"):""}
   ${x.inkl.map(e=>row(esc(e.name),num(e.menge)+" "+esc(e.einheit),e2c(e.preis),e2c(e.summe))).join("")}
   ${x.sonderrabatt?row("Sonderrabatt","","","−"+e2c(x.sonderrabatt)):""}${row(x.liefer_art=="lieferung"?"Lieferung (Schätzwert)":"Abholung ab Lager","","",x.liefer_art=="lieferung"?e2c(x.lieferung):"–")}</tbody></table>
   <div class="tot">Summe netto <b>${e2c(x.summe)}</b><div class="sm">zuzüglich der gesetzlichen Mehrwertsteuer</div></div>
   ${x.opt.length?`<p class="sm"><b>Optional zuwählbar:</b> ${x.opt.map(e=>esc(e.name)+" ("+num(e.menge)+" "+esc(e.einheit)+") + "+e2c(e.summe)).join(" · ")}</p>`:""}</div>`};
- return `<div class="noprint"><div class="tools"><button class="btn" data-pkback>← Zurück zur Kalkulation</button><button class="btn" onclick="window.print()">Drucken / als PDF speichern</button>${darf?`<button class="btn p" data-pksent ${sel.length?"":"disabled"}>Als versendet markieren</button>`:""}</div>
+ return `<div class="noprint"><div class="tools"><button class="btn" data-pkback>← Zurück zur Kalkulation</button><button class="btn" onclick="window.print()">Drucken / als PDF speichern</button>${darf?`<button class="btn p" data-klink ${sel.length?"":"disabled"}>🔗 Kundenlink erstellen</button><button class="btn" data-pksent ${sel.length?"":"disabled"}>Als versendet markieren</button>`:""}</div>
   <div class="card"><b>Varianten im Dokument</b><div class="pkchips">${alle.map(x=>`<button type="button" class="chip ${PKDOC.wahl.includes(x.key)?"on":""}" data-pkw="${x.key}">${x.key} · ${esc(x.name)} · ${eur(x.summe)}</button>`).join("")}</div>
   <p class="note" style="margin:8px 0 0">Nur eine Variante wählen, wenn der Kunde nur diese sehen soll. PDF speichern und per E-Mail schicken – dann „Als versendet markieren“: das Nachfassen in 7 Tagen wird angelegt.</p></div></div>
  <div class="doc"><div class="dh"><div><div class="dlogo">${esc(g.name||"")}</div><div class="sm">${esc(g.adresse||"")}${g.uid?" · UID "+esc(g.uid):""}</div></div><div class="sm r">Preisindikation <b>${esc(k.nr)}/V${v.nr}</b><br>Datum ${fdate(v.datum)}<br>Ihr Ansprechpartner: ${esc(v.von||"")}</div></div>
@@ -2905,6 +2906,33 @@ async function angebotAusPitch(d){if(!(await loadKat())||!KAT){toast("⚠ Produk
  await saveOffer("Angebot angelegt: "+fam.name+" · "+o.pos.length+" Position"+(o.pos.length>1?"en (weitere Breiten als Alternative)":"")+(naeh.length?" · laut Preisliste: "+naeh.join(", "):"")+(fehlt.length?" – ohne Preis: "+fehlt.join(", "):""))}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-angpitch]");if(!b)return;e.preventDefault();e.stopImmediatePropagation();if(dlg.open)dlg.close();const d=dealById(+b.dataset.angpitch);if(d)angebotAusPitch(d)},true);
 
+
+
+/* ===================== Kundenlink zur Kalkulation ===================== */
+const klinkUrl=t=>location.origin+location.pathname.replace(/[^/]*$/,"")+"k.php?t="+encodeURIComponent(t);
+const klinksVon=kid=>(D.klinks||[]).filter(l=>l.kalk==kid);
+async function klinkErstellen(){const k=pkFind(PK);if(!k||!PKDOC)return;if(!PKDOC.wahl.length){toast("⚠ Mindestens eine Variante wählen");return}
+ try{await pkSave();const r=await api("klink_neu",{id:PK,v:PKV,varianten:PKDOC.wahl});await pkReload();render();klinkDlg(r.token,r.gueltig_bis,r.neu)}catch(e){if(e.message!="login")toast("⚠ "+e.message)}}
+function klinkDlg(token,bis,neu){const url=klinkUrl(token);
+ openDlg(`<h2>🔗 Kundenlink ${neu?"erstellt":"aktualisiert"}</h2><p class="note" style="margin-top:-6px">Gültig bis ${fdate(bis)} · zeigt nur diese Kalkulation, ohne Anmeldung. Der Kunde kann wählen und das Angebot anfordern, fragen, Rückruf und Muster anfordern.</p>
+ <input name="url" readonly value="${esc(url)}" style="font-size:13px">
+ <div class="tools" style="margin:8px 0 0"><button type="button" class="btn p" data-kcopy>📋 Link kopieren</button><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">↗ So sieht es der Kunde</a></div>
+ <p class="note">Link in deine Mail oder WhatsApp einfügen. Wählt der Kunde etwas, bekommt der Projektleiter sofort eine Aufgabe.</p>
+ <div class="act"><button class="btn" value="x">Schließen</button></div>`,()=>{});
+ const f=dlg.querySelector("form");f.querySelector("[data-kcopy]").onclick=async()=>{const i=f.elements.url;i.select();try{await navigator.clipboard.writeText(url);toast("✓ Link kopiert")}catch(e){try{document.execCommand("copy");toast("✓ Link kopiert")}catch(e2){toast("Link ist markiert – mit Strg+C kopieren")}}}}
+function klinkKarte(){if(!SERVER)return "";const k=pkFind(PK);if(!k)return "";const ls=klinksVon(k.id);if(!ls.length)return "";const l=ls[0];
+ const ab=l.gueltig_bis<today(),st=l.gesperrt?'<span class="tag">gesperrt</span>':ab?'<span class="tag">abgelaufen</span>':'<span class="tag ok">aktiv</span>';
+ const ART={wahl:"🟢 gewählt",frage:"❓ Frage",rueckruf:"📞 Rückruf",muster:"📦 Muster"};const dt=x=>x?fdate(x.slice(0,10))+" "+x.slice(11,16):"";
+ return `<div class="card noprint" style="border-left:6px solid var(--sea)"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:200px">🔗 Kundenlink ${st} <span class="note" style="font-weight:400">bis ${fdate(l.gueltig_bis)}</span></b>
+  ${!l.gesperrt&&!ab?`<button type="button" class="btn s p" data-kshow="${esc(l.token)}" data-kbis="${esc(l.gueltig_bis)}">📋 Link</button><button type="button" class="btn s" data-ksperr="${l.id}">⛔ Sperren</button>`:""}</div>
+  <div class="note" style="margin-top:4px">${l.oeffnungen?`👀 ${l.oeffnungen}× geöffnet · zuerst ${dt(l.erst)} · zuletzt ${dt(l.zuletzt)}`:"Noch nicht geöffnet"}${l.gewaehlt?` · <b style="color:var(--ok)">✓ Kunde hat Variante ${esc(l.gewaehlt)} gewählt (${dt(l.gewaehlt_am)})</b>`:""}</div>
+  ${l.log.length?`<ul class="list" style="margin-top:6px">${l.log.slice(-5).reverse().map(x=>`<li><span>${ART[x.art]||esc(x.art)} <span class="note">${dt(x.am)}</span>${x.text?`<div class="note">${esc(x.text)}</div>`:""}</span></li>`).join("")}</ul>`:""}</div>`}
+for(const kk of["kalk","kdoc"]){const alt=R[kk];R[kk]=function(){return klinkKarte()+alt.apply(this,arguments)}}
+document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-klink],[data-kshow],[data-ksperr]");if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+ if(t.dataset.klink!=null){klinkErstellen();return}
+ if(t.dataset.kshow){klinkDlg(t.dataset.kshow,t.dataset.kbis,false);return}
+ if(t.dataset.ksperr){openDlg(`<h2>Kundenlink sperren?</h2><p>Der Kunde kann die Kalkulation dann nicht mehr öffnen. Du kannst jederzeit einen neuen Link erstellen.</p><div class="act"><button class="btn" value="x">Abbrechen</button><button class="btn p" value="ok">Sperren</button></div>`,
+  async()=>{try{await api("klink_sperren",{id:+t.dataset.ksperr});await reload();render();toast("Kundenlink gesperrt")}catch(err){if(err.message!="login")toast("⚠ "+err.message)}})}},true);
 
 /* ===================== Aufgabe anklicken → „Was möchtest du machen?“ ===================== */
 const AKTIONEN=[["muster","📦","Muster versenden"],["unterlagen","📎","Unterlagen senden"],["rueckruf","📞","Rückruf"],["kalk","🧮","Kalkulation erstellen"],["angebot","📄","Angebot erstellen"],
