@@ -114,6 +114,12 @@ $konfig = $link['konfig'] ? (json_decode((string)$link['konfig'], true) ?: []) :
 $kd = $x['kunde'];
 $f = $x['firma'];
 $bild = fn(string $code) => preg_match('/^[A-Z0-9-]+$/', $code) && is_file(__DIR__ . '/bilder/' . $code . '.jpg') ? 'bilder/' . $code . '.jpg' : '';
+/** „ · Länge 4 m“ – wie in der Kundenansicht (Länge in mm, 0 = ohne feste Länge) */
+function laenge_txt(array $hz): string
+{
+    $l = (float)($hz['laenge'] ?? 0);
+    return $l > 0 ? ' · Länge ' . rtrim(rtrim(number_format($l / 1000, 2, ',', ''), '0'), ',') . ' m' : '';
+}
 $self = 'k.php?t=' . rawurlencode($token);
 $hp = '<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">';
 
@@ -147,7 +153,7 @@ if ($gVar) {
         if ($alt) {
             $summe += $alt['delta'];
         }
-        $zeilen .= '<tr><td><b>' . h($hz['produkt'] ?? '') . '</b><div class="sm">Profil: ' . h($alt ? $alt['name'] : ($hz['profil_de'] ?? '')) . ' · ca. ' . ($hz['staerke'] ?? '') . '×' . ($hz['breite'] ?? '') . ' mm</div></td><td class="r">' . zahl($hz['brett_m2'] ?? 0) . ' m²</td><td class="r">' . eur(($hz['summe'] ?? 0) + ($alt['delta'] ?? 0)) . '</td></tr>';
+        $zeilen .= '<tr><td><b>' . h($hz['produkt'] ?? '') . '</b><div class="sm">Profil: ' . h($alt ? $alt['name'] : ($hz['profil_de'] ?? '')) . ' · ca. ' . ($hz['staerke'] ?? '') . '×' . ($hz['breite'] ?? '') . ' mm' . h(laenge_txt($hz)) . '</div></td><td class="r">' . zahl($hz['brett_m2'] ?? 0) . ' m²</td><td class="r">' . eur(($hz['summe'] ?? 0) + ($alt['delta'] ?? 0)) . '</td></tr>';
     }
     foreach ($va['inkl'] as $e) {
         $zeilen .= '<tr><td>' . h($e['name']) . '</td><td class="r">' . zahl($e['menge']) . ' ' . h($e['einheit']) . '</td><td class="r">' . eur($e['summe']) . '</td></tr>';
@@ -197,7 +203,7 @@ foreach ($x['varianten'] as $i => $va) {
     foreach ($va['holz'] as $hz) {
         $pm = $mitRabatt ? ($hz['preis_vor'] ?? $hz['preis_m2'] ?? 0) : ($hz['preis_m2'] ?? 0);
         $sm = $mitRabatt ? ($hz['summe_vor'] ?? $hz['summe'] ?? 0) : ($hz['summe'] ?? 0);
-        $html .= '<tr><td><b>' . h($hz['produkt'] ?? '') . '</b><div class="sm">' . h(trim(($hz['anwendung'] ? $hz['anwendung'] . ' · ' : '') . ($hz['profil_de'] ?? '') . ' · ca. ' . ($hz['staerke'] ?? '') . '×' . ($hz['breite'] ?? '') . ' mm'))
+        $html .= '<tr><td><b>' . h($hz['produkt'] ?? '') . '</b><div class="sm">' . h(trim(($hz['anwendung'] ? $hz['anwendung'] . ' · ' : '') . ($hz['profil_de'] ?? '') . ' · ca. ' . ($hz['staerke'] ?? '') . '×' . ($hz['breite'] ?? '') . ' mm' . laenge_txt($hz)))
             . (!empty($hz['sicht_m2']) ? ' · ca. ' . zahl($hz['sicht_m2']) . ' m² Sichtfläche' : '') . '</div></td><td class="r">' . zahl($hz['brett_m2'] ?? 0) . ' m²</td><td class="r">' . eur($pm) . '</td><td class="r">' . eur($sm) . '</td></tr>';
     }
     if ($mitRabatt) {
