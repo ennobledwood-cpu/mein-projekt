@@ -228,10 +228,18 @@ function klink_aktion(array $link, array $x, array $p): string
     $k = $x['k'];
     $d = $x['deal'];
     $kunde = $x['kunde']['firma'] ?? 'Kunde';
-    $pl = ($d['betreuer'] ?? '') ?: 'Geschäftsführung';
+    $ersteller = (int)($k['created_by'] ?? 0) > 0 ? team_name($pdo, (int)$k['created_by']) : '';
+    $pl = ($d['betreuer'] ?? '') ?: ($ersteller ?: 'Geschäftsführung');
     $varName = fn($key) => (array_values(array_filter($x['varianten'], fn($v) => $v['key'] === $key))[0]['name'] ?? null);
     $offen = $d && in_array($d['stage'], PHASEN_OFFEN, true);
-    $aufgabe = function (string $titel, string $notiz, bool $schritt, string $thema = '') use ($pdo, $k, $d, $pl) {
+    $aufgabe = function (string $titel, string $notiz, bool $schritt, string $thema = '') use ($pdo, $k, $d, $pl, $ersteller) {
+        // wer die Kalkulation erstellt hat, bekommt ein „Update zur Kalkulation“, wenn die Aufgabe an jemand anderen geht
+        if ($ersteller !== '' && strcasecmp($ersteller, $pl) !== 0) {
+            $pdo->prepare("INSERT INTO aufgaben (titel, wer, bis, erledigt, firma_id, deal_id, kunde_id, projekt_id, von, typ, kat, notiz, thema, abteilung, prio)
+                VALUES (?, ?, date('now','localtime'), 0, ?, ?, ?, ?, 'Kunde (online)', 'Info', 'job', ?, '', '', '')")
+                ->execute([mb_substr('💬 Update zur Kalkulation ' . $k['nr'] . ': ' . $titel, 0, 500), $ersteller, (int)$k['firma_id'], $d ? (int)$d['id'] : null,
+                    (int)$k['kunde_id'], $k['projekt_id'] ?: null, $notiz . "\nAufgabe dazu hat: " . $pl]);
+        }
         if ($schritt && $d) {
             schritte_ersetzen($pdo, (int)$d['id'], $titel, $pl, 'Kunde (online)');
         }
